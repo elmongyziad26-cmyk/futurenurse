@@ -60,7 +60,12 @@ export async function signUp(first: string, family: string, email: string, pw: s
 export async function signIn(email: string, pw: string): Promise<{ user?: User; error?: string }> {
     try {
         const { error } = await (await sb()).auth.signInWithPassword({ email, password: pw });
-        if (error) return { error: 'Wrong email or password.' };
+        if (error) {
+            const m = (error.message || '').toLowerCase();
+            if (m.indexOf('not confirmed') !== -1) return { error: 'Confirm your email first, then sign in.' };
+            if (m.indexOf('rate limit') !== -1 || m.indexOf('too many') !== -1) return { error: 'Too many tries. Wait a minute and try again.' };
+            return { error: 'Wrong email or password.' };
+        }
         const user = await currentProfile();
         return user ? { user } : { error: 'Signed in, but the profile could not be read.' };
     } catch (e) { warn('signIn', e); return { error: 'Could not reach the server. Try again.' }; }
