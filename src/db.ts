@@ -96,6 +96,34 @@ export async function resumeRemote(): Promise<User | null> {
     return u;
 }
 
+/* A forgotten password: the request, the return leg, and the new password itself. */
+export async function requestReset(email: string): Promise<string | null> {
+    if (!REMOTE) return 'Password reset needs the online database.';
+    return remote.requestReset(email);
+}
+
+export async function setNewPassword(pw: string): Promise<string | null> {
+    if (!REMOTE) return 'Password reset needs the online database.';
+    return remote.setNewPassword(pw);
+}
+
+/* True when the site was opened from a recovery link, so the app can ask for a new password. */
+export function watchRecovery(onChange: (v: boolean) => void): void {
+    if (!REMOTE) return;
+    if (/type=recovery/.test(window.location.hash || '')) onChange(true);
+    void remote.onRecovery(() => onChange(true));
+}
+
+/* A link that is wrong, expired or already used comes back with an error in the URL. */
+export function linkProblem(): string {
+    const hay = `${window.location.hash || ''}${window.location.search || ''}`;
+    if (/error_code=otp_expired/.test(hay) || /error=access_denied/.test(hay) || /error_code=otp_disabled/.test(hay)) {
+        return 'This link has expired or was already used. Ask for a new one from the sign-in screen.';
+    }
+    if (/error=/.test(hay)) return 'This link is not valid any more. Ask for a new one from the sign-in screen.';
+    return '';
+}
+
 export async function signOutRemote(): Promise<void> {
     if (REMOTE) await remote.signOut();
 }

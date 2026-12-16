@@ -13,8 +13,13 @@ type Auth = {
     founderLogin: (email: string, pw: string) => Promise<string | null>;
     founderSetup: (first: string, email: string, pw: string) => Promise<string | null>;
     logout: () => void; redeem: (code: string) => Promise<'ok' | 'invalid' | 'used'>; refresh: () => void;
+    recovery: boolean; linkProblem: string;
+    requestReset: (email: string) => Promise<string | null>;
+    setNewPassword: (pw: string) => Promise<string | null>;
+    cancelRecovery: () => void;
 };
-const AuthCtx = React.createContext<Auth>({ user: null, ready: true, register: async () => null, login: async () => null, founderLogin: async () => null, founderSetup: async () => null, logout: () => undefined, redeem: async () => 'invalid', refresh: () => undefined });
+const AuthCtx = React.createContext<Auth>({ user: null, ready: true, register: async () => null, login: async () => null, founderLogin: async () => null, founderSetup: async () => null, logout: () => undefined, redeem: async () => 'invalid', refresh: () => undefined,
+    recovery: false, linkProblem: '', requestReset: async () => null, setNewPassword: async () => null, cancelRecovery: () => undefined });
 const useAuth = () => React.useContext(AuthCtx);
 /* Premium is the whole paid side of the site. A founder always has it. */
 const usePremium = () => {
@@ -28,6 +33,8 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     const sid = db.session();
     const user = sid ? db.users().find((u) => u.id === sid) || null : null;
     const refresh = () => setTick(tick + 1);
+    const [recovery, setRecovery] = React.useState(false);
+    React.useEffect(() => { db.watchRecovery(setRecovery); }, []);
     /* With the database connected, a reload picks the Supabase session back up and fills
        the browser cache before the first screen reads anything. */
     React.useEffect(() => {
@@ -93,6 +100,21 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
             db.setSession(u.id); refresh(); return null;
         } : async () => 'Not available.',
         logout: () => { db.setSession(null); void db.signOutRemote(); refresh(); },
+        recovery,
+        linkProblem: db.linkProblem(),
+        requestReset: async (email) => db.requestReset(email),
+        setNewPassword: async (pw) => {
+            const r = await db.setNewPassword(pw);
+            if (r) return r;
+            /* the recovery link signed them in, so pick the account up and carry on */
+            const u = await db.resumeRemote();
+            if (u) { await db.hydrate(u.id, u.role === ADMIN_ROLE); await loadFundamentals(); }
+            setRecovery(false);
+            if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            refresh();
+            return null;
+        },
+        cancelRecovery: () => setRecovery(false),
         redeem: async (code) => { if (!user) return 'invalid'; const r = await db.redeemCode(user.id, code); refresh(); return r; },
     };
     return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;

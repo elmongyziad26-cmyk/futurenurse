@@ -18,7 +18,16 @@ import type { Cert, ExamRec, Note, Pdf, PremiumCode, Specialty, User, Video, Vis
 let clientPromise: Promise<SupabaseClient> | null = null;
 export async function sb(): Promise<SupabaseClient> {
     if (!clientPromise) {
-        clientPromise = import('@supabase/supabase-js').then(({ createClient }) => createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } }));
+        clientPromise = import('@supabase/supabase-js').then(({ createClient }) => createClient(SUPABASE_URL, SUPABASE_KEY, {
+            auth: {
+                persistSession: true,
+                autoRefreshToken: true,
+                detectSessionInUrl: true,
+                /* the implicit flow puts the recovery token in the fragment, which the app can
+                   tell apart from a signup confirmation link */
+                flowType: 'implicit',
+            },
+        }));
     }
     return clientPromise;
 }
@@ -88,6 +97,45 @@ export async function currentProfile(): Promise<User | null> {
         if (error || !data) { warn('currentProfile', error); return null; }
         return toUser(data as ProfileRow, auth.user.email || '');
     } catch (e) { warn('currentProfile', e); return null; }
+}
+
+/* ── a forgotten password ───────────────────────────────── */
+/* Asks Supabase to send the reset mail. It answers the same way whether or not the address
+   has an account, which is deliberate: nobody can use this screen to find out who is
+   registered. */
+export async function requestReset(email: string): Promise<string | null> {
+    try {
+        const redirectTo = `${window.location.origin}${window.location.pathname}`;
+        const { error } = await (await sb()).auth.resetPasswordForEmail(email.trim(), { redirectTo });
+        if (error) {
+            const m = (error.message || '').toLowerCase();
+            if (m.indexOf('rate limit') !== -1 || m.indexOf('too many') !== -1) return 'Too many tries. Wait a minute and try again.';
+            return 'Could not send the email just now. Try again in a moment.';
+        }
+        return null;
+    } catch (e) { warn('requestReset', e); return 'Could not reach the server. Try again.'; }
+}
+
+export async function setNewPassword(pw: string): Promise<string | null> {
+    try {
+        const { error } = await (await sb()).auth.updateUser({ password: pw });
+        if (error) {
+            const m = (error.message || '').toLowerCase();
+            if (m.indexOf('same password') !== -1) return 'That is the password you already had. Choose a new one.';
+            if (m.indexOf('at least') !== -1 || m.indexOf('weak') !== -1) return 'That password is too short. Use at least 8 characters.';
+            if (m.indexOf('session') !== -1 || m.indexOf('expired') !== -1) return 'This link has expired. Ask for a new one.';
+            return error.message;
+        }
+        return null;
+    } catch (e) { warn('setNewPassword', e); return 'Could not reach the server. Try again.'; }
+}
+
+/* Supabase tells us when the site was opened from a recovery link. */
+export async function onRecovery(cb: () => void): Promise<void> {
+    try {
+        const client = await sb();
+        client.auth.onAuthStateChange((event) => { if (event === 'PASSWORD_RECOVERY') cb(); });
+    } catch (e) { warn('onRecovery', e); }
 }
 
 export async function hasSession(): Promise<boolean> {

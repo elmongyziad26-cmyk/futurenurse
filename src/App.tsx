@@ -1297,9 +1297,45 @@ const AdminSite = __ADMIN__ ? React.lazy(() => import('./admin')) : null;
 
 /* The public site opens on the front door: until someone has an account, that is all they see.
    The founder build is never gated. */
+/* The return leg of a forgotten password: the reset link opens the site, Supabase signs the
+   student in for that one purpose, and this screen asks for the new password. A link that is
+   expired or already used lands here too, with the reason instead of a blank page. */
+function SetPasswordPage() {
+    const auth = useAuth();
+    const [pw, setPw] = React.useState(''); const [pw2, setPw2] = React.useState('');
+    const [msg, setMsg] = React.useState(''); const [busy, setBusy] = React.useState(false);
+    const back = () => { window.history.replaceState(null, '', window.location.pathname); window.location.reload(); };
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault(); setMsg('');
+        if (pw.length < 8) { setMsg('Use at least 8 characters.'); return; }
+        if (pw !== pw2) { setMsg('The two passwords do not match.'); return; }
+        setBusy(true);
+        const r = await auth.setNewPassword(pw);
+        setBusy(false);
+        if (r) { setMsg(r); return; }
+        window.location.hash = '#/';
+    };
+    const bad = auth.linkProblem;
+    return <React.Fragment>
+        <header className="fn-bar"><div className="fn-bar-inner">
+            <span className="fn-brand"><span className="fn-brand-name">Future Nurse</span><span className="fn-brand-sub">Nursing exam prep</span></span>
+        </div></header>
+        <main className="fn-main"><Head eyebrow="Your account" title={bad ? 'This link did not work' : 'Set a new password'} sub={bad ? undefined : 'Choose a new password, at least 8 characters.'} /><div className="fn-main-inner fn-narrow">
+            {bad ? <div className="fn-empty"><p>{bad}</p><button type="button" className="fn-btn" onClick={back}>Back to sign in</button></div>
+                : <form className="fn-form" onSubmit={submit}>
+                    <label className="fn-field"><span>New password</span><input className="fn-input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required /></label>
+                    <label className="fn-field"><span>Repeat it</span><input className="fn-input" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required /></label>
+                    {msg ? <p className="fn-error" role="alert">{msg}</p> : null}
+                    <button type="submit" className="fn-btn" disabled={busy}>{busy ? 'Saving...' : 'Save the new password'}</button>
+                </form>}
+        </div></main>
+    </React.Fragment>;
+}
+
 function Gate({ children }: { children: React.ReactNode }) {
-    const { user } = useAuth();
+    const { user, recovery, linkProblem } = useAuth();
     const loc = useLocation();
+    if (recovery || linkProblem) return <SetPasswordPage />;
     if (!__ADMIN__ && !user && loc.pathname.indexOf('/files') !== 0) return <Landing />;
     return <React.Fragment>{children}</React.Fragment>;
 }
