@@ -1,7 +1,9 @@
 /* The free Fundamentals area.
 
-   Its content lives in src/data/fundamentals.json, apart from the premium bank, so the
-   fundamentals set can be replaced wholesale when the full bank of questions arrives.
+   The content comes from the database (fundamentals_topics and fundamentals_questions) once
+   it has been loaded there. Until then, and if the network is down, the same bank shipped in
+   src/data/fundamentals.json is used, so the free area is never empty.
+
    Two shapes are accepted, so a file from whoever writes the questions drops in as it is:
 
      1. { "topics": [{ id, name, ar }], "questions": [ ... ] }
@@ -14,18 +16,18 @@
      difficulty:    difficulty | level | l
      stem:          stem | question | text | s
      options:       options | o
-     correct:       key | answer | correct | k        (index 0-3, or "A"-"D")
+     correct:       correct_index | key | answer | correct | k | correct_letter
      one line why:  why | reason | r
      wrong reasons: wrongs | reasons | n   (array aligned to the options, an array of the
                                             wrong ones only, or an object keyed by letter)
-     explanation:   explanation | fullExplanation
-     Arabic:        arabic: { stem, options, explanation, wrongs } or arabic/ar as a string
+     explanation:   explanation | explanation_en | fullExplanation
+     Arabic:        arabic: { stem, options, explanation, wrongs } or explanation_ar / ar
 
    Everything is normalised into the same question shape the rest of the site already
    renders, so the free area reuses the question card, the option shuffling and the
    explanation blocks without a second copy of any of it. */
 
-import raw from './data/fundamentals.json';
+import bundled from './data/fundamentals.json';
 import type { BankQ } from './data';
 
 type Any = Record<string, any>;
@@ -78,20 +80,13 @@ function reasonsFor(q: Any, options: string[], k: number, why: string): string[]
     return out;
 }
 
-const src: Any = raw as Any;
-const rawTopics: Any[] = Array.isArray(src) ? [] : (src.topics || []);
-const rawQs: Any[] = Array.isArray(src) ? src : (src.questions || src.q || []);
-
-const order: FTopic[] = rawTopics.map((t) => ({
-    id: String(t.key || t.id || t.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-    name: String(t.label || t.name || t.key || t.id || ''),
-    ar: String(t.ar || ''),
-    n: 0, easy: 0, medium: 0, hard: 0,
-}));
-
-const byId: Record<string, FTopic> = {};
-const byName: Record<string, FTopic> = {};
-order.forEach((t) => { byId[t.id] = t; byName[t.name.toLowerCase()] = t; });
+/* the live bank. Replaced in place when the database answers. */
+export let FQ: BankQ[] = [];
+export let FTOPICS: FTopic[] = [];
+let order: FTopic[] = [];
+let byId: Record<string, FTopic> = {};
+let byName: Record<string, FTopic> = {};
+let source: 'bundled' | 'remote' = 'bundled';
 
 function topicFor(v: any, label?: any): FTopic {
     const s = String(v || '').trim();
@@ -110,47 +105,83 @@ function topicFor(v: any, label?: any): FTopic {
     return made;
 }
 
-export const FQ: BankQ[] = [];
+function build(raw: unknown): void {
+    const src: Any = raw as Any;
+    const rawTopics: Any[] = Array.isArray(src) ? [] : (src.topics || []);
+    const rawQs: Any[] = Array.isArray(src) ? src : (src.questions || src.q || []);
 
-rawQs.forEach((q, idx) => {
-    const options = asList(first(q, ['options', 'o']));
-    if (!options.length) return;
-    const k = asKey(first(q, ['correct_index', 'key', 'answer', 'correct', 'k', 'correct_letter']), options.length);
-    const why = String(first(q, ['why', 'reason', 'r']) || '');
-    const full = String(first(q, ['explanation', 'explanation_en', 'fullExplanation']) || '');
-    const arabic = (first(q, ['arabic']) || {}) as Any;
-    const arText = typeof first(q, ['arabic']) === 'string' ? String(first(q, ['arabic'])) : String(first(arabic, ['explanation']) || first(q, ['explanation_ar', 'ar']) || '');
-    const topic = topicFor(first(q, ['topic', 'topicId', 'subject', 't']), first(q, ['topic_label', 'topicLabel']));
-    const level = String(first(q, ['difficulty', 'level', 'l']) || 'medium').toLowerCase();
-    const id = String(first(q, ['id', 'i']) || `f${idx + 1}`);
-    FQ.push({
-        i: id,
-        t: topic.name,
-        l: ['easy', 'medium', 'hard'].indexOf(level) === -1 ? 'medium' : level,
-        s: String(first(q, ['stem', 'question', 'text', 's']) || ''),
-        o: options,
-        k,
-        r: why,
-        /* the full English explanation when it exists, otherwise the one-line why */
-        n: reasonsFor(q, options, k, full || why),
-        as: String(first(arabic, ['stem']) || first(q, ['as']) || ''),
-        ao: asList(first(arabic, ['options']) || first(q, ['ao'])),
-        ar: arText,
-        an: asList(first(arabic, ['wrongs']) || first(q, ['an'])),
+    order = rawTopics.map((t) => ({
+        id: String(t.key || t.id || t.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        name: String(t.label || t.name || t.key || t.id || ''),
+        ar: String(t.ar || t.label_ar || ''),
+        n: 0, easy: 0, medium: 0, hard: 0,
+    }));
+    byId = {}; byName = {};
+    order.forEach((t) => { byId[t.id] = t; byName[t.name.toLowerCase()] = t; });
+
+    const list: BankQ[] = [];
+    rawQs.forEach((q, idx) => {
+        const options = asList(first(q, ['options', 'o']));
+        if (!options.length) return;
+        const k = asKey(first(q, ['correct_index', 'key', 'answer', 'correct', 'k', 'correct_letter']), options.length);
+        const why = String(first(q, ['why', 'reason', 'r']) || '');
+        const full = String(first(q, ['explanation', 'explanation_en', 'fullExplanation']) || '');
+        const arabic = (first(q, ['arabic']) || {}) as Any;
+        const arText = typeof first(q, ['arabic']) === 'string'
+            ? String(first(q, ['arabic']))
+            : String(first(arabic, ['explanation']) || first(q, ['explanation_ar', 'ar']) || '');
+        const topic = topicFor(first(q, ['topic', 'topicId', 'subject', 't']), first(q, ['topic_label', 'topicLabel']));
+        const level = String(first(q, ['difficulty', 'level', 'l']) || 'medium').toLowerCase();
+        const id = String(first(q, ['id', 'i']) || `f${idx + 1}`);
+        list.push({
+            i: id,
+            t: topic.name,
+            l: ['easy', 'medium', 'hard'].indexOf(level) === -1 ? 'medium' : level,
+            s: String(first(q, ['stem', 'question', 'text', 's']) || ''),
+            o: options,
+            k,
+            r: why,
+            /* the full English explanation when it exists, otherwise the one-line why */
+            n: reasonsFor(q, options, k, full || why),
+            as: String(first(arabic, ['stem']) || first(q, ['as']) || ''),
+            ao: asList(first(arabic, ['options']) || first(q, ['ao'])),
+            ar: arText,
+            an: asList(first(arabic, ['wrongs']) || first(q, ['an'])),
+        });
     });
-});
 
-FQ.forEach((q) => {
-    const t = byName[q.t.toLowerCase()];
-    if (!t) return;
-    t.n += 1;
-    if (q.l === 'easy') t.easy += 1; else if (q.l === 'hard') t.hard += 1; else t.medium += 1;
-});
+    list.forEach((q) => {
+        const t = byName[q.t.toLowerCase()];
+        if (!t) return;
+        t.n += 1;
+        if (q.l === 'easy') t.easy += 1; else if (q.l === 'hard') t.hard += 1; else t.medium += 1;
+    });
 
-export const FTOPICS: FTopic[] = order.filter((t) => t.n > 0);
-export const FCOUNT = FQ.length;
+    FQ = list;
+    FTOPICS = order.filter((t) => t.n > 0);
+}
+
+build(bundled);
+
+/* Called when the database answers. Falls back silently to what is already loaded. */
+export function setFundamentals(raw: unknown): boolean {
+    const before = FQ.length;
+    try {
+        build(raw);
+        if (!FQ.length) { build(bundled); return false; }
+        source = 'remote';
+        return FQ.length !== before || true;
+    } catch (_e) {
+        build(bundled);
+        return false;
+    }
+}
+
+export const FCOUNT = () => FQ.length;
+export const fundamentalsSource = () => source;
 export const topicByName = (name: string) => FTOPICS.find((t) => t.name === name);
 export const byTopic = (id: string) => {
     const t = byId[id];
     return t ? FQ.filter((q) => q.t === t.name) : [];
 };
+export const topicIdByName = (name: string) => (byName[name.toLowerCase()] || { id: '' }).id;

@@ -264,7 +264,7 @@ function Home() {
             <p className="fn-hello">Hello{user ? `, ${user.first}` : ''}.</p>
             <Link className="fn-big-cta" to={premium ? '/bank' : '/fundamentals'}>
                 <span className="fn-big-cta-main">{premium ? 'Start studying' : 'Fundamentals'}</span>
-                <span className="fn-big-cta-sub">{premium ? `${Q.length} questions` : `${FCOUNT} questions, all free`}</span>
+                <span className="fn-big-cta-sub">{premium ? `${Q.length} questions` : `${FCOUNT()} questions, all free`}</span>
             </Link>
             {answered > 0 ? <p className="fn-tiny">{answered} answered · {Math.round((right / answered) * 100)}% right</p> : null}
             <div className="fn-tiles3">
@@ -299,7 +299,7 @@ function FundPage() {
     return <Shell>
         <main className="fn-main"><Head eyebrow="Fundamentals" title="Fundamentals" sub="The base of nursing, topic by topic, in the order it is taught. Every question here is free, with the reason behind each option." /><div className="fn-main-inner fn-narrow">
             <Link className="fn-btn fn-land-cta" to="/fundamentals/quiz/all">Start a 10-question quiz</Link>
-            {answered > 0 ? <p className="fn-tiny">{answered} of {FCOUNT} answered · {Math.round((right / answered) * 100)}% right</p> : null}
+            {answered > 0 ? <p className="fn-tiny">{answered} of {FCOUNT()} answered · {Math.round((right / answered) * 100)}% right</p> : null}
             <ul className="fn-list fn-nolist fn-ftopics">
                 {FTOPICS.map((t) => <li key={t.id}>
                     <Link className="fn-ftopic" to={`/fundamentals/${t.id}`}>
@@ -410,7 +410,7 @@ function FreeProgressPage() {
     const seenAll = rows.reduce((a, r) => a + r.seen, 0);
     const rightAll = rows.reduce((a, r) => a + r.right, 0);
     return <Shell>
-        <main className="fn-main"><Head eyebrow="My progress" title="Your fundamentals" sub={seenAll ? `${seenAll} of ${FCOUNT} answered, ${rightAll} right.` : `Nothing answered yet. ${FCOUNT} questions are waiting.`} /><div className="fn-main-inner fn-narrow">
+        <main className="fn-main"><Head eyebrow="My progress" title="Your fundamentals" sub={seenAll ? `${seenAll} of ${FCOUNT()} answered, ${rightAll} right.` : `Nothing answered yet. ${FCOUNT()} questions are waiting.`} /><div className="fn-main-inner fn-narrow">
             {seenAll === 0 ? <div className="fn-empty"><p>Answer a few questions and this page fills in, topic by topic.</p><Link className="fn-btn" to="/fundamentals">Start with Fundamentals</Link></div>
                 : <ul className="fn-list fn-nolist fn-fprog">
                     {rows.map((r) => <li key={r.t.id}>
@@ -1306,7 +1306,9 @@ function Gate({ children }: { children: React.ReactNode }) {
 
 function Entry() {
     const { user } = useAuth();
-    return user && user.role === ADMIN_ROLE ? <Home /> : <Navigate to="/admin" replace />;
+    /* Anyone signed in lands on the home that matches their plan; a visitor is sent to
+       the founder sign-in. A signed-in student who is not the founder simply gets the free home. */
+    return user ? <Home /> : <Navigate to="/admin" replace />;
 }
 
 export function App() {

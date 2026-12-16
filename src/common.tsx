@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, NavLink } from './files';
 import * as db from './db';
+import { loadFundamentals, seedFundamentalsIfEmpty } from './seed';
 import { ADMIN_ROLE } from './flags';
 
 /* ── accounts (development store: this browser only) ───── */
@@ -33,7 +34,12 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!db.REMOTE) return;
         void (async () => {
             const u = await db.resumeRemote();
-            if (u) { await db.hydrate(u.id, u.role === ADMIN_ROLE); refresh(); }
+            if (u) {
+                await db.hydrate(u.id, u.role === ADMIN_ROLE);
+                if (u.role === ADMIN_ROLE) { const msg = await seedFundamentalsIfEmpty(); if (msg) console.log('[fundamentals]', msg); }
+                await loadFundamentals();
+                refresh();
+            }
         })();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -50,7 +56,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
             const guest = db.progress('guest');
             if (Object.keys(guest.m).length || guest.e.length) db.saveProgress(u.id, guest);
             db.setSession(u.id);
-            if (db.REMOTE) await db.hydrate(u.id, false);
+            if (db.REMOTE) { await db.hydrate(u.id, false); await loadFundamentals(); }
             refresh(); return null;
         },
         login: async (email, pw) => {
@@ -59,7 +65,11 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
             catch (e) { return (e as Error).message; }
             if (!u) return 'Wrong email or password.';
             db.setSession(u.id);
-            if (db.REMOTE) await db.hydrate(u.id, u.role === ADMIN_ROLE);
+            if (db.REMOTE) {
+                await db.hydrate(u.id, u.role === ADMIN_ROLE);
+                if (u.role === ADMIN_ROLE) { const msg = await seedFundamentalsIfEmpty(); if (msg) console.log('[fundamentals]', msg); }
+                await loadFundamentals();
+            }
             refresh(); return null;
         },
         founderLogin: __ADMIN__ ? async (email, pw) => {
@@ -68,7 +78,12 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
             catch (e) { return (e as Error).message; }
             if (!u) return 'Wrong email or password.';
             db.setSession(u.id);
-            if (db.REMOTE) await db.hydrate(u.id, true);
+            if (db.REMOTE) {
+                await db.hydrate(u.id, true);
+                const msg = await seedFundamentalsIfEmpty();
+                if (msg) console.log('[fundamentals]', msg);
+                await loadFundamentals();
+            }
             refresh(); return null;
         } : async () => 'Not available.',
         founderSetup: __ADMIN__ ? async (first, email, pw) => {

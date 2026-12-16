@@ -12,6 +12,6 @@
 export const SUPABASE_URL = 'https://krdvzuoetinyxkxbdpgl.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_63u4hsy6QGaECqG1V6UPPA_XNeMcdmW';
 
-export const BACKEND = 'local' as 'local' | 'remote';
+export const BACKEND = 'remote' as 'local' | 'remote';
 
 export const REMOTE = (BACKEND as string) === 'remote';

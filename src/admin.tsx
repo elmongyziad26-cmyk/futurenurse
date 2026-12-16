@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from './files';
+import { Link, Navigate } from './files';
 import * as db from './db';
 import { Q, TOPICS, countBy, SPECS, BASE, QBYID } from './data';
 import { useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay } from './common';
@@ -9,27 +9,20 @@ const KEYS = ['A', 'B', 'C', 'D'];
 
 /* ── admin ──────────────────────────────────────────────── */
 function AdminGate() {
-    const auth = useAuth(); const { user } = auth;
+    const { user } = useAuth();
     if (user && user.role === ADMIN_ROLE) return <AdminPage />;
+    /* Signed in but not the founder: the free home, not an error. */
+    if (user) return <Navigate to="/" replace />;
     return <AdminLogin />;
 }
-
-/* One fixed founder login for the demo, so the same pair works on any phone with no setup step.
-   The real version creates a proper account per person in the database. */
-const DEMO_EMAIL = 'elmongyziad26@gmail.com';
-const DEMO_PW = 'FutureNurse2026';
 
 function AdminLogin() {
     const auth = useAuth();
     const [f, setF] = React.useState({ email: '', pw: '' }); const [err, setErr] = React.useState(''); const [busy, setBusy] = React.useState(false);
     const submit = async (e: React.FormEvent) => {
         e.preventDefault(); setErr(''); setBusy(true);
-        const email = f.email.trim().toLowerCase();
-        if (email === DEMO_EMAIL && f.pw === DEMO_PW) {
-            let u = db.users().find((x) => x.email === DEMO_EMAIL && x.role === ADMIN_ROLE);
-            if (!u) u = await db.createUser('Ziad', 'Elmongy', DEMO_EMAIL, DEMO_PW, ADMIN_ROLE);
-            db.setSession(u.id); auth.refresh(); setBusy(false); return;
-        }
+        /* One plain sign-in against the founder's own account. The role comes from the
+           database; there is no setup step and no fixed demo pair any more. */
         const r = await auth.founderLogin(f.email, f.pw); setBusy(false); if (r) setErr(r);
     };
     return <React.Fragment>

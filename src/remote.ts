@@ -212,6 +212,62 @@ export async function pullVisits(limit = 2000): Promise<Visit[]> {
     } catch (e) { warn('pullVisits', e); return []; }
 }
 
+/* ── the free fundamentals bank ─────────────────────────── */
+export async function fundamentalsCount(): Promise<number> {
+    try {
+        const { count, error } = await (await sb()).from('fundamentals_questions').select('id', { count: 'exact', head: true });
+        if (error) { warn('fundamentalsCount', error); return 0; }
+        return count || 0;
+    } catch (e) { warn('fundamentalsCount', e); return 0; }
+}
+
+/* The two tables, in the shape src/fundamentals.ts already reads. */
+export async function pullFundamentals(): Promise<{ topics: unknown[]; questions: unknown[] } | null> {
+    try {
+        const [t, q] = await Promise.all([
+            (await sb()).from('fundamentals_topics').select('id,label,label_ar,position').order('position'),
+            (await sb()).from('fundamentals_questions').select('id,topic_id,level,stem,options,answer,why,wrongs,explanation_en,explanation_ar,position').order('position'),
+        ]);
+        if (t.error || q.error) { warn('pullFundamentals', t.error || q.error); return null; }
+        if (!q.data || !q.data.length) return null;
+        return {
+            topics: (t.data || []).map((r: { id: string; label: string; label_ar: string }) => ({ id: r.id, label: r.label, ar: r.label_ar || '' })),
+            questions: q.data.map((r: {
+                id: string; topic_id: string; level: string; stem: string; options: string[]; answer: number;
+                why: string; wrongs: Record<string, string>; explanation_en: string | null; explanation_ar: string | null;
+            }) => ({
+                id: r.id, topic: r.topic_id, difficulty: r.level, stem: r.stem, options: r.options,
+                correct_index: r.answer, why: r.why, wrongs: r.wrongs || {},
+                explanation_en: r.explanation_en || '', explanation_ar: r.explanation_ar || '',
+            })),
+        };
+    } catch (e) { warn('pullFundamentals', e); return null; }
+}
+
+/* Load the shipped bank into the two tables. Runs with the founder's own session, so the
+   admin policies are what allow it. Safe to run twice: everything is an upsert by id. */
+export async function seedFundamentals(raw: { topics: { id: string; label: string; ar?: string }[]; questions: Record<string, any>[] }): Promise<{ ok: boolean; message: string }> {
+    try {
+        const client = await sb();
+        const t = await client.from('fundamentals_topics').upsert(
+            raw.topics.map((x, i) => ({ id: x.id, label: x.label, label_ar: x.ar || '', position: i + 1 })),
+            { onConflict: 'id' },
+        );
+        if (t.error) return { ok: false, message: `topics: ${t.error.message}` };
+        const rows = raw.questions.map((q, i) => ({
+            id: String(q.id), topic_id: q.topic, level: q.difficulty, stem: q.stem, options: q.options,
+            answer: q.correct_index, why: q.why, wrongs: q.wrongs || {},
+            explanation_en: q.explanation_en || null, explanation_ar: q.explanation_ar || null, position: i + 1,
+        }));
+        for (let i = 0; i < rows.length; i += 100) {
+            const batch = rows.slice(i, i + 100);
+            const { error } = await client.from('fundamentals_questions').upsert(batch, { onConflict: 'id' });
+            if (error) return { ok: false, message: `questions ${i}-${i + batch.length}: ${error.message}` };
+        }
+        return { ok: true, message: `${raw.topics.length} topics and ${rows.length} questions are in the database.` };
+    } catch (e) { warn('seedFundamentals', e); return { ok: false, message: 'Could not reach the database.' }; }
+}
+
 /* ── the founder's own content: videos, files, notes, specialties ──
    Reads only for now. Writing these from the control room still goes to the browser
    store, so nothing is half-migrated: see the note in src/db.ts. */
