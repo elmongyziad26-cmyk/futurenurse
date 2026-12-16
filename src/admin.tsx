@@ -35,7 +35,7 @@ function AdminLogin() {
                 <label className="fn-field"><span>Password</span><input className="fn-input" type="password" autoComplete="current-password" value={f.pw} onChange={(e) => setF({ ...f, pw: e.target.value })} required /></label>
                 {err ? <p className="fn-error" role="alert">{err}</p> : null}
                 <button type="submit" className="fn-btn" disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button>
-                <p className="fn-tools-count">Demo build: this one login is fixed so it works on any device without setting anything up. Real per-person accounts with real passwords come with the database.</p>
+                <p className="fn-tools-count">Sign in with the founder's own account. The role is read from the database, so any other account lands on the free home.</p>
             </form>
         </div></main>
     </React.Fragment>;
