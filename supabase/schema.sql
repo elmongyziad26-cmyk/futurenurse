@@ -266,10 +266,19 @@ alter table public.pdfs enable row level security;
 
 -- a student sees and edits only their own row, and cannot touch role or premium
 create policy "own profile read" on public.profiles for select using (id = auth.uid() or public.is_admin());
+-- A student may edit their own row, but only the name: role, the plan, the plan's source and
+-- end date, and the invitation code are compared against the stored row and must not move.
 create policy "own profile update" on public.profiles for update using (id = auth.uid() or public.is_admin())
     with check (
         public.is_admin()
-        or (id = auth.uid() and role = 'student' and premium = (select p.premium from public.profiles p where p.id = auth.uid()))
+        or (
+            id = auth.uid()
+            and role = (select p.role from public.profiles p where p.id = auth.uid())
+            and premium = (select p.premium from public.profiles p where p.id = auth.uid())
+            and premium_source is not distinct from (select p.premium_source from public.profiles p where p.id = auth.uid())
+            and premium_until is not distinct from (select p.premium_until from public.profiles p where p.id = auth.uid())
+            and invite_code = (select p.invite_code from public.profiles p where p.id = auth.uid())
+        )
     );
 create policy "admin profile write" on public.profiles for insert with check (public.is_admin());
 
@@ -339,18 +348,22 @@ where q.status = 'published'
 group by q.subject;
 
 -- The weekly leaderboard: right answers in exams over the last seven days.
-create view public.weekly_leaderboard with (security_invoker = on) as
-select
-    p.id as user_id,
-    p.first_name || ' ' || p.family_name as name,
-    sum(e.correct) as correct,
-    sum(e.questions) as answered
-from public.exams e
-join public.profiles p on p.id = e.user_id
-where e.taken_at >= now() - interval '7 days'
-group by p.id, p.first_name, p.family_name
-order by correct desc, answered asc
-limit 10;
+-- A view would run under the reader's own row level security, so a student would see only
+-- themselves. This function returns the ten names and counts and nothing else.
+create or replace function public.leaderboard() returns table (name text, correct bigint, answered bigint)
+language sql stable security definer set search_path = public as $$
+    select p.first_name || ' ' || p.family_name as name,
+           sum(e.correct)::bigint as correct,
+           sum(e.questions)::bigint as answered
+    from public.exams e
+    join public.profiles p on p.id = e.user_id
+    where e.taken_at >= now() - interval '7 days'
+    group by p.id, p.first_name, p.family_name
+    order by 2 desc, 3 asc
+    limit 10;
+$$;
+revoke all on function public.leaderboard() from public;
+grant execute on function public.leaderboard() to authenticated;
 
 -- What the founder's control room reads about one student, without touching their password.
 create view public.student_overview with (security_invoker = on) as
@@ -367,6 +380,19 @@ select
     (select max(e.taken_at) from public.exams e where e.user_id = p.id) as last_exam
 from public.profiles p;
 
+-- ── the door, before the locks ───────────────────────────
+-- Supabase's Data API needs table grants before it will read anything; without them every
+-- query fails with 42501 permission denied even though the policies are right. These grants
+-- open the tables; row level security above is still what decides which rows each person
+-- gets. A table added later needs both: these default privileges, and its own policies.
+grant usage on schema public to anon, authenticated;
+grant select on all tables in schema public to anon;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to anon, authenticated;
+grant execute on all functions in schema public to anon, authenticated;
+alter default privileges in schema public grant select on tables to anon;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+
 -- ── storage: video files are private, the PDFs are open ──
 insert into storage.buckets (id, name, public) values ('videos', 'videos', false) on conflict do nothing;
 insert into storage.buckets (id, name, public) values ('files', 'files', true) on conflict do nothing;
@@ -380,6 +406,16 @@ create policy "premium watches videos" on storage.objects for select using (
 create policy "admin uploads files" on storage.objects for insert with check (bucket_id = 'files' and public.is_admin());
 create policy "admin deletes files" on storage.objects for delete using (bucket_id = 'files' and public.is_admin());
 create policy "anyone downloads files" on storage.objects for select using (bucket_id = 'files');
+
+-- ── the privileged functions stay closed ─────────────────
+-- The blanket grant above hands execute on every function to everyone. These four only
+-- ever act for an admin and the leaderboard is for signed-in students, so the door is
+-- shut for anonymous visitors as well as for the functions' own checks.
+revoke all on function public.make_premium_code(text) from anon;
+revoke all on function public.grant_premium(uuid, timestamptz) from anon;
+revoke all on function public.revoke_premium(uuid) from anon;
+revoke all on function public.redeem_premium(text) from anon;
+revoke all on function public.leaderboard() from anon;
 
 -- ── make yourself the admin, once, after you sign up normally ──
 -- update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'YOUR-EMAIL');
