@@ -931,6 +931,7 @@ function VisitTracker() {
     return null;
 }
 
+const PAGE_NAME: Record<string, string> = { '/': 'Home', '/bank': 'Questions', '/flashcards': 'Flashcards', '/dictionary': 'Dictionary', '/daily': 'Daily question', '/exam': 'Exam', '/saved': 'Saved', '/profile': 'Profile', '/subjects': 'Subjects', '/progress': 'Progress', '/specialties': 'Specialties', '/videos': 'Videos', '/account': 'My account', '/register': 'Register', '/login': 'Sign in' };
 const fmtDate = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -1202,20 +1203,20 @@ function AdminOverview({ onChange }: { onChange: () => void }) {
         </div>
     </React.Fragment>;
     return <div>
-        {us.length === 0 ? sample : null}
         <div className="fn-stats fn-stats4">
             <div className="fn-stat"><span className="fn-stat-n">{us.length}</span><span className="fn-stat-l">students</span></div>
             <div className="fn-stat"><span className="fn-stat-n">{us.filter((u) => u.premium).length}</span><span className="fn-stat-l">premium</span></div>
             <div className="fn-stat"><span className="fn-stat-n">{vs.length}</span><span className="fn-stat-l">page visits</span></div>
             <div className="fn-stat"><span className="fn-stat-n">{uniq}</span><span className="fn-stat-l">different visitors</span></div>
         </div>
+        {us.length === 0 ? sample : null}
         <h2 className="fn-h3">Visits, last 14 days</h2>
         <div className="fn-bars" role="img" aria-label="Visits per day for the last 14 days">
             {days.map((d) => <div key={d} className="fn-bar-col" title={`${d}: ${per[d].n} visits, ${per[d].u.size} visitors`}><span className="fn-bar-fill" style={{ height: `${Math.max(2, (per[d].n / max) * 100)}%` }} /><span className="fn-bar-lbl">{d.slice(8)}</span></div>)}
         </div>
         <p className="fn-tools-count">{signed} of {vs.length} visits were by signed-in students. {ex} exams taken by students.</p>
         <h2 className="fn-h3">Most visited pages</h2>
-        {top.length ? <ul className="fn-recent">{top.map((p) => <li key={p}><span>{p === '/' ? 'Home' : p}</span><span>{pages[p]}</span></li>)}</ul> : <p className="fn-sub">No visits recorded yet.</p>}
+        {top.length ? <ul className="fn-recent">{top.map((p) => <li key={p}><span>{PAGE_NAME[p] || p}</span><span>{pages[p]}</span></li>)}</ul> : <p className="fn-sub">No visits recorded yet.</p>}
         {us.length === 0 ? null : sample}
     </div>;
 }
