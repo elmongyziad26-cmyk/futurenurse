@@ -4,6 +4,8 @@ import * as db from './db';
 import { Q, TOPICS, countBy, SPECS, BASE, QBYID } from './data';
 import { useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay } from './common';
 import { ADMIN_ROLE } from './flags';
+import * as remote from './remote';
+import { seedFundamentalsIfEmpty } from './seed';
 
 const KEYS = ['A', 'B', 'C', 'D'];
 
@@ -78,6 +80,29 @@ function studentStats(uid: string) {
     return { p, rows, answered, acc: answered ? Math.round((right / answered) * 100) : 0, weakest: rows.filter((r) => r.n >= 2)[0] };
 }
 
+/* The free bank lives in two database tables. This card says whether it is there, and
+   loads it from the copy that ships with the app if it is not. */
+function FundamentalsCard() {
+    const [n, setN] = React.useState<number | null>(null);
+    const [msg, setMsg] = React.useState('');
+    const [busy, setBusy] = React.useState(false);
+    const refresh = React.useCallback(async () => { setN(await remote.fundamentalsCount()); }, []);
+    React.useEffect(() => { if (db.REMOTE) void refresh(); }, [refresh]);
+    if (!db.REMOTE) return null;
+    const load = async () => {
+        setBusy(true); setMsg('');
+        const text = await seedFundamentalsIfEmpty();
+        await refresh();
+        setMsg(text); setBusy(false);
+    };
+    return <div className="fn-card fn-fdbank">
+        <h2 className="fn-h3 fn-tight">The free fundamentals bank</h2>
+        <p className="fn-sub">{n === null ? 'Checking the database...' : n === 0 ? 'Not in the database yet. The free area shows the copy that ships with the site.' : `${n} questions in the database.`}</p>
+        <div className="fn-actions"><button type="button" className="fn-btn fn-btn-sm" disabled={busy} onClick={load}>{busy ? 'Working...' : n ? 'Check again' : 'Load the bank into the database'}</button></div>
+        {msg ? <p className="fn-tools-count" role="status">{msg}</p> : null}
+    </div>;
+}
+
 function AdminOverview({ onChange }: { onChange: () => void }) {
     const us = db.users().filter((u) => u.role === 'student'); const vs = db.visits();
     const now = Date.now(); const day = 86400000;
@@ -105,6 +130,7 @@ function AdminOverview({ onChange }: { onChange: () => void }) {
             <div className="fn-stat"><span className="fn-stat-n">{vs.length}</span><span className="fn-stat-l">page visits</span></div>
             <div className="fn-stat"><span className="fn-stat-n">{uniq}</span><span className="fn-stat-l">different visitors</span></div>
         </div>
+        <FundamentalsCard />
         {us.length === 0 ? sample : null}
         <h2 className="fn-h3">Visits, last 14 days</h2>
         <div className="fn-bars" role="img" aria-label="Visits per day for the last 14 days">
