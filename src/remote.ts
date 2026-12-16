@@ -10,6 +10,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config';
+import { plainAuthError } from './errors';
 import { ADMIN_ROLE } from './flags';
 import type { Cert, ExamRec, Note, Pdf, PremiumCode, Specialty, User, Video, Visit } from './db';
 
@@ -59,7 +60,7 @@ export function toUser(row: ProfileRow, email = ''): User {
 export async function signUp(first: string, family: string, email: string, pw: string): Promise<{ user?: User; error?: string }> {
     try {
         const { data, error } = await (await sb()).auth.signUp({ email, password: pw, options: { data: { first_name: first, family_name: family } } });
-        if (error) return { error: error.message };
+        if (error) return { error: plainAuthError(error, 'signup') };
         if (!data.session) return { error: 'Check your email to confirm the account, then sign in.' };
         const user = await currentProfile();
         return user ? { user } : { error: 'The account was created but its profile is missing.' };
@@ -69,12 +70,7 @@ export async function signUp(first: string, family: string, email: string, pw: s
 export async function signIn(email: string, pw: string): Promise<{ user?: User; error?: string }> {
     try {
         const { error } = await (await sb()).auth.signInWithPassword({ email, password: pw });
-        if (error) {
-            const m = (error.message || '').toLowerCase();
-            if (m.indexOf('not confirmed') !== -1) return { error: 'Confirm your email first, then sign in.' };
-            if (m.indexOf('rate limit') !== -1 || m.indexOf('too many') !== -1) return { error: 'Too many tries. Wait a minute and try again.' };
-            return { error: 'Wrong email or password.' };
-        }
+        if (error) return { error: plainAuthError(error, 'signin') };
         const user = await currentProfile();
         return user ? { user } : { error: 'Signed in, but the profile could not be read.' };
     } catch (e) { warn('signIn', e); return { error: 'Could not reach the server. Try again.' }; }
@@ -107,11 +103,7 @@ export async function requestReset(email: string): Promise<string | null> {
     try {
         const redirectTo = `${window.location.origin}${window.location.pathname}`;
         const { error } = await (await sb()).auth.resetPasswordForEmail(email.trim(), { redirectTo });
-        if (error) {
-            const m = (error.message || '').toLowerCase();
-            if (m.indexOf('rate limit') !== -1 || m.indexOf('too many') !== -1) return 'Too many tries. Wait a minute and try again.';
-            return 'Could not send the email just now. Try again in a moment.';
-        }
+        if (error) return plainAuthError(error, 'reset');
         return null;
     } catch (e) { warn('requestReset', e); return 'Could not reach the server. Try again.'; }
 }
@@ -119,13 +111,7 @@ export async function requestReset(email: string): Promise<string | null> {
 export async function setNewPassword(pw: string): Promise<string | null> {
     try {
         const { error } = await (await sb()).auth.updateUser({ password: pw });
-        if (error) {
-            const m = (error.message || '').toLowerCase();
-            if (m.indexOf('same password') !== -1) return 'That is the password you already had. Choose a new one.';
-            if (m.indexOf('at least') !== -1 || m.indexOf('weak') !== -1) return 'That password is too short. Use at least 8 characters.';
-            if (m.indexOf('session') !== -1 || m.indexOf('expired') !== -1) return 'This link has expired. Ask for a new one.';
-            return error.message;
-        }
+        if (error) return plainAuthError(error, 'password');
         return null;
     } catch (e) { warn('setNewPassword', e); return 'Could not reach the server. Try again.'; }
 }
