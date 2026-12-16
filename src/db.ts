@@ -141,13 +141,18 @@ export function clearDemo() {
     write('visits', visits().filter((v) => !String(v.v).startsWith('demo-')));
 }
 
-/* ── the PDF library: files that go with the videos, free for everyone ── */
+/* ── the PDF library: files the founder uploads to go with the videos ── */
 export type Pdf = { id: string; title: string; desc: string; subject: string; video: string; path?: string; fileName?: string; t: number };
-export const BUILT_IN_PDFS: Pdf[] = [
-    { id: 'pdf-cardiac', title: 'Cardiac nursing: 15 questions with answers', desc: 'Fifteen exam-style cardiac questions, each with the answer, the reason it is right and why the others are wrong.', subject: 'Cardiovascular Nursing', video: 'Cardiac nursing walkthrough', path: 'files/cardiac-15-questions.pdf', t: 0 },
-    { id: 'pdf-pharm', title: 'Pharmacology: 15 questions with answers', desc: 'Fifteen pharmacology questions with the reasoning for every option, the same questions used in the pharmacology video.', subject: 'Pharmacology', video: 'Pharmacology basics', path: 'files/pharmacology-15-questions.pdf', t: 0 },
-    { id: 'pdf-clinical', title: 'Clinical skills: 15 questions with answers', desc: 'Fifteen clinical-skills questions on procedures and safety, with the answer and the reason for every option.', subject: 'Fundamentals of Nursing', video: 'Clinical skills walkthrough', path: 'files/clinical-skills-15-questions.pdf', t: 0 },
-];
 export const addedPdfs = () => read<Pdf[]>('pdfs', []);
 export const saveAddedPdfs = (p: Pdf[]) => write('pdfs', p);
-export const allPdfs = () => [...BUILT_IN_PDFS, ...addedPdfs()];
+export const allPdfs = () => addedPdfs();
+
+/* ── his YouTube videos, shipped with the site ──────────────
+   liveAt is when the video goes public (Cairo time). Before that the page shows a
+   premieres state instead of a player that would fail. */
+export type ChannelVideo = { id: string; title: string; subject: string; yt: string; liveAt: number };
+export const BUILT_IN_VIDEOS: ChannelVideo[] = [
+    { id: 'yt-lesson-1', title: "This week's questions, solved", subject: 'Nursing exam prep', yt: 'gThy1wtXg7U', liveAt: Date.parse('2026-12-18T20:00:00+02:00') },
+    { id: 'yt-im-short', title: 'IM injection: the short', subject: 'Clinical skills', yt: 'PfstYBc7b1s', liveAt: Date.parse('2026-12-19T21:00:00+02:00') },
+    { id: 'yt-pharm', title: 'Pharmacology: questions and answers', subject: 'Pharmacology', yt: 'EHhl9a8B-xw', liveAt: Date.parse('2026-12-25T20:00:00+02:00') },
+];

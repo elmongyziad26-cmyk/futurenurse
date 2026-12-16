@@ -416,6 +416,7 @@ function AdminFiles({ onChange }: { onChange: () => void }) {
             <p className="fn-tools-count">Demo build: an uploaded file stays in this browser. With the database it is stored once and everyone downloads it.</p>
         </div>
         <h2 className="fn-h3">Files on the site</h2>
+        {db.allPdfs().length === 0 ? <p className="fn-sub">No files yet. Add one above and it shows on the Files page.</p> : null}
         <ul className="fn-qlist">
             {db.allPdfs().map((x) => <li key={x.id} className="fn-qrow">
                 <div className="fn-card-meta"><span className="fn-chip">{x.subject}</span><span className="fn-card-count">{x.path ? 'ships with the site' : 'uploaded here'}</span></div>

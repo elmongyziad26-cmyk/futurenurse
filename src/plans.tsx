@@ -44,7 +44,7 @@ export function PlanChip() {
     const { user } = useAuth();
     if (!user || premium) return null;
     return <div className="fn-planbar" role="note">
-        <span><strong>Free plan</strong> · {FREE_COUNT} of {Q.length} questions</span>
+        <span><strong>Free plan</strong> · specialties locked</span>
         <Link className="fn-btn fn-btn-sm" to="/plan">See premium</Link>
     </div>;
 }
@@ -66,37 +66,25 @@ export function Landing() {
     };
     return <React.Fragment>
         <header className="fn-bar"><div className="fn-bar-inner">
-            <span className="fn-brand"><span className="fn-brand-name">Future Nurse</span><span className="fn-brand-sub">Nursing exam prep</span></span>
+            <span className="fn-brand"><span className="fn-brand-name">Future Nurse</span></span>
         </div></header>
-        <main className="fn-landing">
-            <div className="fn-landing-inner">
-                <div className="fn-landing-copy">
-                    <p className="fn-label">Nursing exam prep</p>
-                    <h1 className="fn-h1">Master Nursing.<br />Pass Every Exam.</h1>
-                    <p className="fn-sub">{FREE_COUNT} questions free across {TOPICS.length} subjects, {Q.length} with premium. Every option explained, with an Arabic explanation under each question.</p>
-                    <ul className="fn-landing-list">
-                        <li>Practice questions with the reason for every option</li>
-                        <li>Flashcards and a medical dictionary</li>
-                        <li>Practice exams with your strong and weak subjects</li>
-                    </ul>
-                </div>
-                <form className="fn-form fn-landing-form" onSubmit={submit}>
-                    <div className="fn-seg fn-seg-wide" role="group" aria-label="Create an account or sign in">
-                        <button type="button" className={mode === 'up' ? 'is-on' : ''} onClick={() => { setMode('up'); setErr(''); }}>Create account</button>
-                        <button type="button" className={mode === 'in' ? 'is-on' : ''} onClick={() => { setMode('in'); setErr(''); }}>Sign in</button>
-                    </div>
+        <main className="fn-land">
+            <div className="fn-land-inner">
+                <h1 className="fn-land-title">Master Nursing.<br />Pass Every Exam.</h1>
+                <p className="fn-land-line">Try it free.</p>
+                <form className="fn-form fn-land-form" onSubmit={submit}>
                     {mode === 'up' ? <div className="fn-form-row">
                         <label className="fn-field"><span>First name</span><input className="fn-input" autoComplete="given-name" value={f.first} onChange={(e) => set('first', e.target.value)} required /></label>
                         <label className="fn-field"><span>Family name</span><input className="fn-input" autoComplete="family-name" value={f.family} onChange={(e) => set('family', e.target.value)} required /></label>
                     </div> : null}
                     <label className="fn-field"><span>Email</span><input className="fn-input" type="email" autoComplete="email" value={f.email} onChange={(e) => set('email', e.target.value)} required /></label>
-                    <label className="fn-field"><span>Password{mode === 'up' ? ' (8 or more characters)' : ''}</span><input className="fn-input" type="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={f.pw} onChange={(e) => set('pw', e.target.value)} required /></label>
-                    {mode === 'up' ? <label className="fn-field"><span>Repeat the password</span><input className="fn-input" type="password" autoComplete="new-password" value={f.pw2} onChange={(e) => set('pw2', e.target.value)} required /></label> : null}
+                    <label className="fn-field"><span>Password</span><input className="fn-input" type="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={f.pw} onChange={(e) => set('pw', e.target.value)} required /></label>
+                    {mode === 'up' ? <label className="fn-field"><span>Repeat password</span><input className="fn-input" type="password" autoComplete="new-password" value={f.pw2} onChange={(e) => set('pw2', e.target.value)} required /></label> : null}
                     {err ? <p className="fn-error" role="alert">{err}</p> : null}
-                    <button type="submit" className="fn-btn" disabled={busy}>{busy ? 'One moment...' : mode === 'up' ? 'Create my account' : 'Sign in'}</button>
-                    <p className="fn-tools-count">{mode === 'up' ? 'You choose free or premium on the next screen. Premium comes with an invitation code from the founder.' : 'New here? Choose Create account above.'}</p>
-                    <p className="fn-tools-count"><Link to="/files">Free files from the videos, no account needed</Link></p>
+                    <button type="submit" className="fn-btn fn-land-cta" disabled={busy}>{busy ? 'One moment...' : mode === 'up' ? 'Create account' : 'Sign in'}</button>
                 </form>
+                <button type="button" className="fn-land-alt" onClick={() => { setMode(mode === 'up' ? 'in' : 'up'); setErr(''); }}>{mode === 'up' ? 'I already have an account' : 'Create an account instead'}</button>
+                <p className="fn-land-files"><Link to="/files">Files from the videos</Link></p>
             </div>
         </main>
     </React.Fragment>;
@@ -111,30 +99,38 @@ export function PlanPage() {
     if (!user) return <Landing />;
     const redeem = () => {
         const r = auth.redeem(code);
-        if (r === 'ok') { setBad(false); setMsg('Premium is on. Everything is open.'); window.setTimeout(() => nav('/'), 700); }
+        if (r === 'ok') { setBad(false); setMsg('Premium is on.'); window.setTimeout(() => nav('/'), 600); }
         else { setBad(true); setMsg(r === 'used' ? 'That code was already used.' : 'That code is not valid.'); }
     };
-    return <Shell>
-        <main className="fn-main"><Head eyebrow="Choose your plan" title={premium ? 'You are on premium' : 'Free or premium'} sub={premium ? 'Everything is open to you.' : 'Start free now. Premium is given by the founder with an invitation code.'} /><div className="fn-main-inner">
-            <div className="fn-plans">
-                <section className="fn-plan">
-                    <p className="fn-plan-name">Free</p>
-                    <p className="fn-plan-price">0 EGP</p>
-                    <ul className="fn-plan-list">{TIER_FREE.map((x) => <li key={x}>{x}</li>)}</ul>
-                    <button type="button" className="fn-btn fn-btn-line" onClick={() => nav('/')}>{premium ? 'Back to the app' : 'Continue with free'}</button>
-                </section>
-                <section className="fn-plan fn-plan-pro">
-                    <p className="fn-plan-name">Premium</p>
-                    <p className="fn-plan-price">Invitation only</p>
-                    <ul className="fn-plan-list">{TIER_PREMIUM.map((x) => <li key={x}>{x}</li>)}</ul>
-                    {premium ? <p className="fn-tools-count">Premium is on for your account.</p> : <React.Fragment>
-                        <label className="fn-field"><span>Invitation code</span><input className="fn-input" value={code} placeholder="FN-XXXX-XXXX" onChange={(e) => setCode(e.target.value)} /></label>
-                        <button type="button" className="fn-btn" disabled={!code.trim()} onClick={redeem}>Redeem the code</button>
-                    </React.Fragment>}
-                    {msg ? <p className={bad ? 'fn-error' : 'fn-tools-count'} role="status">{msg}</p> : null}
-                    <p className="fn-tools-count">Premium cannot be bought on the site yet. The founder sends the code.</p>
-                </section>
-            </div>
+    return <React.Fragment>
+        <header className="fn-bar"><div className="fn-bar-inner"><span className="fn-brand"><span className="fn-brand-name">Future Nurse</span></span></div></header>
+        <main className="fn-land"><div className="fn-land-inner">
+            <h1 className="fn-land-title">Pick a plan.</h1>
+            <section className="fn-plan">
+                <p className="fn-plan-name">Free</p>
+                <p className="fn-plan-price">0 EGP</p>
+                <ul className="fn-plan-list">
+                    <li>The daily question</li>
+                    <li>The medical dictionary</li>
+                    <li>A look around first</li>
+                </ul>
+                <button type="button" className="fn-btn fn-land-cta" onClick={() => nav('/')}>{premium ? 'Back to the app' : 'Continue free'}</button>
+            </section>
+            <section className="fn-plan fn-plan-pro">
+                <p className="fn-plan-name">Premium</p>
+                <p className="fn-plan-price">Invitation only</p>
+                <ul className="fn-plan-list">
+                    <li>All {Q.length} questions</li>
+                    <li>Every specialty</li>
+                    <li>Unlimited exams and certificates</li>
+                    <li>The videos</li>
+                </ul>
+                {premium ? <p className="fn-tools-count">Premium is on.</p> : <React.Fragment>
+                    <label className="fn-field"><span>Invitation code</span><input className="fn-input" value={code} placeholder="FN-XXXX-XXXX" onChange={(e) => setCode(e.target.value)} /></label>
+                    <button type="button" className="fn-btn" disabled={!code.trim()} onClick={redeem}>Unlock</button>
+                </React.Fragment>}
+                {msg ? <p className={bad ? 'fn-error' : 'fn-tools-count'} role="status">{msg}</p> : null}
+            </section>
         </div></main>
-    </Shell>;
+    </React.Fragment>;
 }

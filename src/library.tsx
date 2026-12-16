@@ -25,8 +25,8 @@ export function FilesPage() {
     all.forEach((f) => { (groups[f.subject] = groups[f.subject] || []).push(f); });
     const subjects = Object.keys(groups).sort();
     return <Shell>
-        <main className="fn-main"><Head eyebrow="Files" title="Files from the videos" sub="Every PDF that goes with a video, free for everyone, no account needed." /><div className="fn-main-inner fn-narrow">
-            {subjects.length === 0 ? <div className="fn-empty"><p>No files yet.</p></div> : null}
+        <main className="fn-main"><Head eyebrow="Files" title="Files from the videos" sub="The PDF that goes with each video." /><div className="fn-main-inner fn-narrow">
+            {subjects.length === 0 ? <div className="fn-empty"><p>No files yet.</p><p className="fn-sub">A PDF appears here with each video that has one.</p></div> : null}
             {subjects.map((s) => <section key={s} className="fn-filesub">
                 <h2 className="fn-h3">{s}</h2>
                 <ul className="fn-nolist fn-filelist">
@@ -38,7 +38,7 @@ export function FilesPage() {
                     </li>)}
                 </ul>
             </section>)}
-            <p className="fn-tools-count">More files are added as videos are published. <Link to="/handout">Print a subject handout</Link> to revise on paper.</p>
+            <p className="fn-tools-count">Files are added as videos are published.</p>
         </div></main>
     </Shell>;
 }

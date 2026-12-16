@@ -147,7 +147,7 @@ function SpeakButton({ text }: { text: string }) {
 }
 
 /* ── question card (bank + exam review) ─────────────────── */
-function QCard({ q, num, picked, onPick }: { q: BankQ; num?: number; picked?: number; onPick?: (k: number) => void }) {
+function QCard({ q, num, picked, onPick, compact, cta }: { q: BankQ; num?: number; picked?: number; onPick?: (k: number) => void; compact?: boolean; cta?: React.ReactNode }) {
     const [ar, setAr] = React.useState(true);
     const sess = React.useContext(SessionCtx);
     const saved = sess.bm.indexOf(q.i) !== -1;
@@ -159,7 +159,7 @@ function QCard({ q, num, picked, onPick }: { q: BankQ; num?: number; picked?: nu
             <span className="fn-chip">{q.t} · {LEVEL_NAME[q.l]}</span>
             <span className="fn-card-tools">
                 {num ? <span className="fn-card-count">#{num}</span> : null}
-                <button type="button" className={`fn-save${saved ? ' is-on' : ''}`} aria-pressed={saved} onClick={() => sess.toggle(q.i)}><Mark on={saved} />{saved ? 'Saved' : 'Save'}</button>
+                {compact ? null : <button type="button" className={`fn-save${saved ? ' is-on' : ''}`} aria-pressed={saved} onClick={() => sess.toggle(q.i)}><Mark on={saved} />{saved ? 'Saved' : 'Save'}</button>}
             </span>
         </div>
         <p className="fn-question">{q.s}</p>
@@ -182,11 +182,21 @@ function QCard({ q, num, picked, onPick }: { q: BankQ; num?: number; picked?: nu
         </ul>
         {revealed ? <React.Fragment>
             <p className="fn-verdict">{picked === -1 ? 'Not answered.' : gotIt ? 'Correct.' : `Not quite. The answer is ${KEYS[q.k]}.`}</p>
-            <div className="fn-answer">
+            {compact ? <details className="fn-wrongs fn-wrongs-details fn-right-details"><summary>Why this is right</summary>
+                <p className="fn-answer-text">{q.n[q.k] || q.r}</p>
+            </details> : <div className="fn-answer">
                 <p className="fn-answer-label">Why this is right</p>
                 <p className="fn-answer-text">{q.n[q.k] || q.r}</p>
-            </div>
-            <div className="fn-wrongs">
+            </div>}
+            {compact && cta ? <div className="fn-start-cta-wrap">{cta}</div> : null}
+            {compact ? <details className="fn-wrongs fn-wrongs-details"><summary>Why the others are wrong</summary>
+                <ul>
+                    {wrongs.map((o) => <li key={o.idx}>
+                        <span className="fn-wrong-text">{KEYS[o.idx]}. {o.text}{picked === o.idx ? ' (your answer)' : ''}</span>
+                        <span className="fn-wrong-why">{q.n[o.idx]}</span>
+                    </li>)}
+                </ul>
+            </details> : <div className="fn-wrongs">
                 <p className="fn-wrongs-label">Why the others are wrong</p>
                 <ul>
                     {wrongs.map((o) => <li key={o.idx}>
@@ -194,7 +204,7 @@ function QCard({ q, num, picked, onPick }: { q: BankQ; num?: number; picked?: nu
                         <span className="fn-wrong-why">{q.n[o.idx]}</span>
                     </li>)}
                 </ul>
-            </div>
+            </div>}
             {q.as ? <div className="fn-ar-block">
                 <div className="fn-ar-head"><span className="fn-ar-tag">الشرح بالعربي</span><SpeakButton text={`${q.as}. ${q.ao[q.k]}. ${q.an[q.k] || q.ar}`} /><button type="button" className="fn-ar-btn fn-ar-btn-in" aria-expanded={ar} onClick={() => setAr(!ar)}>{ar ? 'إخفاء' : 'إظهار'}</button></div>
             {ar ? <div className="fn-ar" dir="rtl" lang="ar">
@@ -229,98 +239,36 @@ const TILES: [string, string, string][] = [
 function Home() {
     const { p } = React.useContext(ProgressCtx);
     const premium = usePremium();
-    const attempted = p.s.split('').filter((c) => c !== '0').length;
+    const { user } = useAuth();
+    const answered = p.s.split('').filter((c) => c !== '0').length;
+    const right = p.s.split('').filter((c) => c === '1').length;
+    const note = db.notes().filter((n) => !n.premium || premium).sort((x, y) => y.t - x.t)[0];
     return <Shell>
-        <section className="fn-hero">
-            <div className="fn-hero-inner">
-                <div className="fn-hero-copy">
-                    <p className="fn-eyebrow">Free nursing exam prep</p>
-                    <h1 className="fn-title">Master Nursing.<br />Pass Every Exam.</h1>
-                    <p className="fn-lead">{premium ? `${Q.length} exam-style questions across ${TOPICS.length} subjects.` : `${FREE_COUNT} free questions to start, ${Q.length} when you go premium, across ${TOPICS.length} subjects.`} Every option is explained, with an Arabic explanation under each question.</p>
-                    <div className="fn-actions">
-                        <Link className="fn-btn" to="/bank">Start Learning</Link>
-                        <Link className="fn-btn fn-btn-ghost" to="/daily">Today's question</Link>
-                    </div>
-                    {attempted > 0 ? <p className="fn-resume">You have answered {attempted} of {Q.length} questions. <Link to="/profile">See your profile</Link></p> : null}
-                </div>
-                <div className="fn-founder-fig">
-                    <img src={founderPhoto} alt="Ziad Elmongey, founder of Future Nurse" />
-                </div>
+        <main className="fn-main"><div className="fn-main-inner fn-narrow">
+            <p className="fn-hello">Hello{user ? `, ${user.first}` : ''}.</p>
+            <Link className="fn-big-cta" to={premium ? '/bank' : '/daily'}>
+                <span className="fn-big-cta-main">{premium ? 'Start studying' : "Today's question"}</span>
+                <span className="fn-big-cta-sub">{premium ? `${Q.length} questions` : 'Free, one a day'}</span>
+            </Link>
+            {answered > 0 ? <p className="fn-tiny">{answered} answered · {Math.round((right / answered) * 100)}% right</p> : null}
+            <div className="fn-tiles3">
+                {premium ? <React.Fragment>
+                    <Link className="fn-tile" to="/exam">Exam</Link>
+                    <Link className="fn-tile" to="/mistakes">Mistakes</Link>
+                    <Link className="fn-tile" to="/files">Files</Link>
+                </React.Fragment> : <React.Fragment>
+                    <Link className="fn-tile" to="/dictionary">Dictionary</Link>
+                    <Link className="fn-tile" to="/videos">Videos</Link>
+                    <Link className="fn-tile" to="/files">Files</Link>
+                </React.Fragment>}
             </div>
-        </section>
-
-        <NewsStrip />
-
-        <section className="fn-section">
-            <div className="fn-section-inner">
-                <p className="fn-label">What it is</p>
-                <h2 className="fn-h2">A free place to study nursing, one question at a time.</h2>
-                <p className="fn-sub">Future Nurse is for nursing students who want to practise, understand and check themselves. It is free to use today.</p>
-                <ul className="fn-facts">
-                    <li><strong>{Q.length}</strong><span>questions, each with the reason for the right answer and for every wrong one</span></li>
-                    <li><strong>{TOPICS.length}</strong><span>subjects, from fundamentals to critical care</span></li>
-                    <li><strong>{DICT.length}</strong><span>dictionary terms with an Arabic meaning</span></li>
-                    <li><strong>English + عربي</strong><span>English first, with an Arabic explanation under each question</span></li>
-                </ul>
+            {!premium ? <Link className="fn-planline" to="/plan">Free plan · see premium</Link> : null}
+            {note ? <Link className="fn-noteline" to="/daily">{note.title}</Link> : null}
+            <div className="fn-founder-mini">
+                <img src={founderPhoto} alt="Ziad Elmongey, founder of Future Nurse" />
+                <p>Ziad Elmongey<span>Founder</span></p>
             </div>
-        </section>
-
-        <section className="fn-section">
-            <div className="fn-section-inner">
-                <p className="fn-label">What you can do</p>
-                <h2 className="fn-h2">Everything in one place.</h2>
-                <div className="fn-tiles">
-                    {TILES.map(([to, t, b]) => <Link key={to} to={to} className="fn-tile"><span className="fn-tile-t">{t}</span><span className="fn-tile-b">{b}</span><span className="fn-tile-go">Open</span></Link>)}
-                </div>
-            </div>
-        </section>
-
-        <section className="fn-section">
-            <div className="fn-section-inner">
-                <p className="fn-label">How it works</p>
-                <h2 className="fn-h2">Three steps.</h2>
-                <div className="fn-steps">
-                    {STEPS.map(([n, t, b]) => <div key={n} className="fn-step"><span className="fn-step-n">{n}</span><h3 className="fn-step-t">{t}</h3><p className="fn-step-b">{b}</p></div>)}
-                </div>
-            </div>
-        </section>
-
-        <section className="fn-section">
-            <div className="fn-section-inner">
-                <p className="fn-label">Subjects</p>
-                <h2 className="fn-h2">Everything an exam can ask.</h2>
-                <ul className="fn-chips">
-                    {TOPICS.map((t) => <li key={t.n}><Link to="/bank" onClick={() => { preset.subject = t.n; }}>{t.n}</Link></li>)}
-                </ul>
-                <div className="fn-actions"><Link className="fn-btn fn-btn-line" to="/subjects">See subjects with question counts</Link></div>
-            </div>
-        </section>
-
-        <section className="fn-section fn-founder">
-            <div className="fn-section-inner fn-founder-grid">
-                <figure className="fn-photo">
-                    <img src={detailPhoto} alt="Ziad in scrubs in an operating theatre" />
-                </figure>
-                <div>
-                    <p className="fn-label">Why this exists</p>
-                    <h2 className="fn-h2">Built by a nursing student, for nursing students.</h2>
-                    <p className="fn-body">Future Nurse began as a page where Ziad Elmongey posted one nursing question a day. Students kept asking for more, and for the reasons behind the answers.</p>
-                    <p className="fn-body">This is that idea grown up: a place to study a subject, practise it, sit a mock exam, and come back to see what improved.</p>
-                    <p className="fn-body fn-sign">Ziad Elmongey<span>Founder, Future Nurse</span></p>
-                </div>
-            </div>
-        </section>
-
-        <section className="fn-cta">
-            <div className="fn-cta-inner">
-                <h2 className="fn-cta-t">Start with one question.</h2>
-                <p className="fn-cta-b">No sign-up. Pick a subject, answer, and read why.</p>
-                <div className="fn-actions">
-                    <Link className="fn-btn" to="/bank">Start Learning</Link>
-                    <Link className="fn-btn fn-btn-ghost" to="/flashcards">Try flashcards</Link>
-                </div>
-            </div>
-        </section>
+        </div></main>
     </Shell>;
 }
 
@@ -805,6 +753,7 @@ function TelegramCard() {
 
 function DailyPage() {
     const sess = React.useContext(SessionCtx);
+    const premium = usePremium();
     const { save } = React.useContext(ProgressCtx);
     const day = todayKey();
     const idx = dailyIndex(day);
@@ -815,10 +764,10 @@ function DailyPage() {
     return <Shell>
         <main className="fn-main"><Head eyebrow="Daily question" title="Today's question" sub={`${nice}. Everyone gets the same one, and it changes at midnight, Cairo time.`} /><div className="fn-main-inner fn-narrow">
             <QCard q={q} picked={picked} onPick={pick} />
-            {picked !== undefined ? <div className="fn-actions">
+            {picked !== undefined ? (premium ? <div className="fn-actions">
                 <Link className="fn-btn" to="/bank" onClick={() => { preset.subject = q.t; }}>More {q.t}</Link>
                 <Link className="fn-btn fn-btn-line" to="/flashcards">Flashcards</Link>
-            </div> : null}
+            </div> : <div className="fn-actions"><Link className="fn-btn" to="/plan">Unlock the rest</Link></div>) : null}
             <p className="fn-note">There is no streak or history yet. Keeping those between visits needs sign-in, which is not built.</p>
             <TelegramCard />
         </div></main>
@@ -1011,7 +960,6 @@ function MistakesPage() {
 
 /* ── first minute: one real question, fully explained ───── */
 function StartPage() {
-    const { user } = useAuth();
     const nav = useNavigate();
     const first = React.useMemo(() => {
         const free = Q.filter((q) => FREE_IDS.has(q.i) && q.as);
@@ -1019,12 +967,10 @@ function StartPage() {
     }, []);
     const [picked, setPicked] = React.useState<number | null>(null);
     return <Shell>
-        <main className="fn-main"><Head eyebrow={`Welcome${user ? `, ${user.first}` : ''}`} title="Try one question" sub="This is exactly what every question looks like: pick an answer, then you get the reason, the reasons the others are wrong, and the same in Arabic." /><div className="fn-main-inner fn-narrow">
-            <QCard q={first} picked={picked === null ? undefined : picked} onPick={(k) => setPicked(k)} />
-            {picked !== null ? <div className="fn-next">
-                <p><strong>That is the whole product.</strong> {FREE_COUNT} questions are free, {Q.length} with premium.</p>
-                <button type="button" className="fn-btn" onClick={() => nav('/plan')}>Choose free or premium</button>
-            </div> : null}
+        <main className="fn-main"><div className="fn-main-inner fn-narrow">
+            <h1 className="fn-land-title fn-start-title">Try one.</h1>
+            <QCard q={first} compact picked={picked === null ? undefined : picked} onPick={(k) => setPicked(k)}
+                cta={<button type="button" className="fn-btn fn-land-cta fn-start-cta" onClick={() => nav('/plan')}>Continue</button>} />
         </div></main>
     </Shell>;
 }
@@ -1073,22 +1019,28 @@ function CertificatePage() {
 function SpecialtiesPage() {
     const premium = usePremium();
     return <Shell>
-        <main className="fn-main"><Head wide eyebrow="Specialties" title="Study by specialty" sub="Subjects grouped the way a nursing course groups them. Pick a specialty to see what it covers." /><div className="fn-main-inner">
+        <main className="fn-main"><Head wide eyebrow="Specialties" title="Study by specialty" sub={premium ? 'Subjects grouped the way a nursing course groups them.' : 'Every specialty opens with premium.'} /><div className="fn-main-inner">
+            {!premium ? <div className="fn-lockbar">
+                <span className="fn-lock-chip">Premium</span>
+                <p>Specialties, their questions and their exams open with an invitation code.</p>
+                <Link className="fn-btn fn-btn-sm" to="/plan">Unlock</Link>
+            </div> : null}
             <div className="fn-grid">
                 {SPECS.map((sp) => {
                     const total = sp.subjects.reduce((a, t) => a + countBy(t), 0);
-                    const ids = Q.filter((q) => sp.subjects.indexOf(q.t) !== -1 && (premium || FREE_IDS.has(q.i))).map((q) => q.i);
-                    return <div key={sp.id} className="fn-subject fn-spec">
+                    const ids = Q.filter((q) => sp.subjects.indexOf(q.t) !== -1).map((q) => q.i);
+                    return <div key={sp.id} className={`fn-subject fn-spec${premium ? '' : ' is-locked'}`}>
                         <h3 className="fn-subject-name">{sp.name}</h3>
                         <p className="fn-subject-ar" dir="rtl" lang="ar">{sp.ar}</p>
-                        <p className="fn-spec-desc">{sp.desc}</p>
                         <p className="fn-subject-meta">{sp.subjects.length} subject{sp.subjects.length === 1 ? '' : 's'} · {total} question{total === 1 ? '' : 's'}</p>
-                        <ul className="fn-chips fn-spec-subs">
-                            {sp.subjects.map((t) => <li key={t}><Link to="/bank" onClick={() => { preset.subject = t; }}>{t} ({countBy(t)})</Link></li>)}
-                        </ul>
-                        <div className="fn-subject-actions">
-                            {total > 0 ? <Link className="fn-btn fn-btn-sm" to="/bank" onClick={() => { preset.ids = ids; preset.label = sp.name; }}>Practise all {total}</Link> : <span className="fn-tools-count">Questions are on the way.</span>}
-                        </div>
+                        {premium ? <React.Fragment>
+                            <ul className="fn-chips fn-spec-subs">
+                                {sp.subjects.map((t) => <li key={t}><Link to="/bank" onClick={() => { preset.subject = t; }}>{t} ({countBy(t)})</Link></li>)}
+                            </ul>
+                            <div className="fn-subject-actions">
+                                {total > 0 ? <Link className="fn-btn fn-btn-sm" to="/bank" onClick={() => { preset.ids = ids; preset.label = sp.name; }}>Practise all {total}</Link> : <span className="fn-tools-count">Questions are on the way.</span>}
+                            </div>
+                        </React.Fragment> : <p className="fn-lock-note"><span aria-hidden="true">🔒</span> Premium</p>}
                     </div>;
                 })}
             </div>
@@ -1114,13 +1066,30 @@ function VideoItem({ v, locked }: { v: db.Video; locked: boolean }) {
     </li>;
 }
 
+function BuiltInVideoItem({ v, locked, now }: { v: db.ChannelVideo; locked: boolean; now: number }) {
+    const live = now >= v.liveAt;
+    const when = new Date(v.liveAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
+    return <li className="fn-card fn-video">
+        <div className="fn-card-meta"><span className="fn-chip">{v.subject}</span><span className="fn-card-count">{live ? 'Premium' : 'Premieres'}</span></div>
+        <h3 className="fn-video-t">{v.title}</h3>
+        {locked ? <p className="fn-hint">Premium. <Link to="/plan">Enter an invitation code</Link> to watch.{live ? '' : ` Premieres ${when}.`}</p>
+            : live ? <div className="fn-embed"><iframe src={`https://www.youtube-nocookie.com/embed/${v.yt}`} title={v.title} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div>
+                : <p className="fn-premiere">Premieres {when}. The player opens here when it goes live.</p>}
+        {live ? <p className="fn-video-d"><a href={`https://youtu.be/${v.yt}`} target="_blank" rel="noreferrer">Open on YouTube</a></p> : null}
+    </li>;
+}
+
 function VideosPage() {
-    const { user } = useAuth();
+    const premium = usePremium();
     const list = db.videos().slice().sort((a, b) => b.t - a.t);
-    const open = !!user && (user.premium || user.role === ADMIN_ROLE);
+    const now = Date.now();
     return <Shell>
-        <main className="fn-main"><Head eyebrow="Videos" title="Watch and learn" sub="Lessons and walkthroughs from the founder." /><div className="fn-main-inner fn-narrow">
-            {list.length === 0 ? <div className="fn-empty"><p>No videos yet. They show up here as soon as they are posted.</p></div> : <ul className="fn-list fn-nolist">{list.map((v) => <VideoItem key={v.id} v={v} locked={v.premium && !open} />)}</ul>}
+        <main className="fn-main"><Head eyebrow="Videos" title="Videos" sub={premium ? 'Lessons and walkthroughs from the founder.' : 'Videos are premium.'} /><div className="fn-main-inner fn-narrow">
+            {!premium ? <p className="fn-lock-line">The videos open with an invitation code. <Link to="/plan">Unlock</Link></p> : null}
+            <ul className="fn-list fn-nolist">
+                {db.BUILT_IN_VIDEOS.map((v) => <BuiltInVideoItem key={v.id} v={v} locked={!premium} now={now} />)}
+                {list.map((v) => <VideoItem key={v.id} v={v} locked={v.premium && !premium} />)}
+            </ul>
         </div></main>
     </Shell>;
 }
@@ -1133,6 +1102,26 @@ function NewsStrip() {
         <p className="fn-label">From Ziad</p>
         <div className="fn-news">{list.map((n) => <article key={n.id} className="fn-card"><div className="fn-card-meta"><span className="fn-chip">{n.premium ? 'Premium note' : 'Announcement'}</span><span className="fn-card-count">{fmtDate(n.t)}</span></div><h3 className="fn-video-t">{n.title}</h3><p className="fn-video-d">{n.body}</p></article>)}</div>
     </div></section>;
+}
+
+/* ── the premium lock ────────────────────────────────────
+   Every subject, question, flashcard and exam sits behind this for a free account. */
+function PremiumLock() {
+    return <Shell>
+        <main className="fn-main"><div className="fn-main-inner fn-narrow">
+            <span className="fn-lock-chip">Premium</span>
+            <h1 className="fn-lock-title">This part is premium.</h1>
+            <p className="fn-lock-line">Every specialty, all {Q.length} questions, the exams and the videos open with an invitation code.</p>
+            <Link className="fn-btn fn-land-cta" to="/plan">Unlock with a code</Link>
+            <Link className="fn-lock-back" to="/">Back home</Link>
+        </div></main>
+    </Shell>;
+}
+
+function NeedPremium({ children }: { children: React.ReactNode }) {
+    const premium = usePremium();
+    if (premium) return <React.Fragment>{children}</React.Fragment>;
+    return <PremiumLock />;
 }
 
 /* The admin screens are a separate download that only the admin build ever asks for.
@@ -1160,14 +1149,14 @@ export function App() {
             <Gate>
             <Routes>
                 <Route path="/" element={__ADMIN__ ? <Entry /> : <Home />} />
-                <Route path="/subjects" element={<Subjects />} />
-                <Route path="/bank" element={<BankPage />} />
-                <Route path="/exam" element={<ExamPage />} />
-                <Route path="/progress" element={<ProgressPage />} />
-                <Route path="/flashcards" element={<FlashPage />} />
+                <Route path="/subjects" element={<NeedPremium><Subjects /></NeedPremium>} />
+                <Route path="/bank" element={<NeedPremium><BankPage /></NeedPremium>} />
+                <Route path="/exam" element={<NeedPremium><ExamPage /></NeedPremium>} />
+                <Route path="/progress" element={<NeedPremium><ProgressPage /></NeedPremium>} />
+                <Route path="/flashcards" element={<NeedPremium><FlashPage /></NeedPremium>} />
                 <Route path="/dictionary" element={<DictionaryPage />} />
                 <Route path="/daily" element={<DailyPage />} />
-                <Route path="/saved" element={<SavedPage />} />
+                <Route path="/saved" element={<NeedPremium><SavedPage /></NeedPremium>} />
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/login" element={<LoginPage />} />
@@ -1177,10 +1166,10 @@ export function App() {
                 <Route path="/videos" element={<VideosPage />} />
                 <Route path="/plan" element={<PlanPage />} />
                 <Route path="/files" element={<FilesPage />} />
-                <Route path="/leaderboard" element={<LeaderboardPage />} />
-                <Route path="/handout/:subject" element={<HandoutPage />} />
-                <Route path="/handout" element={<HandoutPage />} />
-                <Route path="/mistakes" element={<MistakesPage />} />
+                <Route path="/leaderboard" element={<NeedPremium><LeaderboardPage /></NeedPremium>} />
+                <Route path="/handout/:subject" element={<NeedPremium><HandoutPage /></NeedPremium>} />
+                <Route path="/handout" element={<NeedPremium><HandoutPage /></NeedPremium>} />
+                <Route path="/mistakes" element={<NeedPremium><MistakesPage /></NeedPremium>} />
                 <Route path="/start" element={<StartPage />} />
                 {AdminSite ? <Route path="/admin" element={<React.Suspense fallback={null}><AdminSite /></React.Suspense>} /> : null}
                 <Route path="*" element={<Home />} />

@@ -89,14 +89,8 @@ function Shell({ children }: { children: React.ReactNode }) {
         {children}
         <footer className="fn-foot">
             <div className="fn-foot-inner">
-                <div>
-                    <p className="fn-foot-brand">Future Nurse</p>
-                    <p className="fn-foot-line">Free nursing exam prep: questions, flashcards and a medical dictionary, in English with Arabic explanations.</p>
-                </div>
-                <div className="fn-foot-soon">
-                    <p className="fn-foot-label">Coming next</p>
-                    <p className="fn-foot-line">Leaderboard · AI assistant</p>
-                </div>
+                <p className="fn-foot-brand">Future Nurse</p>
+                <p className="fn-foot-line fn-foot-line-sm">Questions with Arabic explanations.</p>
             </div>
         </footer>
     </React.Fragment>;
