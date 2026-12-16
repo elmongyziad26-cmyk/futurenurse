@@ -410,3 +410,45 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 
 .fn-foot-admin { margin-top: 10px; }
 .fn-foot-admin a { color: var(--fn-on-navy-2); text-decoration: underline; text-underline-offset: 2px; }
+
+/* premium codes: the code that was just made, and a way to get it out */
+.fn-made { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; margin: 12px 0 4px; padding: 12px 14px; border-radius: 12px; background: var(--fn-blue-wash); border: 1px solid var(--fn-blue); font-size: 14px; }
+.fn-codes li { align-items: center; gap: 8px; }
+.fn-codeside { display: inline-flex; align-items: center; gap: 8px; }
+.fn-copy { flex: none; }
+.fn-invitecard { flex-wrap: wrap; }
+
+/* ── the front door ─────────────────────────────────────── */
+.fn-landing { background: var(--fn-navy); border-radius: 0 0 28px 28px; padding: 8px 0 34px; }
+.fn-landing-inner { max-width: var(--fn-max); margin: 0 auto; padding: 0 20px; display: grid; gap: 24px; }
+.fn-landing-copy { color: var(--fn-white); }
+.fn-landing-copy .fn-label { color: var(--fn-on-navy-3); }
+.fn-landing-copy .fn-h1 { color: var(--fn-white); font-size: clamp(32px, 9vw, 48px); line-height: 1.05; letter-spacing: -0.035em; margin: 6px 0 12px; }
+.fn-landing-copy .fn-sub { color: var(--fn-on-navy-2); font-size: 16px; max-width: 32em; }
+.fn-landing-list { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.fn-landing-list li { position: relative; padding-left: 22px; color: var(--fn-on-navy-2); font-size: 14.5px; line-height: 1.5; }
+.fn-landing-list li::before { content: ''; position: absolute; left: 0; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--fn-blue); }
+.fn-landing-form { background: var(--fn-white); border-radius: 20px; padding: 20px; box-shadow: var(--fn-shadow); max-width: none; }
+.fn-seg-wide { display: grid; grid-template-columns: 1fr 1fr; }
+@media (min-width: 900px) {
+    .fn-landing { padding: 20px 0 56px; }
+    .fn-landing-inner { grid-template-columns: 1.1fr 0.9fr; align-items: center; gap: 48px; padding: 0 32px; }
+    .fn-landing-form { padding: 26px; }
+}
+
+/* ── the plan screen ────────────────────────────────────── */
+.fn-plans { display: grid; gap: 14px; max-width: 900px; margin: 0 auto; }
+@media (min-width: 780px) { .fn-plans { grid-template-columns: 1fr 1fr; align-items: start; } }
+.fn-plan { background: var(--fn-white); border: 1px solid rgba(220,228,236,.9); border-radius: 20px; box-shadow: var(--fn-shadow); padding: 20px; display: grid; gap: 12px; align-content: start; }
+.fn-plan-pro { border-color: var(--fn-blue); box-shadow: 0 1px 2px rgba(23,43,67,.06), 0 16px 34px rgba(57,121,168,.16); }
+.fn-plan-name { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--fn-blue-2); }
+.fn-plan-price { margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.03em; color: var(--fn-ink); }
+.fn-plan-pro .fn-plan-price { font-size: 22px; }
+.fn-plan-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+.fn-plan-list li { position: relative; padding-left: 22px; font-size: 14.5px; line-height: 1.5; color: var(--fn-body); }
+.fn-plan-list li::before { content: ''; position: absolute; left: 0; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--fn-soft); }
+.fn-plan-pro .fn-plan-list li::before { background: var(--fn-blue); }
+
+/* ── the plan strip inside the app ──────────────────────── */
+.fn-planbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: var(--fn-blue-wash); border: 1px solid rgba(57,121,168,.25); font-size: 14px; }
+.fn-planbar-flat { margin: 4px 0 0; background: var(--fn-ivory); border-style: dashed; }

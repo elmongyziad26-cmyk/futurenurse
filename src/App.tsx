@@ -7,6 +7,7 @@ import { Q, TOPICS, topicAr, countBy, SPECS, BASE, QBYID } from './data';
 import type { BankQ } from './data';
 import * as db from './db';
 import { ADMIN_ROLE } from './flags';
+import { Landing, PlanPage, PlanChip, usePremium, FREE_IDS, FREE_COUNT, FREE_EXAM_SIZE, FREE_PER_SUBJECT } from './plans';
 import { AuthProvider, useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay } from './common';
 import dictionary from './data/dictionary.json';
 
@@ -347,16 +348,18 @@ function BankPage() {
         save([{ idx: Q.indexOf(q), ok: k === q.k }]);
     };
 
+    const premium = usePremium();
     const found = React.useMemo(() => {
         const term = text.trim().toLowerCase();
         return Q.map((q, idx) => ({ q, num: idx + 1 })).filter(({ q }) => {
+            if (!premium && !FREE_IDS.has(q.i)) return false;
             if (only && only.ids.indexOf(q.i) === -1) return false;
             if (topic !== 'all' && q.t !== topic) return false;
             if (level !== 'all' && q.l !== level) return false;
             if (!term) return true;
             return [q.s, q.o.join(' '), q.t, q.as, q.ao.join(' ')].join(' ').toLowerCase().indexOf(term) !== -1;
         });
-    }, [topic, level, text, only]);
+    }, [topic, level, text, only, premium]);
 
     const pages = Math.max(1, Math.ceil(found.length / PAGE));
     const cur = Math.min(page, pages);
@@ -366,6 +369,7 @@ function BankPage() {
 
     return <Shell>
         <main className="fn-main"><Head eyebrow="Question bank" title="Test yourself" sub="Pick an answer. Then you see the right one in blue, why it is right, and why every other option is wrong." /><div className="fn-main-inner fn-narrow">
+            <PlanChip />
             {answeredN > 0 ? <div className="fn-score-bar" role="status">
                 <span><strong>Score {rightN} / {answeredN}</strong> · {Math.round((rightN / answeredN) * 100)}% right this visit</span>
                 <button type="button" className="fn-ar-btn fn-score-reset" onClick={() => setPicks({})}>Reset score</button>
@@ -375,8 +379,8 @@ function BankPage() {
                 <input className="fn-input" type="search" placeholder="Search questions, e.g. digoxin" value={text} onChange={(e) => upd(() => setText(e.target.value))} aria-label="Search" />
                 <div className="fn-tools-row">
                     <select className="fn-select" value={topic} onChange={(e) => upd(() => setTopic(e.target.value))} aria-label="Subject">
-                        <option value="all">All subjects ({Q.length})</option>
-                        {TOPICS.map((t) => <option key={t.n} value={t.n}>{t.n} ({countBy(t.n)})</option>)}
+                        <option value="all">All subjects ({premium ? Q.length : FREE_COUNT})</option>
+                        {TOPICS.map((t) => <option key={t.n} value={t.n}>{t.n} ({premium ? countBy(t.n) : Math.min(FREE_PER_SUBJECT, countBy(t.n))})</option>)}
                     </select>
                     <select className="fn-select fn-select-sm" value={level} onChange={(e) => upd(() => setLevel(e.target.value))} aria-label="Difficulty">
                         <option value="all">All levels</option>
@@ -408,7 +412,10 @@ function shuffle<T>(a: T[]): T[] {
 }
 
 function ExamPage() {
-    const { save } = React.useContext(ProgressCtx);
+    const { p: prog, save } = React.useContext(ProgressCtx);
+    const premium = usePremium();
+    const today = new Date().toISOString().slice(0, 10);
+    const freeUsed = prog.e.some((x) => x.d === today);
     const [subject, setSubject] = React.useState(preset.subject);
     const [level, setLevel] = React.useState('all');
     const [count, setCount] = React.useState(20);
@@ -421,8 +428,8 @@ function ExamPage() {
     const startedAt = React.useRef(0);
     React.useEffect(() => { preset.subject = 'all'; }, []);
 
-    const pool = Q.map((q, i) => i).filter((i) => (subject === 'all' || Q[i].t === subject) && (level === 'all' || Q[i].l === level));
-    const n = Math.min(count, pool.length);
+    const pool = Q.map((q, i) => i).filter((i) => (premium || FREE_IDS.has(Q[i].i)) && (subject === 'all' || Q[i].t === subject) && (level === 'all' || Q[i].l === level));
+    const n = Math.min(premium ? count : FREE_EXAM_SIZE, pool.length);
 
     const finish = React.useCallback((r: Run) => {
         const used = Math.round((Date.now() - startedAt.current) / 1000);
@@ -446,7 +453,7 @@ function ExamPage() {
     const start = () => {
         const idxs = shuffle(pool).slice(0, n);
         const label = `${subject === 'all' ? 'Mixed' : subject}${level === 'all' ? '' : ` · ${LEVEL_NAME[level]}`}`;
-        const r: Run = { idxs, answers: idxs.map(() => -1), timed, limit: idxs.length * SEC_PER_Q, label };
+        const r: Run = { idxs, answers: idxs.map(() => -1), timed: premium ? timed : false, limit: idxs.length * SEC_PER_Q, label };
         startedAt.current = Date.now();
         setLeft(r.limit); setCur(0); setDone(null); setWrongOnly(false); setRun(r);
         window.scrollTo(0, 0);
@@ -543,17 +550,23 @@ function ExamPage() {
                         <option value="all">All levels</option>
                         {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_NAME[l]}</option>)}
                     </select></label>
-                <div className="fn-field"><span>Questions</span>
-                    <div className="fn-seg" role="group" aria-label="Number of questions">
-                        {[10, 20, 30, 50].map((c) => <button key={c} type="button" className={count === c ? 'is-on' : ''} onClick={() => setCount(c)}>{c}</button>)}
-                    </div></div>
-                <div className="fn-field"><span>Timer</span>
-                    <div className="fn-seg" role="group" aria-label="Timer">
-                        <button type="button" className={timed ? 'is-on' : ''} onClick={() => setTimed(true)}>Timed</button>
-                        <button type="button" className={timed ? '' : 'is-on'} onClick={() => setTimed(false)}>Untimed</button>
-                    </div></div>
-                <p className="fn-tools-count">{pool.length === 0 ? 'No questions match these choices.' : `${n} questions${n < count ? ` (only ${pool.length} match)` : ''}${timed ? ` · ${fmt(n * SEC_PER_Q)} on the clock` : ''}`}</p>
-                <button type="button" className="fn-btn" disabled={pool.length === 0} onClick={start}>Start exam</button>
+                {premium ? <React.Fragment>
+                    <div className="fn-field"><span>Questions</span>
+                        <div className="fn-seg" role="group" aria-label="Number of questions">
+                            {[10, 20, 30, 50].map((c) => <button key={c} type="button" className={count === c ? 'is-on' : ''} onClick={() => setCount(c)}>{c}</button>)}
+                        </div></div>
+                    <div className="fn-field"><span>Timer</span>
+                        <div className="fn-seg" role="group" aria-label="Timer">
+                            <button type="button" className={timed ? 'is-on' : ''} onClick={() => setTimed(true)}>Timed</button>
+                            <button type="button" className={timed ? '' : 'is-on'} onClick={() => setTimed(false)}>Untimed</button>
+                        </div></div>
+                </React.Fragment> : <div className="fn-planbar fn-planbar-flat" role="note">
+                    <span><strong>Free plan</strong> · one {FREE_EXAM_SIZE}-question untimed exam a day</span>
+                    <Link className="fn-btn fn-btn-sm" to="/plan">Unlimited with premium</Link>
+                </div>}
+                <p className="fn-tools-count">{pool.length === 0 ? 'No questions match these choices.' : `${n} questions${premium && n < count ? ` (only ${pool.length} match)` : ''}${premium && timed ? ` · ${fmt(n * SEC_PER_Q)} on the clock` : ''}`}</p>
+                {!premium && freeUsed ? <p className="fn-error">You have already taken today's free exam. The next one is tomorrow, or premium gives you unlimited exams now. <Link to="/plan">See premium</Link></p> : null}
+                <button type="button" className="fn-btn" disabled={pool.length === 0 || (!premium && freeUsed)} onClick={start}>Start exam</button>
             </div>
         </div></main>
     </Shell>;
@@ -604,11 +617,12 @@ function ProgressPage() {
 /* ── flashcards ─────────────────────────────────────────── */
 function FlashPage() {
     const sess = React.useContext(SessionCtx);
+    const premium = usePremium();
     const [subject, setSubject] = React.useState(preset.subject);
     const [mode, setMode] = React.useState<'all' | 'todo' | 'saved'>('all');
     const [i, setI] = React.useState(0);
     const [flip, setFlip] = React.useState(false);
-    const rank = React.useMemo(() => shuffle(Q.map((_q, k) => k)), []);
+    const rank = React.useMemo(() => shuffle(Q.map((_q, k) => k).filter((k) => premium || FREE_IDS.has(Q[k].i))), [premium]);
     React.useEffect(() => { preset.subject = 'all'; }, []);
     const deck = rank.filter((k) => {
         const q = Q[k];
@@ -617,7 +631,7 @@ function FlashPage() {
         if (mode === 'saved') return sess.bm.indexOf(q.i) !== -1;
         return true;
     });
-    const total = subject === 'all' ? Q.length : countBy(subject);
+    const total = premium ? (subject === 'all' ? Q.length : countBy(subject)) : Q.filter((q) => FREE_IDS.has(q.i) && (subject === 'all' || q.t === subject)).length;
     const knownN = Q.filter((q) => (subject === 'all' || q.t === subject) && sess.marks[q.i] === 'k').length;
     const unsureN = Q.filter((q) => (subject === 'all' || q.t === subject) && sess.marks[q.i] === 'u').length;
     const at = Math.min(i, Math.max(0, deck.length - 1));
@@ -844,7 +858,7 @@ function RegisterPage() {
         e.preventDefault(); setErr('');
         if (f.pw !== f.pw2) { setErr('The two passwords do not match.'); return; }
         setBusy(true); const r = await auth.register(f.first, f.family, f.email, f.pw); setBusy(false);
-        if (r) setErr(r); else nav('/account');
+        if (r) setErr(r); else nav('/plan');
     };
     return <Shell>
         <main className="fn-main"><Head eyebrow="Create an account" title="Join Future Nurse" sub="Free. First name, family name, email and a password." /><div className="fn-main-inner fn-narrow">
@@ -908,6 +922,7 @@ function AccountPage() {
                 {mine.map((c) => <li key={c.id}><span>{fmtDate(c.t)} · {c.mode}</span><span><Link to={`/certificate/${c.id}`}>{c.c}/{c.n} · open</Link></span></li>)}
             </ul>}
             <div className="fn-actions">
+                <Link className="fn-btn fn-btn-line fn-btn-sm" to="/plan">Compare plans</Link>
                 <Link className="fn-btn fn-btn-line fn-btn-sm" to="/progress">Exam history</Link>
                 <button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => { auth.logout(); nav('/'); }}>Sign out</button>
             </div>
@@ -919,6 +934,8 @@ function AccountPage() {
 /* ── certificate ────────────────────────────────────────── */
 function CertButton({ mode, c, n }: { mode: string; c: number; n: number }) {
     const { user } = useAuth(); const nav = useNavigate(); const [made, setMade] = React.useState('');
+    const premium = usePremium();
+    if (!premium) return <div className="fn-next"><p><strong>Certificate of completion</strong> comes with premium. It prints in your name with the subject and your score.</p><Link className="fn-btn fn-btn-sm" to="/plan">See premium</Link></div>;
     if (!user) return <div className="fn-next"><p>Create a free account to get a certificate for this exam.</p><Link className="fn-btn fn-btn-sm" to="/register">Create account</Link></div>;
     if (c === 0) return <div className="fn-next"><p>A certificate is offered once you have answered at least one question in the exam.</p></div>;
     const make = () => {
@@ -956,12 +973,13 @@ function CertificatePage() {
 
 /* ── specialties ────────────────────────────────────────── */
 function SpecialtiesPage() {
+    const premium = usePremium();
     return <Shell>
         <main className="fn-main"><Head wide eyebrow="Specialties" title="Study by specialty" sub="Subjects grouped the way a nursing course groups them. Pick a specialty to see what it covers." /><div className="fn-main-inner">
             <div className="fn-grid">
                 {SPECS.map((sp) => {
                     const total = sp.subjects.reduce((a, t) => a + countBy(t), 0);
-                    const ids = Q.filter((q) => sp.subjects.indexOf(q.t) !== -1).map((q) => q.i);
+                    const ids = Q.filter((q) => sp.subjects.indexOf(q.t) !== -1 && (premium || FREE_IDS.has(q.i))).map((q) => q.i);
                     return <div key={sp.id} className="fn-subject fn-spec">
                         <h3 className="fn-subject-name">{sp.name}</h3>
                         <p className="fn-subject-ar" dir="rtl" lang="ar">{sp.ar}</p>
@@ -1023,6 +1041,14 @@ function NewsStrip() {
    In the public build this is null, so no admin code and no admin route ship to students. */
 const AdminSite = __ADMIN__ ? React.lazy(() => import('./admin')) : null;
 
+/* The public site opens on the front door: until someone has an account, that is all they see.
+   The founder build is never gated. */
+function Gate({ children }: { children: React.ReactNode }) {
+    const { user } = useAuth();
+    if (!__ADMIN__ && !user) return <Landing />;
+    return <React.Fragment>{children}</React.Fragment>;
+}
+
 function Entry() {
     const { user } = useAuth();
     return user && user.role === ADMIN_ROLE ? <Home /> : <Navigate to="/admin" replace />;
@@ -1032,6 +1058,7 @@ export function App() {
     return <FileCard dir="ltr" lang="en">
         <SessionProvider><AuthProvider><ProgressProvider>
             <VisitTracker />
+            <Gate>
             <Routes>
                 <Route path="/" element={__ADMIN__ ? <Entry /> : <Home />} />
                 <Route path="/subjects" element={<Subjects />} />
@@ -1049,9 +1076,11 @@ export function App() {
                 <Route path="/certificate/:id" element={<CertificatePage />} />
                 <Route path="/specialties" element={<SpecialtiesPage />} />
                 <Route path="/videos" element={<VideosPage />} />
+                <Route path="/plan" element={<PlanPage />} />
                 {AdminSite ? <Route path="/admin" element={<React.Suspense fallback={null}><AdminSite /></React.Suspense>} /> : null}
                 <Route path="*" element={<Home />} />
             </Routes>
+            </Gate>
         </ProgressProvider></AuthProvider></SessionProvider>
     </FileCard>;
 }

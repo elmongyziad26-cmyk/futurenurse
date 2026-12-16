@@ -32,7 +32,10 @@ function AdminLogin() {
         }
         const r = await auth.founderLogin(f.email, f.pw); setBusy(false); if (r) setErr(r);
     };
-    return <Shell>
+    return <React.Fragment>
+        <header className="fn-bar"><div className="fn-bar-inner">
+            <span className="fn-brand"><span className="fn-brand-name">Future Nurse</span><span className="fn-brand-sub">Nursing exam prep</span></span>
+        </div></header>
         <main className="fn-main"><Head eyebrow="Admin" title="Founder sign in" sub="This area is for the founder only." /><div className="fn-main-inner fn-narrow">
             <form className="fn-form" onSubmit={submit}>
                 <label className="fn-field"><span>Email</span><input className="fn-input" type="email" autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></label>
@@ -42,7 +45,7 @@ function AdminLogin() {
                 <p className="fn-tools-count">Demo build: this one login is fixed so it works on any device without setting anything up. Real per-person accounts with real passwords come with the database.</p>
             </form>
         </div></main>
-    </Shell>;
+    </React.Fragment>;
 }
 
 type Tab = 'overview' | 'students' | 'questions' | 'specialties' | 'notes' | 'videos';
@@ -116,22 +119,53 @@ function AdminOverview({ onChange }: { onChange: () => void }) {
     </div>;
 }
 
+function CopyButton({ text, label }: { text: string; label?: string }) {
+    const [done, setDone] = React.useState(false);
+    const copy = () => {
+        const fallback = () => {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text; ta.setAttribute('readonly', 'true');
+                ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+                setDone(true);
+            } catch (_e) { setDone(false); }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => setDone(true), fallback);
+        else fallback();
+        window.setTimeout(() => setDone(false), 1800);
+    };
+    return <button type="button" className="fn-btn fn-btn-sm fn-btn-line fn-copy" onClick={copy} aria-label={`Copy ${text}`}>{done ? 'Copied' : (label || 'Copy')}</button>;
+}
+
 function AdminStudents({ onChange }: { onChange: () => void }) {
     const [text, setText] = React.useState(''); const [open, setOpen] = React.useState<string | null>(null);
     const us = db.users().filter((u) => u.role === 'student').sort((a, b) => b.createdAt - a.createdAt);
     const term = text.trim().toLowerCase();
     const list = us.filter((u) => !term || `${u.first} ${u.family} ${u.email}`.toLowerCase().indexOf(term) !== -1);
     const [codes, setCodes] = React.useState(db.codes());
+    const [made, setMade] = React.useState('');
+    const makeCode = () => {
+        const code = db.makeCode();
+        const next = [{ code, createdAt: Date.now() }, ...codes];
+        db.saveCodes(next); setCodes(next); setMade(code);
+    };
     const lastSeen = (id: string) => { const v = db.visits().filter((x) => x.u === id).pop(); return v ? fmtDate(v.t) : 'no visits yet'; };
     return <div>
         <div className="fn-card fn-codebox">
             <h2 className="fn-h3 fn-tight">Premium invitation codes</h2>
-            <p className="fn-sub">Premium cannot be self-assigned. Make a code, send it to someone, and they redeem it on their account. Or grant premium straight from a student's card below.</p>
-            <button type="button" className="fn-btn fn-btn-sm" onClick={() => { const c = [{ code: db.makeCode(), createdAt: Date.now() }, ...codes]; db.saveCodes(c); setCodes(c); }}>Make a new code</button>
-            {codes.length ? <ul className="fn-recent fn-codes">{codes.slice(0, 8).map((c) => <li key={c.code}><span className="fn-code">{c.code}</span><span>{c.usedBy ? `used ${fmtDate(c.usedAt || 0)}` : 'not used'}</span></li>)}</ul> : null}
+            <p className="fn-sub">Premium cannot be self-assigned. Make a code, send it to the student, and they redeem it on their account page. Or grant premium straight from a student's card below.</p>
+            <button type="button" className="fn-btn fn-btn-sm" onClick={makeCode}>Make a new code</button>
+            {made ? <div className="fn-made" role="status">
+                <span>New code <strong className="fn-code">{made}</strong> made. Copy it and send it to the student.</span>
+                <CopyButton text={made} label="Copy code" />
+            </div> : null}
+            {codes.length === 0 ? <p className="fn-tools-count">No codes yet. Tap "Make a new code" and one appears here.</p> : null}
+            {codes.length ? <ul className="fn-recent fn-codes">{codes.slice(0, 8).map((c) => <li key={c.code}><span className="fn-code">{c.code}</span><span className="fn-codeside"><span>{c.usedBy ? `used ${fmtDate(c.usedAt || 0)}` : 'not used'}</span><CopyButton text={c.code} /></span></li>)}</ul> : null}
+            <p className="fn-tools-count">In this demo a code only works in the same browser it was made in. The database makes codes work on any phone.</p>
         </div>
         <div className="fn-tools"><input className="fn-input" type="search" placeholder="Search students by name or email" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search students" /><p className="fn-tools-count">{list.length} student{list.length === 1 ? '' : 's'}</p></div>
-        {list.length === 0 ? <div className="fn-empty"><p>No students yet. They appear here as soon as someone registers.</p></div> : null}
+        {list.length === 0 ? <div className="fn-empty"><p>No students yet. They appear here as soon as someone registers on the site.</p></div> : null}
         <div className="fn-grid">
             {list.map((u) => {
                 const st = studentStats(u.id);
@@ -140,7 +174,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                     <h3 className="fn-subject-name">{u.first} {u.family}</h3>
                     <p className="fn-subject-ar fn-wrapword">{u.email}</p>
                     <p className="fn-subject-meta">Joined {fmtDate(u.createdAt)} · last visit {lastSeen(u.id)}</p>
-                    <div className="fn-invitecard"><span className="fn-invitecard-l">Invitation card</span><span className="fn-code">{u.code}</span></div>
+                    <div className="fn-invitecard"><span className="fn-invitecard-l">Invitation card</span><span className="fn-code">{u.code}</span><CopyButton text={u.code} /></div>
                     <p className="fn-subject-meta">{st.answered} answered · {st.acc}% right · {st.p.e.length} exam{st.p.e.length === 1 ? '' : 's'}{st.weakest ? ` · weakest: ${st.weakest.t}` : ''}</p>
                     <div className="fn-subject-actions">
                         {u.premium ? <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => { db.patchUser(u.id, { premium: false }); onChange(); }}>Revoke premium</button>
