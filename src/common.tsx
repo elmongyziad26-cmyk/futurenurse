@@ -11,9 +11,9 @@ type Auth = {
     login: (email: string, pw: string) => Promise<string | null>;
     founderLogin: (email: string, pw: string) => Promise<string | null>;
     founderSetup: (first: string, email: string, pw: string) => Promise<string | null>;
-    logout: () => void; redeem: (code: string) => 'ok' | 'invalid' | 'used'; refresh: () => void;
+    logout: () => void; redeem: (code: string) => Promise<'ok' | 'invalid' | 'used'>; refresh: () => void;
 };
-const AuthCtx = React.createContext<Auth>({ user: null, ready: true, register: async () => null, login: async () => null, founderLogin: async () => null, founderSetup: async () => null, logout: () => undefined, redeem: () => 'invalid', refresh: () => undefined });
+const AuthCtx = React.createContext<Auth>({ user: null, ready: true, register: async () => null, login: async () => null, founderLogin: async () => null, founderSetup: async () => null, logout: () => undefined, redeem: async () => 'invalid', refresh: () => undefined });
 const useAuth = () => React.useContext(AuthCtx);
 /* Premium is the whole paid side of the site. A founder always has it. */
 const usePremium = () => {
@@ -27,6 +27,16 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     const sid = db.session();
     const user = sid ? db.users().find((u) => u.id === sid) || null : null;
     const refresh = () => setTick(tick + 1);
+    /* With the database connected, a reload picks the Supabase session back up and fills
+       the browser cache before the first screen reads anything. */
+    React.useEffect(() => {
+        if (!db.REMOTE) return;
+        void (async () => {
+            const u = await db.resumeRemote();
+            if (u) { await db.hydrate(u.id, u.role === ADMIN_ROLE); refresh(); }
+        })();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     const value: Auth = {
         user, ready: true, refresh,
         register: async (first, family, email, pw) => {
@@ -34,20 +44,32 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
             if (!EMAIL_RE.test(email.trim())) return 'Enter a valid email address.';
             if (pw.length < 8) return 'The password needs at least 8 characters.';
             if (db.users().some((u) => u.email === email.trim().toLowerCase())) return 'That email already has an account. Sign in instead.';
-            const u = await db.createUser(first.trim(), family.trim(), email, pw, 'student');
+            let u: db.User;
+            try { u = await db.createUser(first.trim(), family.trim(), email, pw, 'student'); }
+            catch (e) { return (e as Error).message; }
             const guest = db.progress('guest');
             if (Object.keys(guest.m).length || guest.e.length) db.saveProgress(u.id, guest);
-            db.setSession(u.id); refresh(); return null;
+            db.setSession(u.id);
+            if (db.REMOTE) await db.hydrate(u.id, false);
+            refresh(); return null;
         },
         login: async (email, pw) => {
-            const u = await db.checkLogin(email, pw, 'student');
+            let u: db.User | null;
+            try { u = await db.checkLogin(email, pw, 'student'); }
+            catch (e) { return (e as Error).message; }
             if (!u) return 'Wrong email or password.';
-            db.setSession(u.id); refresh(); return null;
+            db.setSession(u.id);
+            if (db.REMOTE) await db.hydrate(u.id, u.role === ADMIN_ROLE);
+            refresh(); return null;
         },
         founderLogin: __ADMIN__ ? async (email, pw) => {
-            const u = await db.checkLogin(email, pw, ADMIN_ROLE);
+            let u: db.User | null;
+            try { u = await db.checkLogin(email, pw, ADMIN_ROLE); }
+            catch (e) { return (e as Error).message; }
             if (!u) return 'Wrong email or password.';
-            db.setSession(u.id); refresh(); return null;
+            db.setSession(u.id);
+            if (db.REMOTE) await db.hydrate(u.id, true);
+            refresh(); return null;
         } : async () => 'Not available.',
         founderSetup: __ADMIN__ ? async (first, email, pw) => {
             if (!EMAIL_RE.test(email.trim())) return 'Enter a valid email address.';
@@ -55,8 +77,8 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
             const u = await db.createUser(first.trim() || 'Ziad', 'Elmongy', email, pw, ADMIN_ROLE);
             db.setSession(u.id); refresh(); return null;
         } : async () => 'Not available.',
-        logout: () => { db.setSession(null); refresh(); },
-        redeem: (code) => { if (!user) return 'invalid'; const r = db.redeemCode(user.id, code); refresh(); return r; },
+        logout: () => { db.setSession(null); void db.signOutRemote(); refresh(); },
+        redeem: async (code) => { if (!user) return 'invalid'; const r = await db.redeemCode(user.id, code); refresh(); return r; },
     };
     return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }

@@ -1,0 +1,256 @@
+/* The Supabase side of the app.
+
+   Only the publishable key is used here, so every call runs as the signed-in student and
+   the database's row level security decides what they can see. Nothing in this file may
+   hold a secret key.
+
+   Everything returns plain values in the shapes src/db.ts already uses, so the rest of the
+   app does not know which store it is talking to. Calls are wrapped so a network failure
+   never throws into the UI: a failed write is reported and the local copy stays. */
+
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_URL, SUPABASE_KEY } from './config';
+import { ADMIN_ROLE } from './flags';
+import type { Cert, ExamRec, Note, Pdf, PremiumCode, Specialty, User, Video, Visit } from './db';
+
+/* The client library is loaded only when the database is actually used, so the free site
+   that runs on the browser store does not carry it. */
+let clientPromise: Promise<SupabaseClient> | null = null;
+export async function sb(): Promise<SupabaseClient> {
+    if (!clientPromise) {
+        clientPromise = import('@supabase/supabase-js').then(({ createClient }) => createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } }));
+    }
+    return clientPromise;
+}
+
+const warn = (what: string, err: unknown) => { try { console.warn(`[remote] ${what}`, err); } catch (_e) { /* ignore */ } };
+
+/* ── mapping a database row to the shape the app already uses ── */
+type ProfileRow = {
+    id: string; first_name: string; family_name: string; role: string;
+    premium: boolean; premium_at: string | null; invite_code: string; created_at: string;
+};
+
+export function toUser(row: ProfileRow, email = ''): User {
+    return {
+        id: row.id,
+        first: row.first_name || '',
+        family: row.family_name || '',
+        email,
+        salt: '', hash: '',                       // the password lives in Supabase auth, not here
+        role: row.role === 'admin' ? ADMIN_ROLE : 'student',
+        premium: !!row.premium || row.role === 'admin',
+        code: row.invite_code || '',
+        createdAt: row.created_at ? Date.parse(row.created_at) : Date.now(),
+        premiumAt: row.premium_at ? Date.parse(row.premium_at) : undefined,
+    };
+}
+
+/* ── accounts ───────────────────────────────────────────── */
+export async function signUp(first: string, family: string, email: string, pw: string): Promise<{ user?: User; error?: string }> {
+    try {
+        const { data, error } = await (await sb()).auth.signUp({ email, password: pw, options: { data: { first_name: first, family_name: family } } });
+        if (error) return { error: error.message };
+        if (!data.session) return { error: 'Check your email to confirm the account, then sign in.' };
+        const user = await currentProfile();
+        return user ? { user } : { error: 'The account was created but its profile is missing.' };
+    } catch (e) { warn('signUp', e); return { error: 'Could not reach the server. Try again.' }; }
+}
+
+export async function signIn(email: string, pw: string): Promise<{ user?: User; error?: string }> {
+    try {
+        const { error } = await (await sb()).auth.signInWithPassword({ email, password: pw });
+        if (error) return { error: 'Wrong email or password.' };
+        const user = await currentProfile();
+        return user ? { user } : { error: 'Signed in, but the profile could not be read.' };
+    } catch (e) { warn('signIn', e); return { error: 'Could not reach the server. Try again.' }; }
+}
+
+export async function signOut(): Promise<void> {
+    try { await (await sb()).auth.signOut(); } catch (e) { warn('signOut', e); }
+}
+
+export async function sessionEmail(): Promise<string> {
+    try { const { data } = await (await sb()).auth.getUser(); return data.user?.email || ''; } catch (_e) { return ''; }
+}
+
+/* the signed-in person's profile row, or null */
+export async function currentProfile(): Promise<User | null> {
+    try {
+        const { data: auth } = await (await sb()).auth.getUser();
+        if (!auth.user) return null;
+        const { data, error } = await (await sb()).from('profiles').select('*').eq('id', auth.user.id).maybeSingle();
+        if (error || !data) { warn('currentProfile', error); return null; }
+        return toUser(data as ProfileRow, auth.user.email || '');
+    } catch (e) { warn('currentProfile', e); return null; }
+}
+
+export async function hasSession(): Promise<boolean> {
+    try { const { data } = await (await sb()).auth.getSession(); return !!data.session; } catch (_e) { return false; }
+}
+
+/* ── progress ───────────────────────────────────────────── */
+export async function pullAnswers(uid: string): Promise<Record<string, '1' | '2'>> {
+    try {
+        const { data, error } = await (await sb()).from('answers').select('question_id,correct').eq('user_id', uid);
+        if (error) { warn('pullAnswers', error); return {}; }
+        const m: Record<string, '1' | '2'> = {};
+        (data || []).forEach((r: { question_id: string; correct: boolean }) => { m[r.question_id] = r.correct ? '1' : '2'; });
+        return m;
+    } catch (e) { warn('pullAnswers', e); return {}; }
+}
+
+export async function pushAnswer(uid: string, bank: 'fundamentals' | 'premium', questionId: string, ok: boolean): Promise<void> {
+    try {
+        const { error } = await (await sb()).from('answers').upsert({ user_id: uid, bank, question_id: questionId, correct: ok, answered_at: new Date().toISOString() }, { onConflict: 'user_id,bank,question_id' });
+        if (error) warn('pushAnswer', error);
+    } catch (e) { warn('pushAnswer', e); }
+}
+
+export async function pullExams(uid: string): Promise<ExamRec[]> {
+    try {
+        const { data, error } = await (await sb()).from('exams').select('taken_at,questions,correct,seconds,mode').eq('user_id', uid).order('taken_at');
+        if (error) { warn('pullExams', error); return []; }
+        return (data || []).map((r: { taken_at: string; questions: number; correct: number; seconds: number; mode: string }) => ({
+            d: String(r.taken_at).slice(0, 10), n: r.questions, c: r.correct, sec: r.seconds, mode: r.mode,
+        }));
+    } catch (e) { warn('pullExams', e); return []; }
+}
+
+export async function pushExam(uid: string, rec: ExamRec): Promise<void> {
+    try {
+        const { error } = await (await sb()).from('exams').insert({ user_id: uid, mode: rec.mode, questions: rec.n, correct: rec.c, seconds: rec.sec });
+        if (error) warn('pushExam', error);
+    } catch (e) { warn('pushExam', e); }
+}
+
+export async function pullCerts(uid: string): Promise<Cert[]> {
+    try {
+        const { data, error } = await (await sb()).from('certificates').select('id,user_id,name,mode,questions,correct,issued_at').eq('user_id', uid);
+        if (error) { warn('pullCerts', error); return []; }
+        return (data || []).map((r: { id: string; user_id: string; name: string; mode: string; questions: number; correct: number; issued_at: string }) => ({
+            id: r.id, uid: r.user_id, name: r.name, mode: r.mode, c: r.correct, n: r.questions, t: Date.parse(r.issued_at),
+        }));
+    } catch (e) { warn('pullCerts', e); return []; }
+}
+
+export async function pushCert(cert: Cert): Promise<void> {
+    try {
+        const { error } = await (await sb()).from('certificates').upsert({ id: cert.id, user_id: cert.uid, name: cert.name, mode: cert.mode, questions: cert.n, correct: cert.c }, { onConflict: 'id' });
+        if (error) warn('pushCert', error);
+    } catch (e) { warn('pushCert', e); }
+}
+
+/* ── premium codes ──────────────────────────────────────── */
+export async function pullCodes(): Promise<PremiumCode[]> {
+    try {
+        const { data, error } = await (await sb()).from('premium_codes').select('code,created_at,used_by,used_at');
+        if (error) { warn('pullCodes', error); return []; }
+        return (data || []).map((r: { code: string; created_at: string; used_by: string | null; used_at: string | null }) => ({
+            code: r.code, createdAt: Date.parse(r.created_at), usedBy: r.used_by || undefined, usedAt: r.used_at ? Date.parse(r.used_at) : undefined,
+        }));
+    } catch (e) { warn('pullCodes', e); return []; }
+}
+
+export async function redeem(code: string): Promise<'ok' | 'invalid' | 'used'> {
+    try {
+        const { data, error } = await (await sb()).rpc('redeem_premium', { p_code: code.trim().toUpperCase() });
+        if (error) { warn('redeem', error); return 'invalid'; }
+        const r = String(data || 'invalid');
+        return r === 'ok' ? 'ok' : r === 'used' ? 'used' : 'invalid';
+    } catch (e) { warn('redeem', e); return 'invalid'; }
+}
+
+export async function makeCode(note = ''): Promise<string | null> {
+    try {
+        const { data, error } = await (await sb()).rpc('make_premium_code', { p_note: note || null });
+        if (error) { warn('makeCode', error); return null; }
+        return typeof data === 'string' ? data : null;
+    } catch (e) { warn('makeCode', e); return null; }
+}
+
+/* ── the founder's student list ─────────────────────────── */
+export async function pullProfiles(): Promise<User[]> {
+    try {
+        const { data, error } = await (await sb()).from('profiles').select('*').order('created_at', { ascending: false });
+        if (error) { warn('pullProfiles', error); return []; }
+        return (data || []).map((r: ProfileRow) => toUser(r));
+    } catch (e) { warn('pullProfiles', e); return []; }
+}
+
+export async function grantPremium(uid: string): Promise<boolean> {
+    try {
+        const { error } = await (await sb()).rpc('grant_premium', { p_user: uid, p_until: null });
+        if (error) { warn('grantPremium', error); return false; }
+        return true;
+    } catch (e) { warn('grantPremium', e); return false; }
+}
+
+export async function revokePremium(uid: string): Promise<boolean> {
+    try {
+        const { error } = await (await sb()).rpc('revoke_premium', { p_user: uid });
+        if (error) { warn('revokePremium', error); return false; }
+        return true;
+    } catch (e) { warn('revokePremium', e); return false; }
+}
+
+/* ── visits ─────────────────────────────────────────────── */
+export async function logVisit(visitor: string, path: string, uid: string | null): Promise<void> {
+    try {
+        const { error } = await (await sb()).from('visits').insert({ visitor, path, user_id: uid });
+        if (error) warn('logVisit', error);
+    } catch (e) { warn('logVisit', e); }
+}
+
+export async function pullVisits(limit = 2000): Promise<Visit[]> {
+    try {
+        const { data, error } = await (await sb()).from('visits').select('at,visitor,user_id,path').order('at', { ascending: false }).limit(limit);
+        if (error) { warn('pullVisits', error); return []; }
+        return (data || []).map((r: { at: string; visitor: string; user_id: string | null; path: string }) => ({
+            t: Date.parse(r.at), v: r.visitor, u: r.user_id || undefined, p: r.path,
+        })).reverse();
+    } catch (e) { warn('pullVisits', e); return []; }
+}
+
+/* ── the founder's own content: videos, files, notes, specialties ──
+   Reads only for now. Writing these from the control room still goes to the browser
+   store, so nothing is half-migrated: see the note in src/db.ts. */
+export async function pullVideos(): Promise<Video[]> {
+    try {
+        const { data, error } = await (await sb()).from('videos').select('*');
+        if (error) { warn('pullVideos', error); return []; }
+        return (data || []).map((r: { id: string; title: string; description: string; kind: 'link' | 'file'; url: string | null; storage_path: string | null; premium_only: boolean; created_at: string }) => ({
+            id: r.id, title: r.title, desc: r.description || '', kind: r.kind, url: r.url || undefined, fileName: r.storage_path || undefined, premium: r.premium_only, t: Date.parse(r.created_at),
+        }));
+    } catch (e) { warn('pullVideos', e); return []; }
+}
+
+export async function pullPdfs(): Promise<Pdf[]> {
+    try {
+        const { data, error } = await (await sb()).from('pdfs').select('*');
+        if (error) { warn('pullPdfs', error); return []; }
+        return (data || []).map((r: { id: string; title: string; description: string; subject: string; video_id: string | null; storage_path: string; file_name: string; created_at: string }) => ({
+            id: r.id, title: r.title, desc: r.description || '', subject: r.subject || '', video: r.video_id || '', path: r.storage_path, fileName: r.file_name || '', t: Date.parse(r.created_at),
+        }));
+    } catch (e) { warn('pullPdfs', e); return []; }
+}
+
+export async function pullNotes(): Promise<Note[]> {
+    try {
+        const { data, error } = await (await sb()).from('announcements').select('*');
+        if (error) { warn('pullNotes', error); return []; }
+        return (data || []).map((r: { id: string; title: string; body: string; premium_only: boolean; created_at: string }) => ({
+            id: r.id, title: r.title, body: r.body, premium: r.premium_only, t: Date.parse(r.created_at),
+        }));
+    } catch (e) { warn('pullNotes', e); return []; }
+}
+
+export async function pullSpecialties(): Promise<Specialty[]> {
+    try {
+        const { data, error } = await (await sb()).from('specialties').select('*');
+        if (error) { warn('pullSpecialties', error); return []; }
+        return (data || []).map((r: { id: string; name: string; name_ar: string; description: string; subjects: string[] }) => ({
+            id: r.id, name: r.name, ar: r.name_ar || '', desc: r.description || '', subjects: r.subjects || [],
+        }));
+    } catch (e) { warn('pullSpecialties', e); return []; }
+}

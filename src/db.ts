@@ -1,4 +1,14 @@
 import { ADMIN_ROLE } from './flags';
+import { REMOTE } from './config';
+import * as remote from './remote';
+
+/* REMOTE says which store is in use. 'local' is the browser store below; 'remote' is the
+   Supabase project (see src/config.ts and src/remote.ts). The functions in this file keep
+   the same names and shapes either way, so no screen has to know the difference.
+   In remote mode this file is a cache: it mirrors the signed-in student's rows into the
+   browser store so every screen can keep reading synchronously, and writes go through to
+   the database in the background. */
+export { REMOTE };
 /* Development database: everything is kept in this browser (localStorage, and IndexedDB for video files).
    Every call goes through this one file, so the real backend (see supabase/schema.sql) replaces this file only. */
 export type Role = 'student' | 'admin';
@@ -49,23 +59,94 @@ export const saveUsers = (u: User[]) => write('users', u);
 export const session = () => read<string | null>('session', null);
 export const setSession = (id: string | null) => write('session', id);
 
+function mirrorUser(u: User) {
+    saveUsers([...users().filter((x) => x.id !== u.id), u]);
+}
+
 export async function createUser(first: string, family: string, email: string, password: string, role: Role = 'student', extra: Partial<User> = {}): Promise<User> {
+    if (REMOTE) {
+        const r = await remote.signUp(first, family, email, password);
+        if (!r.user) throw new Error(r.error || 'Could not create the account.');
+        mirrorUser(r.user);
+        return r.user;
+    }
     const salt = rid('s');
     const u: User = { id: rid('u'), first, family, email: email.trim().toLowerCase(), salt, hash: await hashPw(password, salt), role, premium: role === ADMIN_ROLE, code: makeCode(), createdAt: Date.now(), ...extra };
     saveUsers([...users(), u]);
     return u;
 }
 export async function checkLogin(email: string, password: string, role?: Role): Promise<User | null> {
+    if (REMOTE) {
+        const r = await remote.signIn(email, password);
+        if (!r.user) throw new Error(r.error || 'Wrong email or password.');
+        mirrorUser(r.user);
+        return r.user;
+    }
     const u = users().find((x) => x.email === email.trim().toLowerCase() && (!role || x.role === role));
     if (!u) return null;
     return (await hashPw(password, u.salt)) === u.hash ? u : null;
 }
-export function patchUser(id: string, patch: Partial<User>) { saveUsers(users().map((u) => (u.id === id ? { ...u, ...patch } : u))); }
+
+/* Bring a live Supabase session back after a reload, and fill the browser cache. */
+export async function resumeRemote(): Promise<User | null> {
+    if (!REMOTE) return null;
+    if (!(await remote.hasSession())) return null;
+    const u = await remote.currentProfile();
+    if (u) { mirrorUser(u); setSession(u.id); }
+    return u;
+}
+
+export async function signOutRemote(): Promise<void> {
+    if (REMOTE) await remote.signOut();
+}
+
+/* Pull this person's rows into the browser store. The founder also pulls the lists the
+   control room shows. Everything a screen reads afterwards is unchanged. */
+export async function hydrate(uid: string, admin = false): Promise<void> {
+    if (!REMOTE) return;
+    const [answers, exams, certs, codes] = await Promise.all([
+        remote.pullAnswers(uid),
+        remote.pullExams(uid),
+        remote.pullCerts(uid),
+        admin ? remote.pullCodes() : Promise.resolve([] as PremiumCode[]),
+    ]);
+    saveProgress(uid, { m: answers, e: exams });
+    if (certs.length) saveCerts(certs);
+    if (admin) {
+        saveCodes(codes);
+        const [profiles, visits, videos, pdfs, notes, specialties] = await Promise.all([
+            remote.pullProfiles(), remote.pullVisits(), remote.pullVideos(), remote.pullPdfs(), remote.pullNotes(), remote.pullSpecialties(),
+        ]);
+        if (profiles.length) {
+            const mine = users();
+            const merged = profiles.map((u) => {
+                const old = mine.find((x) => x.id === u.id);
+                return old && !u.email ? { ...u, email: old.email } : u;
+            });
+            mine.forEach((u) => { if (!merged.some((m) => m.id === u.id) && u.role === ADMIN_ROLE) merged.push(u); });
+            saveUsers(merged);
+        }
+        if (visits.length) write('visits', visits);
+        if (videos.length) saveVideos(videos);
+        if (pdfs.length) saveAddedPdfs(pdfs);
+        if (notes.length) saveNotes(notes);
+        if (specialties.length) saveSpecialties(specialties);
+    }
+}
+export function patchUser(id: string, patch: Partial<User>) {
+    saveUsers(users().map((u) => (u.id === id ? { ...u, ...patch } : u)));
+    if (REMOTE && typeof patch.premium === 'boolean') void (patch.premium ? remote.grantPremium(id) : remote.revokePremium(id));
+}
 
 /* premium codes */
 export const codes = () => read<PremiumCode[]>('codes', []);
 export const saveCodes = (c: PremiumCode[]) => write('codes', c);
-export function redeemCode(userId: string, code: string): 'ok' | 'invalid' | 'used' {
+export async function redeemCode(userId: string, code: string): Promise<'ok' | 'invalid' | 'used'> {
+    if (REMOTE) {
+        const r = await remote.redeem(code);
+        if (r === 'ok') patchUser(userId, { premium: true, premiumAt: Date.now() });
+        return r;
+    }
     const list = codes(); const c = list.find((x) => x.code === code.trim().toUpperCase());
     if (!c) return 'invalid';
     if (c.usedBy) return 'used';
@@ -76,11 +157,25 @@ export function redeemCode(userId: string, code: string): 'ok' | 'invalid' | 'us
 
 /* progress */
 export const progress = (uid: string) => read<Prog>(`progress.${uid}`, { m: {}, e: [] });
-export const saveProgress = (uid: string, p: Prog) => write(`progress.${uid}`, p);
+/* The fundamentals bank uses numeric ids ("1"…"500"); the premium bank uses q012 style ids.
+   That is how a saved answer is filed under the right bank in the database. */
+const bankOf = (id: string): 'fundamentals' | 'premium' => (/^\d+$/.test(id) ? 'fundamentals' : 'premium');
+export function saveProgress(uid: string, p: Prog) {
+    const prev = progress(uid);
+    write(`progress.${uid}`, p);
+    if (!REMOTE) return;
+    Object.keys(p.m).forEach((id) => {
+        if (prev.m[id] !== p.m[id]) void remote.pushAnswer(uid, bankOf(id), id, p.m[id] === '1');
+    });
+    if (p.e.length > prev.e.length) p.e.slice(prev.e.length).forEach((rec) => void remote.pushExam(uid, rec));
+}
 
 /* visits */
 export const visits = () => read<Visit[]>('visits', []);
-export function logVisit(v: Visit) { const all = visits(); all.push(v); write('visits', all.slice(-6000)); }
+export function logVisit(v: Visit) {
+    const all = visits(); all.push(v); write('visits', all.slice(-6000));
+    if (REMOTE) void remote.logVisit(v.v, v.p, v.u || null);
+}
 export const visitorId = () => { let v = read<string>('visitor', ''); if (!v) { v = rid('v'); write('visitor', v); } return v; };
 
 /* content */
@@ -91,7 +186,12 @@ export const saveSpecialties = (s: Specialty[]) => write('specialties', s);
 export const customSubjects = () => read<{ n: string; a: string }[]>('subjects', []);
 export const saveCustomSubjects = (s: { n: string; a: string }[]) => write('subjects', s);
 export const certs = () => read<Cert[]>('certs', []);
-export const saveCerts = (c: Cert[]) => write('certs', c);
+export function saveCerts(c: Cert[]) {
+    const prev = certs();
+    write('certs', c);
+    if (!REMOTE) return;
+    c.filter((x) => !prev.some((p) => p.id === x.id)).forEach((x) => void remote.pushCert(x));
+}
 
 /* questions: the shipped bank stays as it is; edits, hidden ones and new ones sit on top */
 export const edits = () => read<Record<string, Partial<RawQ>>>('qedits', {});

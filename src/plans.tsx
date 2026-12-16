@@ -104,8 +104,8 @@ export function PlanPage() {
     const [code, setCode] = React.useState(''); const [msg, setMsg] = React.useState(''); const [bad, setBad] = React.useState(false);
     const premium = usePremium();
     if (!user) return <Landing />;
-    const redeem = () => {
-        const r = auth.redeem(code);
+    const redeem = async () => {
+        const r = await auth.redeem(code);
         if (r === 'ok') { setBad(false); setMsg('Premium is on.'); window.setTimeout(() => nav('/'), 700); }
         else { setBad(true); setMsg(r === 'used' ? 'That code was already used.' : 'That code is not valid.'); }
     };

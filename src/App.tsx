@@ -1072,7 +1072,7 @@ function AccountPage() {
                 <p className="fn-sub">Premium is granted by the founder. Enter the code you were given.</p>
                 <div className="fn-redeem-row">
                     <label className="fn-field"><span>Invitation code</span><input className="fn-input" value={code} placeholder="FN-XXXX-XXXX" onChange={(e) => setCode(e.target.value)} /></label>
-                    <button type="button" className="fn-btn" onClick={() => { const r = auth.redeem(code); setMsg(r === 'ok' ? 'Premium is on for your account.' : r === 'used' ? 'That code was already used.' : 'That code is not valid.'); }}>Redeem</button>
+                    <button type="button" className="fn-btn" onClick={async () => { const r = await auth.redeem(code); setMsg(r === 'ok' ? 'Premium is on for your account.' : r === 'used' ? 'That code was already used.' : 'That code is not valid.'); }}>Redeem</button>
                 </div>
                 {msg ? <p className="fn-tools-count" role="status">{msg}</p> : null}
             </div> : <div className="fn-next"><p><strong>Premium is on.</strong> Premium-only videos and notes are open to you.</p></div>}
