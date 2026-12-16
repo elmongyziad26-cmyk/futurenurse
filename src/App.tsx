@@ -1,0 +1,900 @@
+import React from 'react';
+import { FileCard, Link, NavLink, Route, Routes, useLocalState } from './files';
+
+import founderPhoto from './photos/founder.png';
+import detailPhoto from './photos/detail-bw.jpg';
+import bank from './data/bank.json';
+import dictionary from './data/dictionary.json';
+
+/* ── data ───────────────────────────────────────────────── */
+type BankQ = {
+    i: string; t: string; l: string; s: string; o: string[]; k: number; r: string; n: string[];
+    as: string; ao: string[]; ar: string; an: string[];
+};
+type Topic = { n: string; a: string };
+
+const Q = bank.q as BankQ[];
+const TOPICS = bank.topics as Topic[];
+const topicAr: Record<string, string> = {};
+TOPICS.forEach((t) => { topicAr[t.n] = t.a; });
+const LEVELS = ['easy', 'medium', 'hard'];
+const LEVEL_NAME: Record<string, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+const KEYS = ['A', 'B', 'C', 'D'];
+const KEYS_AR = ['أ', 'ب', 'ج', 'د'];
+
+const countBy = (t: string) => Q.filter((q) => q.t === t).length;
+const waitlistMessage = 'عايز أعرف أكتر عن منصّة أسئلة التمريض — سجّلوني في الليستة';
+const premiumHref = `https://wa.me/201010847593?text=${encodeURIComponent(waitlistMessage)}`;
+
+/* A subject picked on one page and used on the next (Subjects → Bank / Exam). */
+const preset: { subject: string; ids: string[] | null; label: string } = { subject: 'all', ids: null, label: '' };
+
+/* ── this visit (memory only; gone when the page is closed) ─ */
+type Entry = { e: string; d: string; a: string; s: string; q: string[]; c: number };
+const DICT = (dictionary as Entry[]).slice().sort((a, b) => a.e.toLowerCase().localeCompare(b.e.toLowerCase()));
+const QBYID: Record<string, number> = {};
+Q.forEach((q, i) => { QBYID[q.i] = i; });
+
+type Session = {
+    ans: Record<string, boolean>; marks: Record<string, 'k' | 'u'>; bm: string[]; daily: Record<string, number>;
+    rec: (rows: { id: string; ok: boolean }[]) => void; mark: (id: string, v: 'k' | 'u') => void; clearMarks: () => void;
+    toggle: (id: string) => void; setDaily: (day: string, k: number) => void;
+};
+const SessionCtx = React.createContext<Session>({ ans: {}, marks: {}, bm: [], daily: {}, rec: () => undefined, mark: () => undefined, clearMarks: () => undefined, toggle: () => undefined, setDaily: () => undefined });
+
+function SessionProvider({ children }: { children: React.ReactNode }) {
+    const [ans, setAns] = React.useState<Record<string, boolean>>({});
+    const [marks, setMarks] = React.useState<Record<string, 'k' | 'u'>>({});
+    const [bm, setBm] = React.useState<string[]>([]);
+    const [daily, setDailyState] = React.useState<Record<string, number>>({});
+    const value: Session = {
+        ans, marks, bm, daily,
+        rec: (rows) => setAns((a) => { const n = { ...a }; rows.forEach((r) => { n[r.id] = r.ok; }); return n; }),
+        mark: (id, v) => setMarks((m) => ({ ...m, [id]: v })),
+        clearMarks: () => setMarks({}),
+        toggle: (id) => setBm((b) => (b.indexOf(id) === -1 ? [...b, id] : b.filter((x) => x !== id))),
+        setDaily: (day, k) => setDailyState((d) => (d[day] !== undefined ? d : { ...d, [day]: k })),
+    };
+    return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
+}
+
+/* The daily question: derived from the date alone, so everyone gets the same one with no server.
+   331 shares no factor with 560, so no question repeats within a cycle of 560 days. Day changes at midnight, Cairo time. */
+function todayKey() {
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()); } catch (_e) { return new Date().toISOString().slice(0, 10); }
+}
+function dailyIndex(key: string) {
+    const [y, m, d] = key.split('-').map(Number);
+    const days = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+    return (((days * 331 + 17) % Q.length) + Q.length) % Q.length;
+}
+
+/* ── progress (saved on this device) ────────────────────── */
+type ExamRec = { d: string; n: number; c: number; sec: number; mode: string };
+type Progress = { s: string; e: ExamRec[] };
+const EMPTY: Progress = { s: '0'.repeat(Q.length), e: [] };
+const LS_KEY = 'fn-progress.v1';
+
+type Ctx = { p: Progress; save: (r: { idx: number; ok: boolean }[], rec?: ExamRec) => void; reset: () => void; message: string; ready: boolean; mirrored: boolean };
+const ProgressCtx = React.createContext<Ctx>({ p: EMPTY, save: () => undefined, reset: () => undefined, message: '', ready: true, mirrored: false });
+
+function ProgressProvider({ children }: { children: React.ReactNode }) {
+    const [p, setP, saved] = useLocalState<Progress>(LS_KEY, EMPTY);
+    const [mirrored, setMirrored] = React.useState(false);
+    const done = React.useRef(false);
+    const sess = React.useContext(SessionCtx);
+
+    /* Public visitors only get in-memory state from the viewer, so also try the browser's own storage. */
+    React.useEffect(() => {
+        if (done.current || !saved.ready) return;
+        done.current = true;
+        try {
+            const raw = window.localStorage.getItem(LS_KEY);
+            if (raw) {
+                const v = JSON.parse(raw) as Progress;
+                if (v && typeof v.s === 'string' && v.s.length === Q.length && v.e.length >= p.e.length) setP(v);
+            }
+            window.localStorage.setItem('fn-probe', '1');
+            setMirrored(true);
+        } catch (_e) { setMirrored(false); }
+    }, [saved.ready]);
+
+    const write = (next: Progress) => {
+        setP(next);
+        try { window.localStorage.setItem(LS_KEY, JSON.stringify(next)); } catch (_e) { /* memory only */ }
+    };
+    const save: Ctx['save'] = (rows, rec) => {
+        const chars = (p.s || EMPTY.s).split('');
+        rows.forEach((r) => { chars[r.idx] = r.ok ? '1' : '2'; });
+        sess.rec(rows.map((r) => ({ id: Q[r.idx].i, ok: r.ok })));
+        write({ s: chars.join(''), e: rec ? [...p.e, rec].slice(-15) : p.e });
+    };
+    const reset = () => write(EMPTY);
+    return <ProgressCtx.Provider value={{ p: p && p.s ? p : EMPTY, save, reset, message: saved.message || '', ready: saved.ready, mirrored }}>{children}</ProgressCtx.Provider>;
+}
+
+function subjectStats(p: Progress) {
+    return TOPICS.map((t) => {
+        let right = 0; let wrong = 0;
+        Q.forEach((q, i) => { if (q.t === t.n) { const c = p.s[i]; if (c === '1') right += 1; else if (c === '2') wrong += 1; } });
+        return { name: t.n, total: countBy(t.n), right, wrong, seen: right + wrong };
+    });
+}
+
+/* ── small pieces ───────────────────────────────────────── */
+function Mark({ on }: { on: boolean }) {
+    return <svg width="13" height="14" viewBox="0 0 13 14" aria-hidden="true" focusable="false">
+        <path d="M2.5 1.5h8v11L6.5 9.6 2.5 12.5z" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>;
+}
+
+function Check() {
+    return <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+        <path d="M2.5 7.4 5.6 10.5 11.5 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>;
+}
+
+const NAV: [string, string][] = [['/', 'Home'], ['/bank', 'Questions'], ['/flashcards', 'Flashcards'], ['/dictionary', 'Dictionary'], ['/daily', 'Daily'], ['/exam', 'Exam'], ['/saved', 'Saved'], ['/profile', 'Profile']];
+
+function Shell({ children }: { children: React.ReactNode }) {
+    return <React.Fragment>
+        <header className="fn-bar">
+            <div className="fn-bar-inner">
+                <Link className="fn-brand" to="/"><span className="fn-brand-name">Future Nurse</span><span className="fn-brand-sub">Nursing exam prep</span></Link>
+                <nav className="fn-nav" aria-label="Main">
+                    {NAV.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className="fn-nav-link">{label}</NavLink>)}
+                </nav>
+            </div>
+        </header>
+        {children}
+        <footer className="fn-foot">
+            <div className="fn-foot-inner">
+                <div>
+                    <p className="fn-foot-brand">Future Nurse</p>
+                    <p className="fn-foot-line">Free to use. Built by Ziad Elmongy.</p>
+                </div>
+                <div className="fn-foot-soon">
+                    <p className="fn-foot-label">Coming next</p>
+                    <p className="fn-foot-line">Leaderboard · Certificates · AI assistant · Saved progress between visits</p>
+                </div>
+                <a className="fn-foot-link" href={premiumHref}>Premium updates on WhatsApp</a>
+            </div>
+        </footer>
+    </React.Fragment>;
+}
+
+function Head({ eyebrow, title, sub }: { eyebrow: string; title: string; sub?: string }) {
+    return <div className="fn-head">
+        <p className="fn-label">{eyebrow}</p>
+        <h1 className="fn-h1">{title}</h1>
+        {sub ? <p className="fn-sub">{sub}</p> : null}
+    </div>;
+}
+
+function Bar({ pct, tone }: { pct: number; tone?: string }) {
+    return <div className={`fn-meter ${tone || ''}`} role="img" aria-label={`${pct}%`}><span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></div>;
+}
+
+/* ── question card (bank + exam review) ─────────────────── */
+function QCard({ q, num, picked, onPick }: { q: BankQ; num?: number; picked?: number; onPick?: (k: number) => void }) {
+    const [ar, setAr] = React.useState(false);
+    const sess = React.useContext(SessionCtx);
+    const saved = sess.bm.indexOf(q.i) !== -1;
+    const revealed = picked !== undefined;
+    const wrongs = q.o.map((text, idx) => ({ text, idx })).filter((o) => o.idx !== q.k);
+    const gotIt = revealed && picked === q.k;
+    return <article className="fn-card">
+        <div className="fn-card-meta">
+            <span className="fn-chip">{q.t} · {LEVEL_NAME[q.l]}</span>
+            <span className="fn-card-tools">
+                {num ? <span className="fn-card-count">#{num}</span> : null}
+                <button type="button" className={`fn-save${saved ? ' is-on' : ''}`} aria-pressed={saved} onClick={() => sess.toggle(q.i)}><Mark on={saved} />{saved ? 'Saved' : 'Save'}</button>
+            </span>
+        </div>
+        <p className="fn-question">{q.s}</p>
+        <ul className="fn-options">
+            {q.o.map((text, idx) => {
+                if (!revealed) {
+                    return <li key={idx}>
+                        <button type="button" className="fn-option fn-option-btn" onClick={() => onPick && onPick(idx)}>
+                            <span className="fn-option-key">{KEYS[idx]}</span><span className="fn-option-text">{text}</span>
+                        </button>
+                    </li>;
+                }
+                const mine = picked === idx;
+                return <li key={idx} className={`fn-option is-${idx === q.k ? 'right' : 'wrong'}${mine ? ' is-mine' : ''}`}>
+                    <span className="fn-option-key">{KEYS[idx]}</span>
+                    <span className="fn-option-text">{text}{mine ? <em className="fn-mine-tag"> Your answer</em> : null}</span>
+                    {idx === q.k && <span className="fn-option-mark"><Check /></span>}
+                </li>;
+            })}
+        </ul>
+        {revealed ? <React.Fragment>
+            <p className="fn-verdict">{picked === -1 ? 'Not answered.' : gotIt ? 'Correct.' : `Not quite. The answer is ${KEYS[q.k]}.`}</p>
+            <div className="fn-answer">
+                <p className="fn-answer-label">Why this is right</p>
+                <p className="fn-answer-text">{q.n[q.k] || q.r}</p>
+            </div>
+            <div className="fn-wrongs">
+                <p className="fn-wrongs-label">Why the others are wrong</p>
+                <ul>
+                    {wrongs.map((o) => <li key={o.idx}>
+                        <span className="fn-wrong-text">{KEYS[o.idx]}. {o.text}{picked === o.idx ? ' (your answer)' : ''}</span>
+                        <span className="fn-wrong-why">{q.n[o.idx]}</span>
+                    </li>)}
+                </ul>
+            </div>
+            <button type="button" className="fn-ar-btn" aria-expanded={ar} onClick={() => setAr(!ar)}>{ar ? 'Hide Arabic' : 'عربي · Arabic explanation'}</button>
+            {ar ? <div className="fn-ar" dir="rtl" lang="ar">
+                <p className="fn-ar-q">{q.as}</p>
+                <p className="fn-ar-line"><strong>الإجابة الصحيحة ({KEYS_AR[q.k]}):</strong> {q.ao[q.k]}</p>
+                <p className="fn-ar-line">{q.an[q.k] || q.ar}</p>
+                <ul className="fn-ar-list">
+                    {q.ao.map((text, idx) => idx === q.k ? null : <li key={idx}><strong>{KEYS_AR[idx]}. {text}</strong><span>{q.an[idx]}</span></li>)}
+                </ul>
+            </div> : null}
+        </React.Fragment> : <p className="fn-hint">Pick an answer to see if you are right, and why.</p>}
+    </article>;
+}
+
+/* ── home ───────────────────────────────────────────────── */
+const STEPS = [
+    ['1', 'Pick a subject', 'Twenty-five nursing subjects, from fundamentals to critical care. Start with the one you find hardest.'],
+    ['2', 'Learn and practise', 'Answer questions, flip flashcards and look up terms. Every option is explained, with Arabic under each question.'],
+    ['3', 'Test yourself', 'Sit a timed exam, then see your strong and weak subjects and go back to what you missed.'],
+];
+
+const TILES: [string, string, string][] = [
+    ['/bank', 'Question bank', `${Q.length} questions. Pick an answer, then see why it is right and why the others are not.`],
+    ['/flashcards', 'Flashcards', 'The same questions as cards. Flip, mark known or not yet, and move on.'],
+    ['/dictionary', 'Medical dictionary', `${DICT.length} terms from the questions, each with an Arabic meaning.`],
+    ['/daily', 'Daily question', 'One question a day, the same for every student. Answer it, then see the reason.'],
+    ['/exam', 'Practice exam', 'Mixed or by subject, timed or not, with a score and a review at the end.'],
+    ['/profile', 'Your profile', 'What you did this visit, your weakest subject and the questions you saved.'],
+];
+
+function Home() {
+    const { p } = React.useContext(ProgressCtx);
+    const attempted = p.s.split('').filter((c) => c !== '0').length;
+    return <Shell>
+        <section className="fn-hero">
+            <div className="fn-hero-inner">
+                <div className="fn-hero-copy">
+                    <p className="fn-eyebrow">Free nursing exam prep</p>
+                    <h1 className="fn-title">Master Nursing.<br />Pass Every Exam.</h1>
+                    <p className="fn-lead">{Q.length} exam-style questions across {TOPICS.length} subjects. Every option is explained, with an Arabic explanation under each question.</p>
+                    <div className="fn-actions">
+                        <Link className="fn-btn" to="/bank">Start Learning</Link>
+                        <Link className="fn-btn fn-btn-ghost" to="/daily">Today's question</Link>
+                    </div>
+                    {attempted > 0 ? <p className="fn-resume">You have answered {attempted} of {Q.length} questions. <Link to="/profile">See your profile</Link></p> : null}
+                </div>
+                <div className="fn-founder-fig">
+                    <img src={founderPhoto} alt="Ziad Elmongey, founder of Future Nurse" />
+                </div>
+            </div>
+        </section>
+
+        <section className="fn-section">
+            <div className="fn-section-inner">
+                <p className="fn-label">What it is</p>
+                <h2 className="fn-h2">A free place to study nursing, one question at a time.</h2>
+                <p className="fn-sub">Future Nurse is for nursing students who want to practise, understand and check themselves. It is free to use today.</p>
+                <ul className="fn-facts">
+                    <li><strong>{Q.length}</strong><span>questions, each with the reason for the right answer and for every wrong one</span></li>
+                    <li><strong>{TOPICS.length}</strong><span>subjects, from fundamentals to critical care</span></li>
+                    <li><strong>{DICT.length}</strong><span>dictionary terms with an Arabic meaning</span></li>
+                    <li><strong>English + عربي</strong><span>English first, with an Arabic explanation under each question</span></li>
+                </ul>
+            </div>
+        </section>
+
+        <section className="fn-section">
+            <div className="fn-section-inner">
+                <p className="fn-label">What you can do</p>
+                <h2 className="fn-h2">Everything in one place.</h2>
+                <div className="fn-tiles">
+                    {TILES.map(([to, t, b]) => <Link key={to} to={to} className="fn-tile"><span className="fn-tile-t">{t}</span><span className="fn-tile-b">{b}</span><span className="fn-tile-go">Open</span></Link>)}
+                </div>
+            </div>
+        </section>
+
+        <section className="fn-section">
+            <div className="fn-section-inner">
+                <p className="fn-label">How it works</p>
+                <h2 className="fn-h2">Three steps.</h2>
+                <div className="fn-steps">
+                    {STEPS.map(([n, t, b]) => <div key={n} className="fn-step"><span className="fn-step-n">{n}</span><h3 className="fn-step-t">{t}</h3><p className="fn-step-b">{b}</p></div>)}
+                </div>
+            </div>
+        </section>
+
+        <section className="fn-section">
+            <div className="fn-section-inner">
+                <p className="fn-label">Subjects</p>
+                <h2 className="fn-h2">Everything an exam can ask.</h2>
+                <ul className="fn-chips">
+                    {TOPICS.map((t) => <li key={t.n}><Link to="/bank" onClick={() => { preset.subject = t.n; }}>{t.n}</Link></li>)}
+                </ul>
+                <div className="fn-actions"><Link className="fn-btn fn-btn-line" to="/subjects">See subjects with question counts</Link></div>
+            </div>
+        </section>
+
+        <section className="fn-section fn-founder">
+            <div className="fn-section-inner fn-founder-grid">
+                <figure className="fn-photo">
+                    <img src={detailPhoto} alt="Ziad in scrubs in an operating theatre" />
+                </figure>
+                <div>
+                    <p className="fn-label">Why this exists</p>
+                    <h2 className="fn-h2">Built by a nursing student, for nursing students.</h2>
+                    <p className="fn-body">Future Nurse began as a page where Ziad Elmongey posted one nursing question a day. Students kept asking for more, and for the reasons behind the answers.</p>
+                    <p className="fn-body">This is that idea grown up: a place to study a subject, practise it, sit a mock exam, and come back to see what improved.</p>
+                    <p className="fn-body fn-sign">Ziad Elmongey<span>Founder, Future Nurse</span></p>
+                </div>
+            </div>
+        </section>
+
+        <section className="fn-cta">
+            <div className="fn-cta-inner">
+                <h2 className="fn-cta-t">Start with one question.</h2>
+                <p className="fn-cta-b">No sign-up. Pick a subject, answer, and read why.</p>
+                <div className="fn-actions">
+                    <Link className="fn-btn" to="/bank">Start Learning</Link>
+                    <Link className="fn-btn fn-btn-ghost" to="/flashcards">Try flashcards</Link>
+                </div>
+            </div>
+        </section>
+    </Shell>;
+}
+
+/* ── subjects ───────────────────────────────────────────── */
+function Subjects() {
+    const { p } = React.useContext(ProgressCtx);
+    const stats = subjectStats(p);
+    return <Shell>
+        <main className="fn-main"><div className="fn-main-inner">
+            <Head eyebrow="Subjects" title="Choose a subject" sub={`${TOPICS.length} subjects, ${Q.length} questions. Open one to study it, or sit an exam on it.`} />
+            <div className="fn-grid">
+                {TOPICS.map((t, i) => {
+                    const s = stats[i];
+                    const lv = LEVELS.map((l) => Q.filter((q) => q.t === t.n && q.l === l).length);
+                    const pct = s.seen ? Math.round((s.right / s.seen) * 100) : 0;
+                    return <div key={t.n} className="fn-subject">
+                        <h3 className="fn-subject-name">{t.n}</h3>
+                        <p className="fn-subject-ar" dir="rtl" lang="ar">{t.a}</p>
+                        <p className="fn-subject-meta">{s.total} questions · {lv[0]} easy · {lv[1]} medium · {lv[2]} hard</p>
+                        {s.seen ? <div className="fn-subject-prog"><Bar pct={pct} /><span>{pct}% of {s.seen} answered</span></div> : <p className="fn-subject-meta">Not started</p>}
+                        <div className="fn-subject-actions">
+                            <Link className="fn-btn fn-btn-sm" to="/bank" onClick={() => { preset.subject = t.n; }}>Study</Link>
+                            <Link className="fn-btn fn-btn-sm fn-btn-line" to="/exam" onClick={() => { preset.subject = t.n; }}>Exam</Link>
+                        </div>
+                    </div>;
+                })}
+            </div>
+        </div></main>
+    </Shell>;
+}
+
+/* ── question bank ──────────────────────────────────────── */
+const PAGE = 10;
+
+function BankPage() {
+    const [topic, setTopic] = React.useState(preset.subject);
+    const [level, setLevel] = React.useState('all');
+    const [text, setText] = React.useState('');
+    const [only, setOnly] = React.useState<{ ids: string[]; label: string } | null>(preset.ids ? { ids: preset.ids, label: preset.label } : null);
+    const [page, setPage] = React.useState(1);
+    const [picks, setPicks] = React.useState<Record<string, number>>({});
+    const { save } = React.useContext(ProgressCtx);
+    const topRef = React.useRef<HTMLDivElement>(null);
+    React.useEffect(() => { preset.subject = 'all'; preset.ids = null; preset.label = ''; }, []);
+    const answeredN = Object.keys(picks).length;
+    const rightN = Q.filter((q) => picks[q.i] === q.k).length;
+    const onPick = (q: BankQ, k: number) => {
+        if (picks[q.i] !== undefined) return;
+        setPicks({ ...picks, [q.i]: k });
+        save([{ idx: Q.indexOf(q), ok: k === q.k }]);
+    };
+
+    const found = React.useMemo(() => {
+        const term = text.trim().toLowerCase();
+        return Q.map((q, idx) => ({ q, num: idx + 1 })).filter(({ q }) => {
+            if (only && only.ids.indexOf(q.i) === -1) return false;
+            if (topic !== 'all' && q.t !== topic) return false;
+            if (level !== 'all' && q.l !== level) return false;
+            if (!term) return true;
+            return [q.s, q.o.join(' '), q.t, q.as, q.ao.join(' ')].join(' ').toLowerCase().indexOf(term) !== -1;
+        });
+    }, [topic, level, text, only]);
+
+    const pages = Math.max(1, Math.ceil(found.length / PAGE));
+    const cur = Math.min(page, pages);
+    const shown = found.slice((cur - 1) * PAGE, cur * PAGE);
+    const go = (n: number) => { setPage(n); if (topRef.current) topRef.current.scrollIntoView({ block: 'start' }); };
+    const upd = (fn: () => void) => { fn(); setPage(1); };
+
+    return <Shell>
+        <main className="fn-main"><div className="fn-main-inner fn-narrow">
+            <Head eyebrow="Question bank" title="Test yourself" sub="Pick an answer. Then you see the right one in blue, why it is right, and why every other option is wrong." />
+            {answeredN > 0 ? <div className="fn-score-bar" role="status">
+                <span><strong>Score {rightN} / {answeredN}</strong> · {Math.round((rightN / answeredN) * 100)}% right this visit</span>
+                <button type="button" className="fn-ar-btn fn-score-reset" onClick={() => setPicks({})}>Reset score</button>
+            </div> : null}
+            {only ? <div className="fn-next fn-only"><p>Showing the questions that use <strong>{only.label}</strong>.</p><button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => upd(() => setOnly(null))}>Show all questions</button></div> : null}
+            <div className="fn-tools" ref={topRef}>
+                <input className="fn-input" type="search" placeholder="Search questions, e.g. digoxin" value={text} onChange={(e) => upd(() => setText(e.target.value))} aria-label="Search" />
+                <div className="fn-tools-row">
+                    <select className="fn-select" value={topic} onChange={(e) => upd(() => setTopic(e.target.value))} aria-label="Subject">
+                        <option value="all">All subjects ({Q.length})</option>
+                        {TOPICS.map((t) => <option key={t.n} value={t.n}>{t.n} ({countBy(t.n)})</option>)}
+                    </select>
+                    <select className="fn-select fn-select-sm" value={level} onChange={(e) => upd(() => setLevel(e.target.value))} aria-label="Difficulty">
+                        <option value="all">All levels</option>
+                        {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_NAME[l]}</option>)}
+                    </select>
+                </div>
+                <p className="fn-tools-count">{found.length === 0 ? 'No questions match.' : `${(cur - 1) * PAGE + 1}-${Math.min(cur * PAGE, found.length)} of ${found.length}`}</p>
+            </div>
+            <div className="fn-list">{shown.map(({ q, num }) => <QCard key={q.i} q={q} num={num} picked={picks[q.i]} onPick={(k) => onPick(q, k)} />)}</div>
+            {pages > 1 && <nav className="fn-pager" aria-label="Pages">
+                <button type="button" className="fn-btn fn-btn-line fn-btn-sm" disabled={cur <= 1} onClick={() => go(cur - 1)}>Previous</button>
+                <span className="fn-pager-n">{cur} / {pages}</span>
+                <button type="button" className="fn-btn fn-btn-sm" disabled={cur >= pages} onClick={() => go(cur + 1)}>Next</button>
+            </nav>}
+        </div></main>
+    </Shell>;
+}
+
+/* ── exam ───────────────────────────────────────────────── */
+const SEC_PER_Q = 90;
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+type Run = { idxs: number[]; answers: number[]; timed: boolean; limit: number; label: string };
+
+function shuffle<T>(a: T[]): T[] {
+    const r = a.slice();
+    for (let i = r.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
+    return r;
+}
+
+function ExamPage() {
+    const { save } = React.useContext(ProgressCtx);
+    const [subject, setSubject] = React.useState(preset.subject);
+    const [level, setLevel] = React.useState('all');
+    const [count, setCount] = React.useState(20);
+    const [timed, setTimed] = React.useState(true);
+    const [run, setRun] = React.useState<Run | null>(null);
+    const [cur, setCur] = React.useState(0);
+    const [left, setLeft] = React.useState(0);
+    const [done, setDone] = React.useState<{ run: Run; used: number } | null>(null);
+    const [wrongOnly, setWrongOnly] = React.useState(false);
+    const startedAt = React.useRef(0);
+    React.useEffect(() => { preset.subject = 'all'; }, []);
+
+    const pool = Q.map((q, i) => i).filter((i) => (subject === 'all' || Q[i].t === subject) && (level === 'all' || Q[i].l === level));
+    const n = Math.min(count, pool.length);
+
+    const finish = React.useCallback((r: Run) => {
+        const used = Math.round((Date.now() - startedAt.current) / 1000);
+        const rows = r.idxs.map((idx, k) => ({ idx, ok: r.answers[k] === Q[idx].k, answered: r.answers[k] >= 0 })).filter((x) => x.answered);
+        const correct = r.idxs.filter((idx, k) => r.answers[k] === Q[idx].k).length;
+        save(rows, { d: new Date().toISOString().slice(0, 10), n: r.idxs.length, c: correct, sec: used, mode: r.label });
+        setDone({ run: r, used });
+        setRun(null);
+        window.scrollTo(0, 0);
+    }, [save]);
+
+    React.useEffect(() => {
+        if (!run || !run.timed) return undefined;
+        const id = window.setInterval(() => {
+            setLeft((v) => v - 1);
+        }, 1000);
+        return () => window.clearInterval(id);
+    }, [run]);
+    React.useEffect(() => { if (run && run.timed && left <= 0) finish(run); }, [left, run, finish]);
+
+    const start = () => {
+        const idxs = shuffle(pool).slice(0, n);
+        const label = `${subject === 'all' ? 'Mixed' : subject}${level === 'all' ? '' : ` · ${LEVEL_NAME[level]}`}`;
+        const r: Run = { idxs, answers: idxs.map(() => -1), timed, limit: idxs.length * SEC_PER_Q, label };
+        startedAt.current = Date.now();
+        setLeft(r.limit); setCur(0); setDone(null); setWrongOnly(false); setRun(r);
+        window.scrollTo(0, 0);
+    };
+    const pick = (k: number) => { if (!run) return; const a = run.answers.slice(); a[cur] = k; setRun({ ...run, answers: a }); };
+
+    /* running */
+    if (run) {
+        const q = Q[run.idxs[cur]];
+        const answered = run.answers.filter((a) => a >= 0).length;
+        return <Shell>
+            <main className="fn-main"><div className="fn-main-inner fn-narrow">
+                <div className="fn-exam-top">
+                    <span className="fn-exam-q">Question {cur + 1} of {run.idxs.length}</span>
+                    {run.timed ? <span className={`fn-timer${left <= 60 ? ' is-low' : ''}`} role="timer">{fmt(Math.max(0, left))}</span> : <span className="fn-timer">Untimed</span>}
+                </div>
+                <Bar pct={(answered / run.idxs.length) * 100} />
+                <article className="fn-card fn-exam-card">
+                    <div className="fn-card-meta"><span className="fn-chip">{q.t}</span></div>
+                    <p className="fn-question">{q.s}</p>
+                    <ul className="fn-options">
+                        {q.o.map((text, idx) => <li key={idx}>
+                            <button type="button" className={`fn-option fn-option-btn${run.answers[cur] === idx ? ' is-picked' : ''}`} onClick={() => pick(idx)}>
+                                <span className="fn-option-key">{KEYS[idx]}</span><span className="fn-option-text">{text}</span>
+                            </button>
+                        </li>)}
+                    </ul>
+                </article>
+                <div className="fn-pager">
+                    <button type="button" className="fn-btn fn-btn-line fn-btn-sm" disabled={cur === 0} onClick={() => setCur(cur - 1)}>Previous</button>
+                    <span className="fn-pager-n">{answered} answered</span>
+                    {cur < run.idxs.length - 1
+                        ? <button type="button" className="fn-btn fn-btn-sm" onClick={() => setCur(cur + 1)}>Next</button>
+                        : <button type="button" className="fn-btn fn-btn-sm" onClick={() => finish(run)}>Finish exam</button>}
+                </div>
+                <div className="fn-palette" aria-label="Jump to question">
+                    {run.idxs.map((_, k) => <button key={k} type="button" className={`fn-pal${k === cur ? ' is-cur' : ''}${run.answers[k] >= 0 ? ' is-done' : ''}`} onClick={() => setCur(k)}>{k + 1}</button>)}
+                </div>
+                <div className="fn-actions fn-exam-end">
+                    <button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => finish(run)}>Finish exam now</button>
+                    <p className="fn-tools-count">Unanswered questions count as wrong.</p>
+                </div>
+            </div></main>
+        </Shell>;
+    }
+
+    /* results */
+    if (done) {
+        const r = done.run;
+        const total = r.idxs.length;
+        const correct = r.idxs.filter((idx, k) => r.answers[k] === Q[idx].k).length;
+        const pct = Math.round((correct / total) * 100);
+        const by: Record<string, [number, number]> = {};
+        r.idxs.forEach((idx, k) => { const t = Q[idx].t; by[t] = by[t] || [0, 0]; by[t][1] += 1; if (r.answers[k] === Q[idx].k) by[t][0] += 1; });
+        const rows = Object.keys(by).map((t) => ({ t, c: by[t][0], n: by[t][1], pct: Math.round((by[t][0] / by[t][1]) * 100) })).sort((a, b) => a.pct - b.pct || b.n - a.n);
+        const verdict = (x: { pct: number; n: number }) => x.n < 2 ? 'Too few to judge' : x.pct >= 75 ? 'Strong' : x.pct >= 50 ? 'Fair' : 'Needs work';
+        const list = r.idxs.map((idx, k) => ({ idx, k })).filter(({ idx, k }) => !wrongOnly || r.answers[k] !== Q[idx].k);
+        return <Shell>
+            <main className="fn-main"><div className="fn-main-inner fn-narrow">
+                <Head eyebrow="Results" title={`${correct} of ${total} correct`} sub={`${pct}% · ${r.label} · time ${fmt(done.used)}${r.timed ? ` of ${fmt(r.limit)}` : ''}`} />
+                <div className="fn-score"><span className="fn-score-n">{pct}%</span><Bar pct={pct} /></div>
+                <h2 className="fn-h3">Strengths and weaknesses</h2>
+                <ul className="fn-sw">
+                    {rows.map((x) => <li key={x.t}>
+                        <div className="fn-sw-top"><span className="fn-sw-name">{x.t}</span><span className={`fn-tag fn-tag-${verdict(x) === 'Strong' ? 'strong' : verdict(x) === 'Needs work' ? 'weak' : 'mid'}`}>{verdict(x)}</span></div>
+                        <Bar pct={x.pct} />
+                        <span className="fn-sw-n">{x.c} of {x.n}</span>
+                    </li>)}
+                </ul>
+                <div className="fn-actions">
+                    <button type="button" className="fn-btn" onClick={() => { setDone(null); }}>New exam</button>
+                    <Link className="fn-btn fn-btn-line" to="/progress">See progress</Link>
+                </div>
+                <h2 className="fn-h3">Review</h2>
+                <label className="fn-check"><input type="checkbox" checked={wrongOnly} onChange={(e) => setWrongOnly(e.target.checked)} /> Show only the ones I got wrong or skipped</label>
+                <div className="fn-list">
+                    {list.length === 0 ? <p className="fn-sub">Nothing to review. Every answer was right.</p> : list.map(({ idx, k }) => <QCard key={idx} q={Q[idx]} num={k + 1} picked={r.answers[k]} />)}
+                </div>
+            </div></main>
+        </Shell>;
+    }
+
+    /* setup */
+    return <Shell>
+        <main className="fn-main"><div className="fn-main-inner fn-narrow">
+            <Head eyebrow="Exam mode" title="Sit a practice exam" sub="Answers stay hidden until you finish. Then you get a score, your strong and weak subjects, and every explanation." />
+            <div className="fn-setup">
+                <label className="fn-field"><span>Subject</span>
+                    <select className="fn-select" value={subject} onChange={(e) => setSubject(e.target.value)}>
+                        <option value="all">All subjects, mixed</option>
+                        {TOPICS.map((t) => <option key={t.n} value={t.n}>{t.n} ({countBy(t.n)})</option>)}
+                    </select></label>
+                <label className="fn-field"><span>Difficulty</span>
+                    <select className="fn-select" value={level} onChange={(e) => setLevel(e.target.value)}>
+                        <option value="all">All levels</option>
+                        {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_NAME[l]}</option>)}
+                    </select></label>
+                <div className="fn-field"><span>Questions</span>
+                    <div className="fn-seg" role="group" aria-label="Number of questions">
+                        {[10, 20, 30, 50].map((c) => <button key={c} type="button" className={count === c ? 'is-on' : ''} onClick={() => setCount(c)}>{c}</button>)}
+                    </div></div>
+                <div className="fn-field"><span>Timer</span>
+                    <div className="fn-seg" role="group" aria-label="Timer">
+                        <button type="button" className={timed ? 'is-on' : ''} onClick={() => setTimed(true)}>Timed</button>
+                        <button type="button" className={timed ? '' : 'is-on'} onClick={() => setTimed(false)}>Untimed</button>
+                    </div></div>
+                <p className="fn-tools-count">{pool.length === 0 ? 'No questions match these choices.' : `${n} questions${n < count ? ` (only ${pool.length} match)` : ''}${timed ? ` · ${fmt(n * SEC_PER_Q)} on the clock` : ''}`}</p>
+                <button type="button" className="fn-btn" disabled={pool.length === 0} onClick={start}>Start exam</button>
+            </div>
+        </div></main>
+    </Shell>;
+}
+
+/* ── progress ───────────────────────────────────────────── */
+function ProgressPage() {
+    const { p, reset, message, mirrored } = React.useContext(ProgressCtx);
+    const [sure, setSure] = React.useState(false);
+    const stats = subjectStats(p).filter((s) => s.seen > 0).map((s) => ({ ...s, pct: Math.round((s.right / s.seen) * 100) })).sort((a, b) => a.pct - b.pct);
+    const seen = stats.reduce((a, s) => a + s.seen, 0);
+    const right = stats.reduce((a, s) => a + s.right, 0);
+    const acc = seen ? Math.round((right / seen) * 100) : 0;
+    const weakest = stats.filter((s) => s.seen >= 2)[0];
+    return <Shell>
+        <main className="fn-main"><div className="fn-main-inner fn-narrow">
+            <Head eyebrow="Progress" title="Your progress" sub="Built from the exams you have taken. Each question counts its latest result." />
+            {p.e.length === 0 ? <div className="fn-empty">
+                <p>No exams yet. Take one and your strengths and gaps show up here.</p>
+                <Link className="fn-btn" to="/exam">Sit an exam</Link>
+            </div> : <React.Fragment>
+                <div className="fn-stats">
+                    <div className="fn-stat"><span className="fn-stat-n">{p.e.length}</span><span className="fn-stat-l">exams taken</span></div>
+                    <div className="fn-stat"><span className="fn-stat-n">{seen}<small> / {Q.length}</small></span><span className="fn-stat-l">questions answered</span></div>
+                    <div className="fn-stat"><span className="fn-stat-n">{acc}%</span><span className="fn-stat-l">latest-answer accuracy</span></div>
+                </div>
+                {weakest ? <div className="fn-next"><p><strong>Weakest so far: {weakest.name}</strong> ({weakest.pct}% of {weakest.seen}).</p>
+                    <Link className="fn-btn fn-btn-sm" to="/exam" onClick={() => { preset.subject = weakest.name; }}>Practise it</Link></div> : null}
+                <h2 className="fn-h3">By subject, weakest first</h2>
+                <ul className="fn-sw">
+                    {stats.map((s) => <li key={s.name}>
+                        <div className="fn-sw-top"><span className="fn-sw-name">{s.name}</span><span className="fn-sw-n">{s.right} of {s.seen} right</span></div>
+                        <Bar pct={s.pct} />
+                    </li>)}
+                </ul>
+                <h2 className="fn-h3">Recent exams</h2>
+                <ul className="fn-recent">
+                    {p.e.slice().reverse().map((e, i) => <li key={i}><span>{e.d} · {e.mode}</span><span>{e.c}/{e.n} · {Math.round((e.c / e.n) * 100)}% · {fmt(e.sec)}</span></li>)}
+                </ul>
+                {sure
+                    ? <div className="fn-actions"><button type="button" className="fn-btn fn-btn-sm" onClick={() => { reset(); setSure(false); }}>Yes, clear my progress</button><button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => setSure(false)}>Keep it</button></div>
+                    : <button type="button" className="fn-ar-btn" onClick={() => setSure(true)}>Clear my progress</button>}
+            </React.Fragment>}
+            <p className="fn-note">{mirrored ? 'Progress is saved in this browser. It stays on this device only.' : (message || 'Progress is not saved between visits yet.')}</p>
+        </div></main>
+    </Shell>;
+}
+
+/* ── flashcards ─────────────────────────────────────────── */
+function FlashPage() {
+    const sess = React.useContext(SessionCtx);
+    const [subject, setSubject] = React.useState(preset.subject);
+    const [mode, setMode] = React.useState<'all' | 'todo' | 'saved'>('all');
+    const [i, setI] = React.useState(0);
+    const [flip, setFlip] = React.useState(false);
+    const rank = React.useMemo(() => shuffle(Q.map((_q, k) => k)), []);
+    React.useEffect(() => { preset.subject = 'all'; }, []);
+    const deck = rank.filter((k) => {
+        const q = Q[k];
+        if (subject !== 'all' && q.t !== subject) return false;
+        if (mode === 'todo') return sess.marks[q.i] !== 'k';
+        if (mode === 'saved') return sess.bm.indexOf(q.i) !== -1;
+        return true;
+    });
+    const total = subject === 'all' ? Q.length : countBy(subject);
+    const knownN = Q.filter((q) => (subject === 'all' || q.t === subject) && sess.marks[q.i] === 'k').length;
+    const unsureN = Q.filter((q) => (subject === 'all' || q.t === subject) && sess.marks[q.i] === 'u').length;
+    const at = Math.min(i, Math.max(0, deck.length - 1));
+    const q = deck.length ? Q[deck[at]] : null;
+    const move = (n: number) => { setI(Math.max(0, Math.min(deck.length - 1, n))); setFlip(false); };
+    const choose = (v: 'k' | 'u') => {
+        if (!q) return;
+        sess.mark(q.i, v);
+        setFlip(false);
+        if (!(mode === 'todo' && v === 'k')) setI(at + 1 >= deck.length ? 0 : at + 1);
+    };
+    const changeFilter = (fn: () => void) => { fn(); setI(0); setFlip(false); };
+    const saved = q ? sess.bm.indexOf(q.i) !== -1 : false;
+
+    return <Shell>
+        <main className="fn-main"><div className="fn-main-inner fn-narrow">
+            <Head eyebrow="Flashcards" title="Flip, mark, move on" sub="Each card is one of the bank's questions. Read it, think, then flip to the answer and the short reason." />
+            <div className="fn-tools">
+                <div className="fn-tools-row">
+                    <select className="fn-select" value={subject} onChange={(e) => changeFilter(() => setSubject(e.target.value))} aria-label="Subject">
+                        <option value="all">All subjects ({Q.length})</option>
+                        {TOPICS.map((t) => <option key={t.n} value={t.n}>{t.n} ({countBy(t.n)})</option>)}
+                    </select>
+                    <div className="fn-seg" role="group" aria-label="Which cards">
+                        <button type="button" className={mode === 'all' ? 'is-on' : ''} onClick={() => changeFilter(() => setMode('all'))}>All</button>
+                        <button type="button" className={mode === 'todo' ? 'is-on' : ''} onClick={() => changeFilter(() => setMode('todo'))}>Not known</button>
+                        <button type="button" className={mode === 'saved' ? 'is-on' : ''} onClick={() => changeFilter(() => setMode('saved'))}>Saved</button>
+                    </div>
+                </div>
+                <p className="fn-tools-count">Known {knownN} · Not yet {unsureN} · {Math.max(0, total - knownN - unsureN)} unmarked. Marks last for this visit.</p>
+            </div>
+            {!q ? <div className="fn-empty">
+                <p>{mode === 'saved' ? 'No saved questions in this deck yet. Use Save on any card or question.' : 'Every card in this deck is marked known. Nice. Pick another subject or show all cards.'}</p>
+                {mode !== 'all' ? <button type="button" className="fn-btn fn-btn-sm" onClick={() => changeFilter(() => setMode('all'))}>Show all cards</button> : null}
+            </div> : <React.Fragment>
+                <div className="fn-flash-top"><span className="fn-exam-q">Card {at + 1} of {deck.length}</span>
+                    <button type="button" className={`fn-save${saved ? ' is-on' : ''}`} aria-pressed={saved} onClick={() => sess.toggle(q.i)}><Mark on={saved} />{saved ? 'Saved' : 'Save'}</button></div>
+                <Bar pct={((at + 1) / deck.length) * 100} />
+                <article className={`fn-flash${flip ? ' is-back' : ''}`} aria-live="polite">
+                    <span className="fn-chip">{q.t} · {LEVEL_NAME[q.l]}</span>
+                    {!flip ? <React.Fragment>
+                        <p className="fn-flash-label">Question</p>
+                        <p className="fn-flash-q">{q.s}</p>
+                    </React.Fragment> : <React.Fragment>
+                        <p className="fn-flash-label">Answer</p>
+                        <p className="fn-flash-a">{q.o[q.k]}</p>
+                        <p className="fn-flash-label">Why</p>
+                        <p className="fn-flash-why">{q.r}</p>
+                        <div className="fn-flash-ar" dir="rtl" lang="ar"><p>{q.ao[q.k]}</p><p>{q.ar}</p></div>
+                    </React.Fragment>}
+                </article>
+                {!flip
+                    ? <button type="button" className="fn-btn fn-flash-flip" onClick={() => setFlip(true)}>Flip to see the answer</button>
+                    : <div className="fn-flash-mark">
+                        <button type="button" className="fn-btn fn-btn-line" onClick={() => choose('u')}>Not yet</button>
+                        <button type="button" className="fn-btn" onClick={() => choose('k')}>I know this</button>
+                    </div>}
+                <div className="fn-pager">
+                    <button type="button" className="fn-btn fn-btn-line fn-btn-sm" disabled={at <= 0} onClick={() => move(at - 1)}>Previous</button>
+                    {flip ? <button type="button" className="fn-ar-btn fn-nomargin" onClick={() => setFlip(false)}>Back to question</button> : <span className="fn-pager-n">{knownN} known</span>}
+                    <button type="button" className="fn-btn fn-btn-line fn-btn-sm" disabled={at >= deck.length - 1} onClick={() => move(at + 1)}>Skip</button>
+                </div>
+                {(knownN + unsureN) > 0 ? <button type="button" className="fn-ar-btn" onClick={() => { sess.clearMarks(); setI(0); }}>Clear my marks</button> : null}
+            </React.Fragment>}
+        </div></main>
+    </Shell>;
+}
+
+/* ── dictionary ─────────────────────────────────────────── */
+const DICT_SUBJECTS = Array.from(new Set(DICT.map((d) => d.s))).sort();
+
+function DictionaryPage() {
+    const [text, setText] = React.useState('');
+    const [subject, setSubject] = React.useState('all');
+    const [limit, setLimit] = React.useState(30);
+    const [open, setOpen] = React.useState<string | null>(null);
+    const term = text.trim().toLowerCase();
+    const found = DICT.filter((d) => (subject === 'all' || d.s === subject) && (!term || (d.e + ' ' + d.a + ' ' + d.d).toLowerCase().indexOf(term) !== -1));
+    const shown = found.slice(0, limit);
+    const upd = (fn: () => void) => { fn(); setLimit(30); setOpen(null); };
+    return <Shell>
+        <main className="fn-main"><div className="fn-main-inner fn-narrow">
+            <Head eyebrow="Medical dictionary" title="Look up a term" sub={`${DICT.length} terms taken from the questions in the bank, each with a short definition and an Arabic meaning.`} />
+            <div className="fn-tools">
+                <input className="fn-input" type="search" placeholder="Search a term, in English or Arabic" value={text} onChange={(e) => upd(() => setText(e.target.value))} aria-label="Search the dictionary" />
+                <div className="fn-tools-row">
+                    <select className="fn-select" value={subject} onChange={(e) => upd(() => setSubject(e.target.value))} aria-label="Subject">
+                        <option value="all">All subjects</option>
+                        {DICT_SUBJECTS.map((s) => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                </div>
+                <p className="fn-tools-count">{found.length === 0 ? 'No terms match.' : `${shown.length} of ${found.length} terms`}</p>
+            </div>
+            <ul className="fn-dict">
+                {shown.map((d) => <li key={d.e} className="fn-dict-item">
+                    <div className="fn-dict-top"><h3 className="fn-dict-term">{d.e}</h3><span className="fn-dict-ar" dir="rtl" lang="ar">{d.a}</span></div>
+                    <p className="fn-dict-def">{d.d}</p>
+                    <div className="fn-dict-meta">
+                        <span className="fn-chip">Most used in {d.s}</span>
+                        <button type="button" className="fn-ar-btn fn-nomargin" aria-expanded={open === d.e} onClick={() => setOpen(open === d.e ? null : d.e)}>{open === d.e ? 'Hide' : `Used in ${d.c} question${d.c === 1 ? '' : 's'}`}</button>
+                    </div>
+                    {open === d.e ? <div className="fn-dict-qs">
+                        <ul>{d.q.slice(0, 4).map((id) => <li key={id}>{Q[QBYID[id]].s}</li>)}</ul>
+                        <Link className="fn-btn fn-btn-sm" to="/bank" onClick={() => { preset.ids = d.q; preset.label = d.e; }}>Practise {d.c} question{d.c === 1 ? '' : 's'}</Link>
+                    </div> : null}
+                </li>)}
+            </ul>
+            {found.length > shown.length ? <div className="fn-actions"><button type="button" className="fn-btn fn-btn-line" onClick={() => setLimit(limit + 30)}>Show 30 more</button></div> : null}
+            <p className="fn-note">Short general definitions for study. For exact wording and doses, use your course book or your hospital's protocol.</p>
+        </div></main>
+    </Shell>;
+}
+
+/* ── daily question ─────────────────────────────────────── */
+function DailyPage() {
+    const sess = React.useContext(SessionCtx);
+    const { save } = React.useContext(ProgressCtx);
+    const day = todayKey();
+    const idx = dailyIndex(day);
+    const q = Q[idx];
+    const picked = sess.daily[day];
+    const nice = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const pick = (k: number) => { if (picked !== undefined) return; sess.setDaily(day, k); save([{ idx, ok: k === q.k }]); };
+    return <Shell>
+        <main className="fn-main"><div className="fn-main-inner fn-narrow">
+            <Head eyebrow="Daily question" title="Today's question" sub={`${nice}. Everyone gets the same one, and it changes at midnight, Cairo time.`} />
+            <QCard q={q} picked={picked} onPick={pick} />
+            {picked !== undefined ? <div className="fn-actions">
+                <Link className="fn-btn" to="/bank" onClick={() => { preset.subject = q.t; }}>More {q.t}</Link>
+                <Link className="fn-btn fn-btn-line" to="/flashcards">Flashcards</Link>
+            </div> : null}
+            <p className="fn-note">There is no streak or history yet. Keeping those between visits needs sign-in, which is not built.</p>
+        </div></main>
+    </Shell>;
+}
+
+/* ── saved ──────────────────────────────────────────────── */
+function SavedPage() {
+    const sess = React.useContext(SessionCtx);
+    const { save } = React.useContext(ProgressCtx);
+    const [picks, setPicks] = React.useState<Record<string, number>>({});
+    const list = sess.bm.map((id) => QBYID[id]).filter((n) => n !== undefined);
+    return <Shell>
+        <main className="fn-main"><div className="fn-main-inner fn-narrow">
+            <Head eyebrow="Saved" title="Saved questions" sub="Questions you saved with the Save button. They stay for this visit. Close or reload the page and the list is empty again." />
+            {list.length === 0 ? <div className="fn-empty">
+                <p>Nothing saved yet. Tap Save on any question, card or the daily question to keep it here.</p>
+                <Link className="fn-btn" to="/bank">Go to questions</Link>
+            </div> : <div className="fn-list">
+                {list.map((n) => <QCard key={Q[n].i} q={Q[n]} picked={picks[Q[n].i]} onPick={(k) => { if (picks[Q[n].i] !== undefined) return; setPicks({ ...picks, [Q[n].i]: k }); save([{ idx: n, ok: k === Q[n].k }]); }} />)}
+            </div>}
+        </div></main>
+    </Shell>;
+}
+
+/* ── profile (this visit) ───────────────────────────────── */
+function ProfilePage() {
+    const sess = React.useContext(SessionCtx);
+    const ids = Object.keys(sess.ans);
+    const right = ids.filter((id) => sess.ans[id]).length;
+    const by: Record<string, [number, number]> = {};
+    ids.forEach((id) => { const t = Q[QBYID[id]].t; by[t] = by[t] || [0, 0]; by[t][1] += 1; if (sess.ans[id]) by[t][0] += 1; });
+    const rows = Object.keys(by).map((t) => ({ t, c: by[t][0], n: by[t][1], pct: Math.round((by[t][0] / by[t][1]) * 100) })).sort((a, b) => a.pct - b.pct || b.n - a.n);
+    const weakest = rows.filter((r) => r.n >= 2)[0];
+    const marks = Object.keys(sess.marks);
+    const known = marks.filter((id) => sess.marks[id] === 'k').length;
+    const day = todayKey();
+    const dailyDone = sess.daily[day] !== undefined;
+    const dailyRight = dailyDone && sess.daily[day] === Q[dailyIndex(day)].k;
+    return <Shell>
+        <main className="fn-main"><div className="fn-main-inner fn-narrow">
+            <Head eyebrow="Profile" title="Your visit" sub="What you have done since you opened the site. It is kept in this page only, so it is gone when you close or reload it." />
+            <div className="fn-stats">
+                <div className="fn-stat"><span className="fn-stat-n">{ids.length}</span><span className="fn-stat-l">questions answered</span></div>
+                <div className="fn-stat"><span className="fn-stat-n">{ids.length ? `${Math.round((right / ids.length) * 100)}%` : '-'}</span><span className="fn-stat-l">score ({right} right)</span></div>
+                <div className="fn-stat"><span className="fn-stat-n">{sess.bm.length}</span><span className="fn-stat-l">saved questions</span></div>
+            </div>
+            <div className="fn-stats">
+                <div className="fn-stat"><span className="fn-stat-n">{known}<small> / {marks.length}</small></span><span className="fn-stat-l">flashcards known</span></div>
+                <div className="fn-stat"><span className="fn-stat-n">{dailyDone ? (dailyRight ? 'Right' : 'Missed') : 'Open'}</span><span className="fn-stat-l">today's question</span></div>
+                <div className="fn-stat"><span className="fn-stat-n">{DICT.length}</span><span className="fn-stat-l">terms to look up</span></div>
+            </div>
+            {weakest ? <div className="fn-next"><p><strong>Weakest subject this visit: {weakest.t}</strong> ({weakest.c} of {weakest.n} right).</p>
+                <Link className="fn-btn fn-btn-sm" to="/bank" onClick={() => { preset.subject = weakest.t; }}>Practise it</Link></div>
+                : <div className="fn-next"><p>{ids.length ? 'Answer at least two questions in a subject to see your weakest one.' : 'Answer some questions and your weakest subject shows up here.'}</p>
+                    <Link className="fn-btn fn-btn-sm" to="/bank">Start</Link></div>}
+            {rows.length ? <React.Fragment>
+                <h2 className="fn-h3">By subject, weakest first</h2>
+                <ul className="fn-sw">
+                    {rows.map((r) => <li key={r.t}><div className="fn-sw-top"><span className="fn-sw-name">{r.t}</span><span className="fn-sw-n">{r.c} of {r.n} right</span></div><Bar pct={r.pct} /></li>)}
+                </ul>
+            </React.Fragment> : null}
+            <h2 className="fn-h3">Saved questions</h2>
+            {sess.bm.length === 0 ? <p className="fn-sub">None yet. Use Save on any question.</p> : <React.Fragment>
+                <ul className="fn-saved-list">
+                    {sess.bm.slice(0, 6).map((id) => <li key={id}><span className="fn-chip">{Q[QBYID[id]].t}</span><span>{Q[QBYID[id]].s}</span></li>)}
+                </ul>
+                <div className="fn-actions"><Link className="fn-btn fn-btn-sm" to="/saved">Open saved questions ({sess.bm.length})</Link></div>
+            </React.Fragment>}
+            <div className="fn-actions fn-profile-links">
+                <Link className="fn-btn fn-btn-line fn-btn-sm" to="/progress">Exam history</Link>
+                <Link className="fn-btn fn-btn-line fn-btn-sm" to="/subjects">Subjects</Link>
+            </div>
+            <p className="fn-note">There are no accounts yet, so this profile does not follow you to another visit or device.</p>
+        </div></main>
+    </Shell>;
+}
+
+export function App() {
+    return <FileCard dir="ltr" lang="en">
+        <SessionProvider><ProgressProvider>
+            <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/subjects" element={<Subjects />} />
+                <Route path="/bank" element={<BankPage />} />
+                <Route path="/exam" element={<ExamPage />} />
+                <Route path="/progress" element={<ProgressPage />} />
+                <Route path="/flashcards" element={<FlashPage />} />
+                <Route path="/dictionary" element={<DictionaryPage />} />
+                <Route path="/daily" element={<DailyPage />} />
+                <Route path="/saved" element={<SavedPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="*" element={<Home />} />
+            </Routes>
+        </ProgressProvider></SessionProvider>
+    </FileCard>;
+}
