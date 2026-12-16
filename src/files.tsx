@@ -22,3 +22,4 @@ export function useLocalState<T>(key: string, initial: T): [T, (v: T) => void, {
     return [v, set, { ready: true }];
 }
 export { useNavigate, useParams, useLocation } from 'react-router-dom';
+export { Navigate } from 'react-router-dom';

@@ -33,4 +33,7 @@ const DEFAULT_SPECS: Spec[] = [
 ];
 export const SPECS: Spec[] = [...DEFAULT_SPECS, ...db.specialties().map((s) => ({ ...s, custom: true }))];
 
+export const QBYID: Record<string, number> = {};
+Q.forEach((q, i) => { QBYID[q.i] = i; });
+
 export const countBy = (t: string) => Q.filter((q) => q.t === t).length;

@@ -1,11 +1,13 @@
 import React from 'react';
-import { FileCard, Link, NavLink, Route, Routes, useNavigate, useParams, useLocation } from './files';
+import { FileCard, Link, NavLink, Navigate, Route, Routes, useNavigate, useParams, useLocation } from './files';
 
 import founderPhoto from './photos/founder.png';
 import detailPhoto from './photos/detail-bw.jpg';
-import { Q, TOPICS, topicAr, countBy, SPECS, BASE } from './data';
+import { Q, TOPICS, topicAr, countBy, SPECS, BASE, QBYID } from './data';
 import type { BankQ } from './data';
 import * as db from './db';
+import { ADMIN_ROLE } from './flags';
+import { AuthProvider, useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay } from './common';
 import dictionary from './data/dictionary.json';
 
 /* ── data ───────────────────────────────────────────────── */
@@ -20,8 +22,6 @@ const preset: { subject: string; ids: string[] | null; label: string } = { subje
 
 /* ── this visit (memory only; gone when the page is closed) ─ */
 type Entry = { e: string; d: string; a: string; s: string; q: string[]; c: number };
-const QBYID: Record<string, number> = {};
-Q.forEach((q, i) => { QBYID[q.i] = i; });
 const DICT = (dictionary as Entry[]).map((d) => ({ ...d, q: d.q.filter((id) => QBYID[id] !== undefined) })).map((d) => ({ ...d, c: d.q.length })).filter((d) => d.c > 0).sort((a, b) => a.e.toLowerCase().localeCompare(b.e.toLowerCase()));
 
 type Session = {
@@ -56,59 +56,6 @@ function dailyIndex(key: string) {
     const [y, m, d] = key.split('-').map(Number);
     const days = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
     return (((days * 331 + 17) % Q.length) + Q.length) % Q.length;
-}
-
-/* ── accounts (development store: this browser only) ───── */
-type Auth = {
-    user: db.User | null; ready: boolean;
-    register: (first: string, family: string, email: string, pw: string) => Promise<string | null>;
-    login: (email: string, pw: string) => Promise<string | null>;
-    adminLogin: (email: string, pw: string) => Promise<string | null>;
-    adminSetup: (first: string, email: string, pw: string) => Promise<string | null>;
-    logout: () => void; redeem: (code: string) => 'ok' | 'invalid' | 'used'; refresh: () => void;
-};
-const AuthCtx = React.createContext<Auth>({ user: null, ready: true, register: async () => null, login: async () => null, adminLogin: async () => null, adminSetup: async () => null, logout: () => undefined, redeem: () => 'invalid', refresh: () => undefined });
-const useAuth = () => React.useContext(AuthCtx);
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function AuthProvider({ children }: { children: React.ReactNode }) {
-    const [tick, setTick] = React.useState(0);
-    const sid = db.session();
-    const user = sid ? db.users().find((u) => u.id === sid) || null : null;
-    const refresh = () => setTick(tick + 1);
-    const value: Auth = {
-        user, ready: true, refresh,
-        register: async (first, family, email, pw) => {
-            if (!first.trim() || !family.trim()) return 'Enter your first name and your family name.';
-            if (!EMAIL_RE.test(email.trim())) return 'Enter a valid email address.';
-            if (pw.length < 8) return 'The password needs at least 8 characters.';
-            if (db.users().some((u) => u.email === email.trim().toLowerCase())) return 'That email already has an account. Sign in instead.';
-            const u = await db.createUser(first.trim(), family.trim(), email, pw, 'student');
-            const guest = db.progress('guest');
-            if (Object.keys(guest.m).length || guest.e.length) db.saveProgress(u.id, guest);
-            db.setSession(u.id); refresh(); return null;
-        },
-        login: async (email, pw) => {
-            const u = await db.checkLogin(email, pw, 'student');
-            if (!u) return 'Wrong email or password.';
-            db.setSession(u.id); refresh(); return null;
-        },
-        adminLogin: async (email, pw) => {
-            const u = await db.checkLogin(email, pw, 'admin');
-            if (!u) return 'Wrong email or password.';
-            db.setSession(u.id); refresh(); return null;
-        },
-        adminSetup: async (first, email, pw) => {
-            if (db.hasAdmin()) return 'An admin login already exists.';
-            if (!EMAIL_RE.test(email.trim())) return 'Enter a valid email address.';
-            if (pw.length < 10) return 'Use at least 10 characters for the admin password.';
-            const u = await db.createUser(first.trim() || 'Ziad', 'Elmongy', email, pw, 'admin');
-            db.setSession(u.id); refresh(); return null;
-        },
-        logout: () => { db.setSession(null); refresh(); },
-        redeem: (code) => { if (!user) return 'invalid'; const r = db.redeemCode(user.id, code); refresh(); return r; },
-    };
-    return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }
 
 /* ── progress (per student when signed in, otherwise on this device) ── */
@@ -175,53 +122,7 @@ function Check() {
     </svg>;
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
-    const [open, setOpen] = React.useState(false);
-    const { user } = useAuth();
-    const nav: [string, string][] = [['/', 'Home'], ['/bank', 'Questions'], ['/flashcards', 'Flashcards'], ['/dictionary', 'Dictionary'], ['/daily', 'Daily question'], ['/exam', 'Exam'], ['/specialties', 'Specialties'], ['/videos', 'Videos'], ['/saved', 'Saved'], ['/profile', 'Profile'], user ? ['/account', 'My account'] : ['/login', 'Sign in']];
-    nav.push(['/admin', 'Admin sign in']);
-    return <React.Fragment>
-        <header className="fn-bar">
-            <div className="fn-bar-inner">
-                <Link className="fn-brand" to="/"><span className="fn-brand-name">Future Nurse</span><span className="fn-brand-sub">Nursing exam prep</span></Link>
-                <button type="button" className="fn-menu-btn" aria-expanded={open} aria-controls="fn-menu" onClick={() => setOpen(!open)}>
-                    <span className={`fn-burger${open ? ' is-open' : ''}`} aria-hidden="true"><i /><i /></span>{open ? 'Close' : 'Menu'}
-                </button>
-                <nav id="fn-menu" className={`fn-nav${open ? ' is-open' : ''}`} aria-label="Main">
-                    {nav.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className="fn-nav-link" onClick={() => setOpen(false)}>{label}</NavLink>)}
-                </nav>
-            </div>
-        </header>
-        {children}
-        <footer className="fn-foot">
-            <div className="fn-foot-inner">
-                <div>
-                    <p className="fn-foot-brand">Future Nurse</p>
-                    <p className="fn-foot-line">Free nursing exam prep: questions, flashcards and a medical dictionary, in English with Arabic explanations.</p>
-                </div>
-                <div className="fn-foot-soon">
-                    <p className="fn-foot-label">Coming next</p>
-                    <p className="fn-foot-line">Leaderboard · AI assistant</p>
-                    <p className="fn-foot-line fn-foot-admin"><Link to="/admin">Admin sign in</Link></p>
-                </div>
-            </div>
-        </footer>
-    </React.Fragment>;
-}
 
-function Head({ eyebrow, title, sub, wide }: { eyebrow: string; title: string; sub?: string; wide?: boolean }) {
-    return <div className="fn-pagehead">
-        <div className={`fn-pagehead-inner${wide ? '' : ' fn-narrow'}`}>
-            <p className="fn-label">{eyebrow}</p>
-            <h1 className="fn-h1">{title}</h1>
-            {sub ? <p className="fn-sub">{sub}</p> : null}
-        </div>
-    </div>;
-}
-
-function Bar({ pct, tone }: { pct: number; tone?: string }) {
-    return <div className={`fn-meter ${tone || ''}`} role="img" aria-label={`${pct}%`}><span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></div>;
-}
 
 /* ── question card (bank + exam review) ─────────────────── */
 function QCard({ q, num, picked, onPick }: { q: BankQ; num?: number; picked?: number; onPick?: (k: number) => void }) {
@@ -926,15 +827,12 @@ function VisitTracker() {
     const loc = useLocation();
     const { user } = useAuth();
     React.useEffect(() => {
-        if (loc.pathname.indexOf('/admin') === 0) return;
+        if (__ADMIN__ && loc.pathname.indexOf('/admin') === 0) return;
         db.logVisit({ t: Date.now(), v: db.visitorId(), u: user ? user.id : undefined, p: loc.pathname });
     }, [loc.pathname, user ? user.id : '']);
     return null;
 }
 
-const PAGE_NAME: Record<string, string> = { '/': 'Home', '/bank': 'Questions', '/flashcards': 'Flashcards', '/dictionary': 'Dictionary', '/daily': 'Daily question', '/exam': 'Exam', '/saved': 'Saved', '/profile': 'Profile', '/subjects': 'Subjects', '/progress': 'Progress', '/specialties': 'Specialties', '/videos': 'Videos', '/account': 'My account', '/register': 'Register', '/login': 'Sign in' };
-const fmtDate = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const fmtDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 /* ── register / sign in ─────────────────────────────────── */
 function RegisterPage() {
@@ -1034,7 +932,7 @@ function CertButton({ mode, c, n }: { mode: string; c: number; n: number }) {
 function CertificatePage() {
     const { id } = useParams(); const { user } = useAuth();
     const cert = db.certs().find((c) => c.id === id);
-    if (!cert || !user || (user.id !== cert.uid && user.role !== 'admin')) return <Shell><main className="fn-main"><Head eyebrow="Certificate" title="Not found" /><div className="fn-main-inner fn-narrow"><div className="fn-empty"><p>This certificate is not available. Sign in to the account it was issued to.</p><Link className="fn-btn" to="/login">Sign in</Link></div></div></main></Shell>;
+    if (!cert || !user || (user.id !== cert.uid && user.role !== ADMIN_ROLE)) return <Shell><main className="fn-main"><Head eyebrow="Certificate" title="Not found" /><div className="fn-main-inner fn-narrow"><div className="fn-empty"><p>This certificate is not available. Sign in to the account it was issued to.</p><Link className="fn-btn" to="/login">Sign in</Link></div></div></main></Shell>;
     const pct = Math.round((cert.c / cert.n) * 100);
     return <Shell>
         <main className="fn-main fn-certmain"><div className="fn-main-inner">
@@ -1103,7 +1001,7 @@ function VideoItem({ v, locked }: { v: db.Video; locked: boolean }) {
 function VideosPage() {
     const { user } = useAuth();
     const list = db.videos().slice().sort((a, b) => b.t - a.t);
-    const open = !!user && (user.premium || user.role === 'admin');
+    const open = !!user && (user.premium || user.role === ADMIN_ROLE);
     return <Shell>
         <main className="fn-main"><Head eyebrow="Videos" title="Watch and learn" sub="Lessons and walkthroughs from the founder." /><div className="fn-main-inner fn-narrow">
             {list.length === 0 ? <div className="fn-empty"><p>No videos yet. They show up here as soon as they are posted.</p></div> : <ul className="fn-list fn-nolist">{list.map((v) => <VideoItem key={v.id} v={v} locked={v.premium && !open} />)}</ul>}
@@ -1112,7 +1010,7 @@ function VideosPage() {
 }
 
 function NewsStrip() {
-    const { user } = useAuth(); const open = !!user && (user.premium || user.role === 'admin');
+    const { user } = useAuth(); const open = !!user && (user.premium || user.role === ADMIN_ROLE);
     const list = db.notes().filter((n) => !n.premium || open).sort((a, b) => b.t - a.t).slice(0, 3);
     if (!list.length) return null;
     return <section className="fn-section"><div className="fn-section-inner">
@@ -1121,328 +1019,13 @@ function NewsStrip() {
     </div></section>;
 }
 
-/* ── admin ──────────────────────────────────────────────── */
-function AdminGate() {
-    const auth = useAuth(); const { user } = auth;
-    if (user && user.role === 'admin') return <AdminPage />;
-    return <AdminLogin />;
-}
+/* The admin screens are a separate download that only the admin build ever asks for.
+   In the public build this is null, so no admin code and no admin route ship to students. */
+const AdminSite = __ADMIN__ ? React.lazy(() => import('./admin')) : null;
 
-function AdminLogin() {
-    const auth = useAuth(); const setup = !db.hasAdmin();
-    const [f, setF] = React.useState({ first: 'Ziad', email: '', pw: '', pw2: '' }); const [err, setErr] = React.useState(''); const [busy, setBusy] = React.useState(false);
-    const submit = async (e: React.FormEvent) => {
-        e.preventDefault(); setErr('');
-        if (setup && f.pw !== f.pw2) { setErr('The two passwords do not match.'); return; }
-        setBusy(true); const r = setup ? await auth.adminSetup(f.first, f.email, f.pw) : await auth.adminLogin(f.email, f.pw); setBusy(false); if (r) setErr(r);
-    };
-    return <Shell>
-        <main className="fn-main"><Head eyebrow="Admin" title={setup ? 'Set up the admin login' : 'Admin sign in'} sub={setup ? 'First time here. Choose the email and password only you will use.' : 'This area is for the founder only.'} /><div className="fn-main-inner fn-narrow">
-            <form className="fn-form" onSubmit={submit}>
-                {setup ? <label className="fn-field"><span>Your first name</span><input className="fn-input" value={f.first} onChange={(e) => setF({ ...f, first: e.target.value })} /></label> : null}
-                <label className="fn-field"><span>Email</span><input className="fn-input" type="email" autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></label>
-                <label className="fn-field"><span>Password{setup ? ' (10 or more characters)' : ''}</span><input className="fn-input" type="password" autoComplete={setup ? 'new-password' : 'current-password'} value={f.pw} onChange={(e) => setF({ ...f, pw: e.target.value })} required /></label>
-                {setup ? <label className="fn-field"><span>Repeat the password</span><input className="fn-input" type="password" autoComplete="new-password" value={f.pw2} onChange={(e) => setF({ ...f, pw2: e.target.value })} required /></label> : null}
-                {err ? <p className="fn-error" role="alert">{err}</p> : null}
-                <button type="submit" className="fn-btn" disabled={busy}>{setup ? 'Create admin login' : 'Sign in'}</button>
-                <p className="fn-tools-count">Development build: the admin login is stored in this browser. In the online version the admin area is protected by the server, not by this page.</p>
-            </form>
-        </div></main>
-    </Shell>;
-}
-
-type Tab = 'overview' | 'students' | 'questions' | 'specialties' | 'notes' | 'videos';
-const TABS: [Tab, string][] = [['overview', 'Overview'], ['students', 'Students'], ['questions', 'Questions'], ['specialties', 'Specialties'], ['notes', 'Announcements'], ['videos', 'Videos']];
-
-const TAB_KEY = 'fn.adminTab';
-function AdminPage() {
-    const auth = useAuth();
-    const [tab, setTabState] = React.useState<Tab>(() => (window.sessionStorage.getItem(TAB_KEY) as Tab) || 'overview');
-    const setTab = (t: Tab) => { try { window.sessionStorage.setItem(TAB_KEY, t); } catch (_e) { /* ignore */ } setTabState(t); };
-    const [, bump] = React.useState(0); const again = () => bump((n) => n + 1);
-    return <Shell>
-        <main className="fn-main"><Head wide eyebrow="Admin" title="Control room" sub={`Signed in as ${auth.user!.email}.`} /><div className="fn-main-inner">
-            <div className="fn-devbanner" role="note"><strong>Development build.</strong> Everything here is stored in this browser only, so it shows this browser's visitors and students, not the whole world. The online database makes it real for every device.</div>
-            <div className="fn-tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
-            {tab === 'overview' ? <AdminOverview onChange={again} /> : null}
-            {tab === 'students' ? <AdminStudents onChange={again} /> : null}
-            {tab === 'questions' ? <AdminQuestions /> : null}
-            {tab === 'specialties' ? <AdminSpecialties /> : null}
-            {tab === 'notes' ? <AdminNotes onChange={again} /> : null}
-            {tab === 'videos' ? <AdminVideos onChange={again} /> : null}
-            <div className="fn-actions"><button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => auth.logout()}>Sign out of admin</button></div>
-        </div></main>
-    </Shell>;
-}
-
-function studentStats(uid: string) {
-    const p = db.progress(uid); const by: Record<string, [number, number]> = {};
-    Object.keys(p.m).forEach((id) => { const qi = QBYID[id]; if (qi === undefined) return; const t = Q[qi].t; by[t] = by[t] || [0, 0]; by[t][1] += 1; if (p.m[id] === '1') by[t][0] += 1; });
-    const rows = Object.keys(by).map((t) => ({ t, c: by[t][0], n: by[t][1], pct: Math.round((by[t][0] / by[t][1]) * 100) })).sort((a, b) => a.pct - b.pct || b.n - a.n);
-    const answered = rows.reduce((a, r) => a + r.n, 0); const right = rows.reduce((a, r) => a + r.c, 0);
-    return { p, rows, answered, acc: answered ? Math.round((right / answered) * 100) : 0, weakest: rows.filter((r) => r.n >= 2)[0] };
-}
-
-function AdminOverview({ onChange }: { onChange: () => void }) {
-    const us = db.users().filter((u) => u.role === 'student'); const vs = db.visits();
-    const now = Date.now(); const day = 86400000;
-    const days = Array.from({ length: 14 }, (_x, i) => fmtDay(now - (13 - i) * day));
-    const per: Record<string, { n: number; u: Set<string> }> = {}; days.forEach((d) => { per[d] = { n: 0, u: new Set<string>() }; });
-    vs.forEach((v) => { const d = fmtDay(v.t); if (per[d]) { per[d].n += 1; per[d].u.add(v.v); } });
-    const max = Math.max(1, ...days.map((d) => per[d].n));
-    const uniq = new Set(vs.map((v) => v.v)).size; const signed = vs.filter((v) => v.u).length;
-    const pages: Record<string, number> = {}; vs.forEach((v) => { pages[v.p] = (pages[v.p] || 0) + 1; });
-    const top = Object.keys(pages).sort((a, b) => pages[b] - pages[a]).slice(0, 6);
-    const ex = us.reduce((a, u) => a + db.progress(u.id).e.length, 0);
-    const demo = us.some((u) => u.demo);
-    const sample = <React.Fragment>
-        <h2 className="fn-h3">Sample data</h2>
-        <p className="fn-sub">To see these screens with something in them, add 12 clearly marked demo students with progress and visits. They are removed with one tap.</p>
-        <div className="fn-actions">
-            {!demo ? <button type="button" className="fn-btn fn-btn-sm" onClick={async () => { await db.addDemo(Q); onChange(); }}>Add demo students</button>
-                : <button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => { db.clearDemo(); onChange(); }}>Remove demo students</button>}
-        </div>
-    </React.Fragment>;
-    return <div>
-        <div className="fn-stats fn-stats4">
-            <div className="fn-stat"><span className="fn-stat-n">{us.length}</span><span className="fn-stat-l">students</span></div>
-            <div className="fn-stat"><span className="fn-stat-n">{us.filter((u) => u.premium).length}</span><span className="fn-stat-l">premium</span></div>
-            <div className="fn-stat"><span className="fn-stat-n">{vs.length}</span><span className="fn-stat-l">page visits</span></div>
-            <div className="fn-stat"><span className="fn-stat-n">{uniq}</span><span className="fn-stat-l">different visitors</span></div>
-        </div>
-        {us.length === 0 ? sample : null}
-        <h2 className="fn-h3">Visits, last 14 days</h2>
-        <div className="fn-bars" role="img" aria-label="Visits per day for the last 14 days">
-            {days.map((d) => <div key={d} className="fn-bar-col" title={`${d}: ${per[d].n} visits, ${per[d].u.size} visitors`}><span className="fn-bar-fill" style={{ height: `${Math.max(2, (per[d].n / max) * 100)}%` }} /><span className="fn-bar-lbl">{d.slice(8)}</span></div>)}
-        </div>
-        <p className="fn-tools-count">{signed} of {vs.length} visits were by signed-in students. {ex} exams taken by students.</p>
-        <h2 className="fn-h3">Most visited pages</h2>
-        {top.length ? <ul className="fn-recent">{top.map((p) => <li key={p}><span>{PAGE_NAME[p] || p}</span><span>{pages[p]}</span></li>)}</ul> : <p className="fn-sub">No visits recorded yet.</p>}
-        {us.length === 0 ? null : sample}
-    </div>;
-}
-
-function AdminStudents({ onChange }: { onChange: () => void }) {
-    const [text, setText] = React.useState(''); const [open, setOpen] = React.useState<string | null>(null);
-    const us = db.users().filter((u) => u.role === 'student').sort((a, b) => b.createdAt - a.createdAt);
-    const term = text.trim().toLowerCase();
-    const list = us.filter((u) => !term || `${u.first} ${u.family} ${u.email}`.toLowerCase().indexOf(term) !== -1);
-    const [codes, setCodes] = React.useState(db.codes());
-    const lastSeen = (id: string) => { const v = db.visits().filter((x) => x.u === id).pop(); return v ? fmtDate(v.t) : 'no visits yet'; };
-    return <div>
-        <div className="fn-card fn-codebox">
-            <h2 className="fn-h3 fn-tight">Premium invitation codes</h2>
-            <p className="fn-sub">Premium cannot be self-assigned. Make a code, send it to someone, and they redeem it on their account. Or grant premium straight from a student's card below.</p>
-            <button type="button" className="fn-btn fn-btn-sm" onClick={() => { const c = [{ code: db.makeCode(), createdAt: Date.now() }, ...codes]; db.saveCodes(c); setCodes(c); }}>Make a new code</button>
-            {codes.length ? <ul className="fn-recent fn-codes">{codes.slice(0, 8).map((c) => <li key={c.code}><span className="fn-code">{c.code}</span><span>{c.usedBy ? `used ${fmtDate(c.usedAt || 0)}` : 'not used'}</span></li>)}</ul> : null}
-        </div>
-        <div className="fn-tools"><input className="fn-input" type="search" placeholder="Search students by name or email" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search students" /><p className="fn-tools-count">{list.length} student{list.length === 1 ? '' : 's'}</p></div>
-        {list.length === 0 ? <div className="fn-empty"><p>No students yet. They appear here as soon as someone registers.</p></div> : null}
-        <div className="fn-grid">
-            {list.map((u) => {
-                const st = studentStats(u.id);
-                return <div key={u.id} className="fn-subject fn-invite">
-                    <div className="fn-card-meta"><span className="fn-chip">{u.premium ? 'Premium' : 'Free'}</span>{u.demo ? <span className="fn-chip fn-chip-demo">Demo</span> : null}</div>
-                    <h3 className="fn-subject-name">{u.first} {u.family}</h3>
-                    <p className="fn-subject-ar fn-wrapword">{u.email}</p>
-                    <p className="fn-subject-meta">Joined {fmtDate(u.createdAt)} · last visit {lastSeen(u.id)}</p>
-                    <div className="fn-invitecard"><span className="fn-invitecard-l">Invitation card</span><span className="fn-code">{u.code}</span></div>
-                    <p className="fn-subject-meta">{st.answered} answered · {st.acc}% right · {st.p.e.length} exam{st.p.e.length === 1 ? '' : 's'}{st.weakest ? ` · weakest: ${st.weakest.t}` : ''}</p>
-                    <div className="fn-subject-actions">
-                        {u.premium ? <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => { db.patchUser(u.id, { premium: false }); onChange(); }}>Revoke premium</button>
-                            : <button type="button" className="fn-btn fn-btn-sm" onClick={() => { db.patchUser(u.id, { premium: true, premiumAt: Date.now() }); onChange(); }}>Grant premium</button>}
-                        <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setOpen(open === u.id ? null : u.id)}>{open === u.id ? 'Hide progress' : 'Progress'}</button>
-                    </div>
-                    {open === u.id ? <div className="fn-invite-more">
-                        {st.rows.length ? <ul className="fn-sw">{st.rows.map((r) => <li key={r.t}><div className="fn-sw-top"><span className="fn-sw-name">{r.t}</span><span className="fn-sw-n">{r.c} of {r.n}</span></div><Bar pct={r.pct} /></li>)}</ul> : <p className="fn-tools-count">No answers yet.</p>}
-                        {st.p.e.length ? <ul className="fn-recent">{st.p.e.slice().reverse().map((e, i) => <li key={i}><span>{e.d} · {e.mode}</span><span>{e.c}/{e.n}</span></li>)}</ul> : null}
-                    </div> : null}
-                </div>;
-            })}
-        </div>
-    </div>;
-}
-
-type QForm = { id: string; t: string; newT: string; l: string; s: string; o: string[]; k: number; r: string; n: string[]; as: string; ao: string[]; ar: string };
-const blankForm = (): QForm => ({ id: '', t: TOPICS[0].n, newT: '', l: 'medium', s: '', o: ['', '', '', ''], k: 0, r: '', n: ['', '', '', ''], as: '', ao: ['', '', '', ''], ar: '' });
-
-function AdminQuestions() {
-    const [text, setText] = React.useState(''); const [status, setStatus] = React.useState('all'); const [page, setPage] = React.useState(1);
-    const [form, setForm] = React.useState<QForm | null>(null); const [err, setErr] = React.useState('');
-    const [bulk, setBulk] = React.useState(''); const [bulkMsg, setBulkMsg] = React.useState(''); const [ok, setOk] = React.useState(false);
-    const done = () => window.location.reload();
-    const ed = db.edits(); const hid = db.hidden(); const cu = db.customQ();
-    type Row = { q: db.RawQ; st: 'published' | 'draft' | 'hidden' | 'edited' | 'custom'; custom: boolean };
-    const all: Row[] = [
-        ...BASE.map((q) => { const m = ed[q.i] ? ({ ...q, ...ed[q.i] } as db.RawQ) : (q as unknown as db.RawQ); return { q: m, st: (hid.indexOf(q.i) !== -1 ? 'hidden' : ed[q.i] ? 'edited' : 'published') as Row['st'], custom: false }; }),
-        ...cu.map((q) => ({ q, st: (q.status === 'draft' ? 'draft' : 'custom') as Row['st'], custom: true })),
-    ];
-    const drafts = cu.filter((q) => q.status === 'draft');
-    const term = text.trim().toLowerCase();
-    const found = all.filter((r) => (status === 'all' || (status === 'published' ? r.st === 'published' || r.st === 'edited' || r.st === 'custom' : r.st === status)) && (!term || `${r.q.s} ${r.q.t} ${r.q.i}`.toLowerCase().indexOf(term) !== -1));
-    const PER = 15; const pages = Math.max(1, Math.ceil(found.length / PER)); const cur = Math.min(page, pages);
-    const shown = found.slice((cur - 1) * PER, cur * PER);
-    const subjects = Array.from(new Set([...TOPICS.map((t) => t.n), ...cu.map((q) => q.t)]));
-
-    const open = (r: Row) => setForm({ id: r.q.i, t: r.q.t, newT: '', l: r.q.l, s: r.q.s, o: r.q.o.slice(), k: r.q.k, r: r.q.r, n: (r.q.n || []).concat(['', '', '', '']).slice(0, 4), as: r.q.as || '', ao: (r.q.ao || []).concat(['', '', '', '']).slice(0, 4), ar: r.q.ar || '' });
-    const save = () => {
-        if (!form) return; setErr('');
-        const t = form.newT.trim() || form.t;
-        if (!form.s.trim() || form.o.some((x) => !x.trim()) || !form.r.trim()) { setErr('Fill the question, all four options and the reason.'); return; }
-        if (form.n.some((x) => !x.trim())) { setErr('Write why each option is right or wrong (four explanations).'); return; }
-        if (form.newT.trim() && !db.customSubjects().concat(TOPICS).some((x) => x.n === t)) db.saveCustomSubjects([...db.customSubjects(), { n: t, a: '' }]);
-        const body = { t, l: form.l, s: form.s.trim(), o: form.o.map((x) => x.trim()), k: form.k, r: form.r.trim(), n: form.n.map((x) => x.trim()), as: form.as.trim(), ao: form.ao.map((x) => x.trim()), ar: form.ar.trim(), an: [] as string[] };
-        if (!form.id) db.saveCustomQ([...cu, { i: `c${Date.now().toString(36)}`, ...body, status: 'draft', custom: true }]);
-        else if (cu.some((q) => q.i === form.id)) db.saveCustomQ(cu.map((q) => (q.i === form.id ? { ...q, ...body } : q)));
-        else db.saveEdits({ ...ed, [form.id]: body });
-        done();
-    };
-    const setStatus1 = (id: string, st: 'draft' | 'published') => { db.saveCustomQ(cu.map((q) => (q.i === id ? { ...q, status: st } : q))); done(); };
-    const importBatch = () => {
-        setBulkMsg('');
-        try {
-            const arr = JSON.parse(bulk) as Partial<db.RawQ>[]; if (!Array.isArray(arr)) throw new Error('Paste a list of questions in [ ] brackets.');
-            const bad: string[] = [];
-            const add: db.RawQ[] = [];
-            arr.forEach((x, i) => {
-                const okq = x && typeof x.s === 'string' && x.s.trim() && typeof x.t === 'string' && Array.isArray(x.o) && x.o.length === 4 && x.o.every((y) => typeof y === 'string' && y.trim()) && typeof x.k === 'number' && x.k >= 0 && x.k <= 3 && typeof x.r === 'string' && x.r.trim() && Array.isArray(x.n) && x.n.length === 4;
-                if (!okq) { bad.push(`#${i + 1}`); return; }
-                add.push({ i: `c${Date.now().toString(36)}${i}`, t: x.t as string, l: x.l || 'medium', s: x.s as string, o: x.o as string[], k: x.k as number, r: x.r as string, n: x.n as string[], as: x.as, ao: x.ao, ar: x.ar, an: x.an, status: 'draft', custom: true, batch: new Date().toISOString().slice(0, 10) });
-            });
-            if (bad.length) { setBulkMsg(`Nothing imported. These need fixing: ${bad.slice(0, 12).join(', ')}. Each question needs t (subject), s (question), o (4 options), k (correct 0-3), r (reason) and n (4 explanations).`); return; }
-            db.saveCustomQ([...cu, ...add]); done();
-        } catch (e) { setBulkMsg(`Could not read that: ${(e as Error).message}`); }
-    };
-    return <div>
-        <div className="fn-stats fn-stats4">
-            <div className="fn-stat"><span className="fn-stat-n">{Q.length}</span><span className="fn-stat-l">live for students</span></div>
-            <div className="fn-stat"><span className="fn-stat-n">{drafts.length}</span><span className="fn-stat-l">drafts to review</span></div>
-            <div className="fn-stat"><span className="fn-stat-n">{hid.length}</span><span className="fn-stat-l">hidden</span></div>
-            <div className="fn-stat"><span className="fn-stat-n">{Object.keys(ed).length}</span><span className="fn-stat-l">edited</span></div>
-        </div>
-        <p className="fn-sub">New and imported questions start as drafts. Students see them only after you publish them, one at a time or after a review.</p>
-        {form ? <div className="fn-card fn-qform">
-            <h2 className="fn-h3 fn-tight">{form.id ? 'Edit question' : 'New question'}</h2>
-            <label className="fn-field"><span>Subject</span><select className="fn-select" value={form.t} onChange={(e) => setForm({ ...form, t: e.target.value })}>{subjects.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
-            <label className="fn-field"><span>Or a new subject</span><input className="fn-input" value={form.newT} placeholder="Leave empty to use the subject above" onChange={(e) => setForm({ ...form, newT: e.target.value })} /></label>
-            <label className="fn-field"><span>Level</span><select className="fn-select" value={form.l} onChange={(e) => setForm({ ...form, l: e.target.value })}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
-            <label className="fn-field"><span>Question</span><textarea className="fn-input fn-ta" rows={3} value={form.s} onChange={(e) => setForm({ ...form, s: e.target.value })} /></label>
-            {[0, 1, 2, 3].map((i) => <div key={i} className="fn-qopt">
-                <label className="fn-field"><span>Option {KEYS[i]}</span><input className="fn-input" value={form.o[i]} onChange={(e) => { const o = form.o.slice(); o[i] = e.target.value; setForm({ ...form, o }); }} /></label>
-                <label className="fn-field"><span>Why {KEYS[i]} is {form.k === i ? 'right' : 'wrong'}</span><textarea className="fn-input fn-ta" rows={2} value={form.n[i]} onChange={(e) => { const n = form.n.slice(); n[i] = e.target.value; setForm({ ...form, n }); }} /></label>
-            </div>)}
-            <label className="fn-field"><span>Correct option</span><select className="fn-select" value={form.k} onChange={(e) => setForm({ ...form, k: Number(e.target.value) })}>{KEYS.map((k, i) => <option key={k} value={i}>{k}</option>)}</select></label>
-            <label className="fn-field"><span>One-line reason (shown on flashcards)</span><textarea className="fn-input fn-ta" rows={2} value={form.r} onChange={(e) => setForm({ ...form, r: e.target.value })} /></label>
-            <details className="fn-details"><summary>Arabic (optional)</summary>
-                <label className="fn-field"><span>Question in Arabic</span><textarea className="fn-input fn-ta" dir="rtl" rows={2} value={form.as} onChange={(e) => setForm({ ...form, as: e.target.value })} /></label>
-                {[0, 1, 2, 3].map((i) => <label key={i} className="fn-field"><span>Option {KEYS[i]} in Arabic</span><input className="fn-input" dir="rtl" value={form.ao[i]} onChange={(e) => { const ao = form.ao.slice(); ao[i] = e.target.value; setForm({ ...form, ao }); }} /></label>)}
-                <label className="fn-field"><span>Reason in Arabic</span><textarea className="fn-input fn-ta" dir="rtl" rows={2} value={form.ar} onChange={(e) => setForm({ ...form, ar: e.target.value })} /></label>
-            </details>
-            {err ? <p className="fn-error" role="alert">{err}</p> : null}
-            <div className="fn-actions"><button type="button" className="fn-btn" onClick={save}>{form.id ? 'Save changes' : 'Save as draft'}</button><button type="button" className="fn-btn fn-btn-line" onClick={() => setForm(null)}>Cancel</button></div>
-        </div> : <div className="fn-actions fn-actions-top"><button type="button" className="fn-btn fn-btn-sm" onClick={() => setForm(blankForm())}>Add a question</button></div>}
-
-        <details className="fn-details fn-card"><summary>Import a reviewed batch</summary>
-            <p className="fn-sub">Paste a list of questions as JSON. They come in as drafts, nothing goes live until you publish. Fields: t, l, s, o (4 options), k (0 to 3), r, n (4 explanations), and optional as, ao, ar.</p>
-            <textarea className="fn-input fn-ta" rows={6} value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder='[{"t":"Pharmacology","l":"medium","s":"...","o":["a","b","c","d"],"k":1,"r":"...","n":["...","...","...","..."]}]' />
-            {bulkMsg ? <p className="fn-error" role="alert">{bulkMsg}</p> : null}
-            <div className="fn-actions"><button type="button" className="fn-btn fn-btn-sm" disabled={!bulk.trim()} onClick={importBatch}>Import as drafts</button></div>
-        </details>
-
-        {drafts.length ? <div className="fn-card fn-draftbox">
-            <h2 className="fn-h3 fn-tight">{drafts.length} draft{drafts.length === 1 ? '' : 's'} waiting</h2>
-            <label className="fn-check"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> I have read these and they are correct</label>
-            <button type="button" className="fn-btn fn-btn-sm" disabled={!ok} onClick={() => { db.saveCustomQ(cu.map((q) => (q.status === 'draft' ? { ...q, status: 'published' } : q))); done(); }}>Publish all {drafts.length}</button>
-        </div> : null}
-
-        <div className="fn-tools"><input className="fn-input" type="search" placeholder="Search the questions" value={text} onChange={(e) => { setText(e.target.value); setPage(1); }} aria-label="Search" />
-            <div className="fn-tools-row"><select className="fn-select" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Status"><option value="all">All</option><option value="published">Live</option><option value="draft">Drafts</option><option value="hidden">Hidden</option><option value="edited">Edited</option></select></div>
-            <p className="fn-tools-count">{found.length} question{found.length === 1 ? '' : 's'}</p></div>
-        <ul className="fn-qlist">
-            {shown.map((r) => <li key={r.q.i} className="fn-qrow">
-                <div className="fn-card-meta"><span className="fn-chip">{r.q.t}</span><span className="fn-chip fn-chip-st">{r.st === 'custom' ? 'live (new)' : r.st === 'published' ? 'live' : r.st}</span></div>
-                <p className="fn-qrow-s">{r.q.s}</p>
-                <div className="fn-subject-actions">
-                    <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => open(r)}>Edit</button>
-                    {r.st === 'draft' ? <button type="button" className="fn-btn fn-btn-sm" onClick={() => setStatus1(r.q.i, 'published')}>Publish</button> : null}
-                    {r.custom && r.st !== 'draft' ? <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setStatus1(r.q.i, 'draft')}>Unpublish</button> : null}
-                    {r.custom ? <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => { db.saveCustomQ(cu.filter((q) => q.i !== r.q.i)); done(); }}>Delete</button>
-                        : r.st === 'hidden' ? <button type="button" className="fn-btn fn-btn-sm" onClick={() => { db.saveHidden(hid.filter((x) => x !== r.q.i)); done(); }}>Restore</button>
-                            : <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => { db.saveHidden([...hid, r.q.i]); done(); }}>Hide</button>}
-                </div>
-            </li>)}
-        </ul>
-        {pages > 1 ? <nav className="fn-pager"><button type="button" className="fn-btn fn-btn-line fn-btn-sm" disabled={cur <= 1} onClick={() => setPage(cur - 1)}>Previous</button><span className="fn-pager-n">{cur} / {pages}</span><button type="button" className="fn-btn fn-btn-sm" disabled={cur >= pages} onClick={() => setPage(cur + 1)}>Next</button></nav> : null}
-    </div>;
-}
-
-function AdminSpecialties() {
-    const [sub, setSub] = React.useState({ n: '', a: '' }); const [sp, setSp] = React.useState({ name: '', ar: '', desc: '', subjects: [] as string[] });
-    const done = () => window.location.reload();
-    const customS = db.customSubjects(); const customSp = db.specialties();
-    return <div>
-        <div className="fn-card fn-qform"><h2 className="fn-h3 fn-tight">Add a subject</h2>
-            <p className="fn-sub">A subject is what a question belongs to. A new one starts with no questions.</p>
-            <label className="fn-field"><span>Name in English</span><input className="fn-input" value={sub.n} onChange={(e) => setSub({ ...sub, n: e.target.value })} /></label>
-            <label className="fn-field"><span>Name in Arabic (optional)</span><input className="fn-input" dir="rtl" value={sub.a} onChange={(e) => setSub({ ...sub, a: e.target.value })} /></label>
-            <button type="button" className="fn-btn fn-btn-sm" disabled={!sub.n.trim()} onClick={() => { db.saveCustomSubjects([...customS, { n: sub.n.trim(), a: sub.a.trim() }]); done(); }}>Add subject</button>
-            {customS.length ? <ul className="fn-recent">{customS.map((s) => <li key={s.n}><span>{s.n}</span><button type="button" className="fn-ar-btn fn-nomargin" onClick={() => { db.saveCustomSubjects(customS.filter((x) => x.n !== s.n)); done(); }}>Remove</button></li>)}</ul> : null}
-        </div>
-        <div className="fn-card fn-qform"><h2 className="fn-h3 fn-tight">Add a specialty</h2>
-            <p className="fn-sub">A specialty groups subjects and explains what they cover.</p>
-            <label className="fn-field"><span>Name in English</span><input className="fn-input" value={sp.name} onChange={(e) => setSp({ ...sp, name: e.target.value })} /></label>
-            <label className="fn-field"><span>Name in Arabic (optional)</span><input className="fn-input" dir="rtl" value={sp.ar} onChange={(e) => setSp({ ...sp, ar: e.target.value })} /></label>
-            <label className="fn-field"><span>What it covers</span><textarea className="fn-input fn-ta" rows={3} value={sp.desc} onChange={(e) => setSp({ ...sp, desc: e.target.value })} /></label>
-            <fieldset className="fn-fieldset"><legend>Subjects in it</legend>
-                {TOPICS.map((t) => <label key={t.n} className="fn-check"><input type="checkbox" checked={sp.subjects.indexOf(t.n) !== -1} onChange={(e) => setSp({ ...sp, subjects: e.target.checked ? [...sp.subjects, t.n] : sp.subjects.filter((x) => x !== t.n) })} /> {t.n}</label>)}
-            </fieldset>
-            <button type="button" className="fn-btn fn-btn-sm" disabled={!sp.name.trim()} onClick={() => { db.saveSpecialties([...customSp, { id: db.rid('sp'), name: sp.name.trim(), ar: sp.ar.trim(), desc: sp.desc.trim(), subjects: sp.subjects }]); done(); }}>Add specialty</button>
-            {customSp.length ? <ul className="fn-recent">{customSp.map((s) => <li key={s.id}><span>{s.name}</span><button type="button" className="fn-ar-btn fn-nomargin" onClick={() => { db.saveSpecialties(customSp.filter((x) => x.id !== s.id)); done(); }}>Remove</button></li>)}</ul> : null}
-        </div>
-    </div>;
-}
-
-function AdminNotes({ onChange }: { onChange: () => void }) {
-    const [f, setF] = React.useState({ title: '', body: '', premium: false });
-    const list = db.notes().sort((a, b) => b.t - a.t);
-    return <div>
-        <div className="fn-card fn-qform"><h2 className="fn-h3 fn-tight">Post an announcement</h2>
-            <label className="fn-field"><span>Title</span><input className="fn-input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
-            <label className="fn-field"><span>Text</span><textarea className="fn-input fn-ta" rows={4} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></label>
-            <label className="fn-check"><input type="checkbox" checked={f.premium} onChange={(e) => setF({ ...f, premium: e.target.checked })} /> Premium students only</label>
-            <button type="button" className="fn-btn fn-btn-sm" disabled={!f.title.trim() || !f.body.trim()} onClick={() => { db.saveNotes([{ id: db.rid('n'), title: f.title.trim(), body: f.body.trim(), premium: f.premium, t: Date.now() }, ...list]); setF({ title: '', body: '', premium: false }); onChange(); }}>Post it</button>
-            <p className="fn-tools-count">The latest three show on the home page.</p>
-        </div>
-        <ul className="fn-qlist">{list.map((n) => <li key={n.id} className="fn-qrow"><div className="fn-card-meta"><span className="fn-chip">{n.premium ? 'Premium' : 'Everyone'}</span><span className="fn-card-count">{fmtDate(n.t)}</span></div><p className="fn-qrow-s">{n.title}</p><p className="fn-video-d">{n.body}</p><button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => { db.saveNotes(list.filter((x) => x.id !== n.id)); onChange(); }}>Delete</button></li>)}</ul>
-    </div>;
-}
-
-function AdminVideos({ onChange }: { onChange: () => void }) {
-    const [f, setF] = React.useState({ title: '', desc: '', kind: 'link' as 'link' | 'file', url: '', premium: false }); const [file, setFile] = React.useState<File | null>(null); const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState('');
-    const list = db.videos().sort((a, b) => b.t - a.t);
-    const add = async () => {
-        setErr(''); const id = db.rid('v');
-        if (f.kind === 'link' && !/^https?:\/\//i.test(f.url.trim())) { setErr('Paste the full link, starting with https://'); return; }
-        if (f.kind === 'file' && !file) { setErr('Choose a video file.'); return; }
-        setBusy(true);
-        try { if (f.kind === 'file' && file) await db.putFile(id, file); } catch (_e) { setBusy(false); setErr('This browser could not store that file.'); return; }
-        db.saveVideos([{ id, title: f.title.trim(), desc: f.desc.trim(), kind: f.kind, url: f.kind === 'link' ? f.url.trim() : undefined, fileName: file ? file.name : undefined, premium: f.premium, t: Date.now() }, ...list]);
-        setBusy(false); setF({ title: '', desc: '', kind: 'link', url: '', premium: false }); setFile(null); onChange();
-    };
-    return <div>
-        <div className="fn-card fn-qform"><h2 className="fn-h3 fn-tight">Add a video</h2>
-            <label className="fn-field"><span>Title</span><input className="fn-input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
-            <label className="fn-field"><span>Short description</span><textarea className="fn-input fn-ta" rows={2} value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} /></label>
-            <div className="fn-field"><span>Source</span><div className="fn-seg"><button type="button" className={f.kind === 'link' ? 'is-on' : ''} onClick={() => setF({ ...f, kind: 'link' })}>Link (YouTube)</button><button type="button" className={f.kind === 'file' ? 'is-on' : ''} onClick={() => setF({ ...f, kind: 'file' })}>Upload a file</button></div></div>
-            {f.kind === 'link' ? <label className="fn-field"><span>Video link</span><input className="fn-input" type="url" placeholder="https://" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} /></label>
-                : <label className="fn-field"><span>Video file</span><input className="fn-input" type="file" accept="video/*" onChange={(e) => setFile(e.target.files && e.target.files[0] ? e.target.files[0] : null)} /></label>}
-            <label className="fn-check"><input type="checkbox" checked={f.premium} onChange={(e) => setF({ ...f, premium: e.target.checked })} /> Premium students only</label>
-            {f.kind === 'file' ? <p className="fn-tools-count">Development build: an uploaded file stays in this browser only. The online version stores it in cloud storage.</p> : null}
-            {err ? <p className="fn-error" role="alert">{err}</p> : null}
-            <button type="button" className="fn-btn fn-btn-sm" disabled={!f.title.trim() || busy} onClick={add}>{busy ? 'Saving...' : 'Add video'}</button>
-        </div>
-        <ul className="fn-qlist">{list.map((v) => <li key={v.id} className="fn-qrow"><div className="fn-card-meta"><span className="fn-chip">{v.premium ? 'Premium' : 'Free'}</span><span className="fn-card-count">{v.kind === 'file' ? 'file' : 'link'}</span></div><p className="fn-qrow-s">{v.title}</p><button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={async () => { if (v.kind === 'file') await db.delFile(v.id); db.saveVideos(list.filter((x) => x.id !== v.id)); onChange(); }}>Delete</button></li>)}</ul>
-    </div>;
+function Entry() {
+    const { user } = useAuth();
+    return user && user.role === ADMIN_ROLE ? <Home /> : <Navigate to="/admin" replace />;
 }
 
 export function App() {
@@ -1450,7 +1033,7 @@ export function App() {
         <SessionProvider><AuthProvider><ProgressProvider>
             <VisitTracker />
             <Routes>
-                <Route path="/" element={<Home />} />
+                <Route path="/" element={__ADMIN__ ? <Entry /> : <Home />} />
                 <Route path="/subjects" element={<Subjects />} />
                 <Route path="/bank" element={<BankPage />} />
                 <Route path="/exam" element={<ExamPage />} />
@@ -1466,7 +1049,7 @@ export function App() {
                 <Route path="/certificate/:id" element={<CertificatePage />} />
                 <Route path="/specialties" element={<SpecialtiesPage />} />
                 <Route path="/videos" element={<VideosPage />} />
-                <Route path="/admin" element={<AdminGate />} />
+                {AdminSite ? <Route path="/admin" element={<React.Suspense fallback={null}><AdminSite /></React.Suspense>} /> : null}
                 <Route path="*" element={<Home />} />
             </Routes>
         </ProgressProvider></AuthProvider></SessionProvider>

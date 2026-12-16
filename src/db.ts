@@ -1,3 +1,4 @@
+import { ADMIN_ROLE } from './flags';
 /* Development database: everything is kept in this browser (localStorage, and IndexedDB for video files).
    Every call goes through this one file, so the real backend (see supabase/schema.sql) replaces this file only. */
 export type Role = 'student' | 'admin';
@@ -47,11 +48,10 @@ export const users = () => read<User[]>('users', []);
 export const saveUsers = (u: User[]) => write('users', u);
 export const session = () => read<string | null>('session', null);
 export const setSession = (id: string | null) => write('session', id);
-export const hasAdmin = () => users().some((u) => u.role === 'admin');
 
 export async function createUser(first: string, family: string, email: string, password: string, role: Role = 'student', extra: Partial<User> = {}): Promise<User> {
     const salt = rid('s');
-    const u: User = { id: rid('u'), first, family, email: email.trim().toLowerCase(), salt, hash: await hashPw(password, salt), role, premium: role === 'admin', code: makeCode(), createdAt: Date.now(), ...extra };
+    const u: User = { id: rid('u'), first, family, email: email.trim().toLowerCase(), salt, hash: await hashPw(password, salt), role, premium: role === ADMIN_ROLE, code: makeCode(), createdAt: Date.now(), ...extra };
     saveUsers([...users(), u]);
     return u;
 }
@@ -115,7 +115,7 @@ export async function putFile(id: string, blob: Blob) { const d = await idb(); a
 export async function getFile(id: string): Promise<Blob | undefined> { const d = await idb(); return new Promise((res, rej) => { const q = d.transaction('files').objectStore('files').get(id); q.onsuccess = () => res(q.result as Blob | undefined); q.onerror = () => rej(q.error); }); }
 export async function delFile(id: string) { const d = await idb(); await new Promise<void>((res) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').delete(id); t.oncomplete = () => res(); }); }
 
-/* demo data, clearly marked, so the admin screens can be judged with something in them */
+/* demo data, clearly marked, so the owner screens can be judged with something in them */
 const FIRST = ['Mariam', 'Omar', 'Salma', 'Youssef', 'Nour', 'Karim', 'Hana', 'Ali', 'Farida', 'Tamer', 'Layla', 'Hassan'];
 const FAMILY = ['Hassan', 'Mostafa', 'Ibrahim', 'Saleh', 'Fathy', 'Nabil', 'Adel', 'Samir', 'Gaber', 'Kamel', 'Rizk', 'Zaki'];
 export async function addDemo(qs: { i: string; t: string; k: number }[]) {

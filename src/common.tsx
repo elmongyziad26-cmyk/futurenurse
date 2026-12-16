@@ -1,0 +1,115 @@
+import React from 'react';
+import { Link, NavLink } from './files';
+import * as db from './db';
+import { ADMIN_ROLE } from './flags';
+
+/* ── accounts (development store: this browser only) ───── */
+/* ── accounts (development store: this browser only) ───── */
+type Auth = {
+    user: db.User | null; ready: boolean;
+    register: (first: string, family: string, email: string, pw: string) => Promise<string | null>;
+    login: (email: string, pw: string) => Promise<string | null>;
+    founderLogin: (email: string, pw: string) => Promise<string | null>;
+    founderSetup: (first: string, email: string, pw: string) => Promise<string | null>;
+    logout: () => void; redeem: (code: string) => 'ok' | 'invalid' | 'used'; refresh: () => void;
+};
+const AuthCtx = React.createContext<Auth>({ user: null, ready: true, register: async () => null, login: async () => null, founderLogin: async () => null, founderSetup: async () => null, logout: () => undefined, redeem: () => 'invalid', refresh: () => undefined });
+const useAuth = () => React.useContext(AuthCtx);
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function AuthProvider({ children }: { children: React.ReactNode }) {
+    const [tick, setTick] = React.useState(0);
+    const sid = db.session();
+    const user = sid ? db.users().find((u) => u.id === sid) || null : null;
+    const refresh = () => setTick(tick + 1);
+    const value: Auth = {
+        user, ready: true, refresh,
+        register: async (first, family, email, pw) => {
+            if (!first.trim() || !family.trim()) return 'Enter your first name and your family name.';
+            if (!EMAIL_RE.test(email.trim())) return 'Enter a valid email address.';
+            if (pw.length < 8) return 'The password needs at least 8 characters.';
+            if (db.users().some((u) => u.email === email.trim().toLowerCase())) return 'That email already has an account. Sign in instead.';
+            const u = await db.createUser(first.trim(), family.trim(), email, pw, 'student');
+            const guest = db.progress('guest');
+            if (Object.keys(guest.m).length || guest.e.length) db.saveProgress(u.id, guest);
+            db.setSession(u.id); refresh(); return null;
+        },
+        login: async (email, pw) => {
+            const u = await db.checkLogin(email, pw, 'student');
+            if (!u) return 'Wrong email or password.';
+            db.setSession(u.id); refresh(); return null;
+        },
+        founderLogin: __ADMIN__ ? async (email, pw) => {
+            const u = await db.checkLogin(email, pw, ADMIN_ROLE);
+            if (!u) return 'Wrong email or password.';
+            db.setSession(u.id); refresh(); return null;
+        } : async () => 'Not available.',
+        founderSetup: __ADMIN__ ? async (first, email, pw) => {
+            if (!EMAIL_RE.test(email.trim())) return 'Enter a valid email address.';
+            if (pw.length < 10) return 'Use at least 10 characters for the password.';
+            const u = await db.createUser(first.trim() || 'Ziad', 'Elmongy', email, pw, ADMIN_ROLE);
+            db.setSession(u.id); refresh(); return null;
+        } : async () => 'Not available.',
+        logout: () => { db.setSession(null); refresh(); },
+        redeem: (code) => { if (!user) return 'invalid'; const r = db.redeemCode(user.id, code); refresh(); return r; },
+    };
+    return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
+}
+
+
+/* ── page header band ───────────────────────────────────── */
+function Head({ eyebrow, title, sub, wide }: { eyebrow: string; title: string; sub?: string; wide?: boolean }) {
+    return <div className="fn-pagehead">
+        <div className={`fn-pagehead-inner${wide ? '' : ' fn-narrow'}`}>
+            <p className="fn-label">{eyebrow}</p>
+            <h1 className="fn-h1">{title}</h1>
+            {sub ? <p className="fn-sub">{sub}</p> : null}
+        </div>
+    </div>;
+}
+
+/* ── the shell every page sits in ───────────────────────── */
+function Shell({ children }: { children: React.ReactNode }) {
+    const [open, setOpen] = React.useState(false);
+    const { user } = useAuth();
+    const nav: [string, string][] = [['/', 'Home'], ['/bank', 'Questions'], ['/flashcards', 'Flashcards'], ['/dictionary', 'Dictionary'], ['/daily', 'Daily question'], ['/exam', 'Exam'], ['/specialties', 'Specialties'], ['/videos', 'Videos'], ['/saved', 'Saved'], ['/profile', 'Profile'], user ? ['/account', 'My account'] : ['/login', 'Sign in']];
+    if (__ADMIN__ && user && user.role === ADMIN_ROLE) nav.push(['/admin', 'Control room']);
+    return <React.Fragment>
+        <header className="fn-bar">
+            <div className="fn-bar-inner">
+                <Link className="fn-brand" to="/"><span className="fn-brand-name">Future Nurse</span><span className="fn-brand-sub">Nursing exam prep</span></Link>
+                <button type="button" className="fn-menu-btn" aria-expanded={open} aria-controls="fn-menu" onClick={() => setOpen(!open)}>
+                    <span className={`fn-burger${open ? ' is-open' : ''}`} aria-hidden="true"><i /><i /></span>{open ? 'Close' : 'Menu'}
+                </button>
+                <nav id="fn-menu" className={`fn-nav${open ? ' is-open' : ''}`} aria-label="Main">
+                    {nav.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className="fn-nav-link" onClick={() => setOpen(false)}>{label}</NavLink>)}
+                </nav>
+            </div>
+        </header>
+        {children}
+        <footer className="fn-foot">
+            <div className="fn-foot-inner">
+                <div>
+                    <p className="fn-foot-brand">Future Nurse</p>
+                    <p className="fn-foot-line">Free nursing exam prep: questions, flashcards and a medical dictionary, in English with Arabic explanations.</p>
+                </div>
+                <div className="fn-foot-soon">
+                    <p className="fn-foot-label">Coming next</p>
+                    <p className="fn-foot-line">Leaderboard · AI assistant</p>
+                </div>
+            </div>
+        </footer>
+    </React.Fragment>;
+}
+
+const PAGE_NAME: Record<string, string> = { '/': 'Home', '/bank': 'Questions', '/flashcards': 'Flashcards', '/dictionary': 'Dictionary', '/daily': 'Daily question', '/exam': 'Exam', '/saved': 'Saved', '/profile': 'Profile', '/subjects': 'Subjects', '/progress': 'Progress', '/specialties': 'Specialties', '/videos': 'Videos', '/account': 'My account', '/register': 'Register', '/login': 'Sign in', '/admin': 'Control room' };
+const fmtDate = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtDay = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+/* ── a small progress meter ─────────────────────────────── */
+function Bar({ pct, tone }: { pct: number; tone?: string }) {
+    return <div className={`fn-meter ${tone || ''}`} role="img" aria-label={`${pct}%`}><span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></div>;
+}
+
+export { AuthCtx, useAuth, EMAIL_RE, AuthProvider, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay };
+export type { Auth };

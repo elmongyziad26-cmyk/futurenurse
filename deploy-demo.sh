@@ -1,22 +1,35 @@
 #!/usr/bin/env bash
-# Publish the development build to https://elmongyziad26-cmyk.github.io/futurenurse/demo/
-# The live site at /futurenurse/ is not touched: this only adds a "demo" folder on gh-pages.
-# Needs GITHUB_TOKEN in the environment: a fine-grained token with Contents read+write on the
-# elmongyziad26-cmyk/futurenurse repository.
+# Publish two builds to gh-pages:
+#   /futurenurse/demo/        the public site, built with no admin code at all
+#   /futurenurse/<secret>/    the founder's site (folder name in owner-path.txt)
+# The live site at /futurenurse/ is not touched.
+# Needs GITHUB_TOKEN: fine-grained token with Contents read+write on elmongyziad26-cmyk/futurenurse.
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${GITHUB_TOKEN:?set GITHUB_TOKEN first}"
+SECRET="$(cat owner-path.txt)"
 REMOTE="https://github.com/elmongyziad26-cmyk/futurenurse.git"
+
 npx vite build --base=/futurenurse/demo/ --outDir dist-demo
+ADMIN_BUILD=1 npx vite build --base="/futurenurse/$SECRET/" --outDir dist-owner
+# keep the founder build out of search engines
+python3 - "$SECRET" <<'PY'
+p = 'dist-owner/index.html'
+s = open(p).read().replace('<head>', '<head>\n    <meta name="robots" content="noindex, nofollow" />', 1)
+open(p, 'w').write(s)
+PY
+
 work="$(mktemp -d)"
 git clone --depth 1 --branch gh-pages "$REMOTE" "$work/pages"
-rm -rf "$work/pages/demo"
+rm -rf "$work/pages/demo" "$work/pages/$SECRET"
 cp -r dist-demo "$work/pages/demo"
-# one 404 page at the site root rescues any in-app address typed without its # part,
-# for the live site and for /demo alike
+cp -r dist-owner "$work/pages/$SECRET"
+# one 404 page at the site root turns any in-app address typed without its # part
+# into the matching screen, for the live site and for /demo alike
 cp public/404.html "$work/pages/404.html"
 cd "$work/pages"
-git -c user.name="Future Nurse" -c user.email="noreply@example.com" add -A demo 404.html
-git -c user.name="Future Nurse" -c user.email="noreply@example.com" commit -m "Development demo build"
+git -c user.name="Future Nurse" -c user.email="noreply@example.com" add -A demo "$SECRET" 404.html
+git -c user.name="Future Nurse" -c user.email="noreply@example.com" commit -m "Public site and founder site builds"
 git push "https://x-access-token:${GITHUB_TOKEN}@github.com/elmongyziad26-cmyk/futurenurse.git" HEAD:gh-pages
-echo "published: https://elmongyziad26-cmyk.github.io/futurenurse/demo/"
+echo "public:  https://elmongyziad26-cmyk.github.io/futurenurse/demo/"
+echo "founder: https://elmongyziad26-cmyk.github.io/futurenurse/$SECRET/"
