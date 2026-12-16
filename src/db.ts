@@ -110,8 +110,10 @@ export async function hydrate(uid: string, admin = false): Promise<void> {
         remote.pullCerts(uid),
         admin ? remote.pullCodes() : Promise.resolve([] as PremiumCode[]),
     ]);
-    saveProgress(uid, { m: answers, e: exams });
-    if (certs.length) saveCerts(certs);
+    /* straight into the cache: a hydrate must not echo every row back to the database,
+       which would duplicate the exam history on every sign-in */
+    write(`progress.${uid}`, { m: answers, e: exams });
+    if (certs.length) write('certs', certs);
     if (admin) {
         saveCodes(codes);
         const [profiles, visits, videos, pdfs, notes, specialties] = await Promise.all([
