@@ -407,3 +407,6 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
     html, body, .file-card, .fn-main, .fn-main-inner { background: #fff !important; padding: 0 !important; }
     .fn-cert { max-width: none; margin: 0; padding: 28mm 20mm; box-shadow: none; page-break-inside: avoid; }
 }
+
+.fn-foot-admin { margin-top: 10px; }
+.fn-foot-admin a { color: var(--fn-on-navy-2); text-decoration: underline; text-underline-offset: 2px; }

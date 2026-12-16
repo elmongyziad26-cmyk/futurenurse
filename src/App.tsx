@@ -179,7 +179,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     const [open, setOpen] = React.useState(false);
     const { user } = useAuth();
     const nav: [string, string][] = [['/', 'Home'], ['/bank', 'Questions'], ['/flashcards', 'Flashcards'], ['/dictionary', 'Dictionary'], ['/daily', 'Daily question'], ['/exam', 'Exam'], ['/specialties', 'Specialties'], ['/videos', 'Videos'], ['/saved', 'Saved'], ['/profile', 'Profile'], user ? ['/account', 'My account'] : ['/login', 'Sign in']];
-    if (user && user.role === 'admin') nav.push(['/admin', 'Admin']);
+    nav.push(['/admin', 'Admin sign in']);
     return <React.Fragment>
         <header className="fn-bar">
             <div className="fn-bar-inner">
@@ -202,6 +202,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                 <div className="fn-foot-soon">
                     <p className="fn-foot-label">Coming next</p>
                     <p className="fn-foot-line">Leaderboard · AI assistant</p>
+                    <p className="fn-foot-line fn-foot-admin"><Link to="/admin">Admin sign in</Link></p>
                 </div>
             </div>
         </footer>
