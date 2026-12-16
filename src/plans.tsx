@@ -5,6 +5,11 @@ import { Q, TOPICS } from './data';
 import { useAuth, usePremium, Head, Shell } from './common';
 import { ADMIN_ROLE } from './flags';
 
+/* ── the price ──────────────────────────────────────────
+   Ziad's proposal, pending his approval. Change the numbers here and nowhere else:
+   this is the only place the site states a price. */
+export const PREMIUM_PRICE = { month: 5, year: 35, currency: 'USD' };
+
 /* ── what the two plans actually are ────────────────────── */
 export const FREE_PER_SUBJECT = 6;
 
@@ -90,6 +95,9 @@ export function Landing() {
 }
 
 /* ── the plan screen: free now, premium with a code ─────── */
+/* The premium page. Premium is announced as coming soon: nothing here can be bought,
+   there is no checkout and no payment route anywhere in the app. A student who already
+   has a code from Ziad can redeem it here. */
 export function PlanPage() {
     const auth = useAuth(); const nav = useNavigate();
     const { user } = auth;
@@ -98,38 +106,38 @@ export function PlanPage() {
     if (!user) return <Landing />;
     const redeem = () => {
         const r = auth.redeem(code);
-        if (r === 'ok') { setBad(false); setMsg('Premium is on.'); window.setTimeout(() => nav('/'), 600); }
+        if (r === 'ok') { setBad(false); setMsg('Premium is on.'); window.setTimeout(() => nav('/'), 700); }
         else { setBad(true); setMsg(r === 'used' ? 'That code was already used.' : 'That code is not valid.'); }
     };
-    return <React.Fragment>
-        <header className="fn-bar"><div className="fn-bar-inner"><span className="fn-brand"><span className="fn-brand-name">Future Nurse</span></span></div></header>
-        <main className="fn-land"><div className="fn-land-inner">
-            <h1 className="fn-land-title">Pick a plan.</h1>
-            <section className="fn-plan">
-                <p className="fn-plan-name">Free</p>
-                <p className="fn-plan-price">0 EGP</p>
-                <ul className="fn-plan-list">
-                    <li>The daily question</li>
-                    <li>The medical dictionary</li>
-                    <li>A look around first</li>
-                </ul>
-                <button type="button" className="fn-btn fn-land-cta" onClick={() => nav('/')}>{premium ? 'Back to the app' : 'Continue free'}</button>
-            </section>
-            <section className="fn-plan fn-plan-pro">
-                <p className="fn-plan-name">Premium</p>
-                <p className="fn-plan-price">Invitation only</p>
-                <ul className="fn-plan-list">
-                    <li>All {Q.length} questions</li>
-                    <li>Every specialty</li>
-                    <li>Unlimited exams and certificates</li>
-                    <li>The videos</li>
-                </ul>
-                {premium ? <p className="fn-tools-count">Premium is on.</p> : <React.Fragment>
-                    <label className="fn-field"><span>Invitation code</span><input className="fn-input" value={code} placeholder="FN-XXXX-XXXX" onChange={(e) => setCode(e.target.value)} /></label>
-                    <button type="button" className="fn-btn" disabled={!code.trim()} onClick={redeem}>Unlock</button>
-                </React.Fragment>}
-                {msg ? <p className={bad ? 'fn-error' : 'fn-tools-count'} role="status">{msg}</p> : null}
-            </section>
+    if (premium) return <Shell>
+        <main className="fn-main"><Head eyebrow="Premium" title="Premium is on" sub="Everything is open on this account." /><div className="fn-main-inner fn-narrow">
+            <div className="fn-actions"><Link className="fn-btn" to="/">Back to the app</Link></div>
         </div></main>
-    </React.Fragment>;
+    </Shell>;
+    return <Shell>
+        <main className="fn-main"><Head eyebrow="Premium" title="Premium is coming soon" sub="The free area stays free. Premium opens the rest when it launches." /><div className="fn-main-inner fn-narrow">
+            <div className="fn-card">
+                <h2 className="fn-h3 fn-tight">What premium opens</h2>
+                <ul className="fn-plan-list">
+                    <li>Every specialty</li>
+                    <li>The full question bank beyond fundamentals</li>
+                    <li>Unlimited exams, timed or untimed</li>
+                    <li>A certificate to print after any exam</li>
+                    <li>The videos</li>
+                    <li>Mistakes and the leaderboard</li>
+                </ul>
+            </div>
+            <div className="fn-card fn-pricecard">
+                <p className="fn-price-line"><strong>{PREMIUM_PRICE.month} {PREMIUM_PRICE.currency} a month</strong>, or {PREMIUM_PRICE.year} {PREMIUM_PRICE.currency} a year.</p>
+                <p className="fn-sub">Nothing to buy yet. When it opens, an invitation code unlocks it.</p>
+            </div>
+            <div className="fn-card">
+                <h2 className="fn-h3 fn-tight">Have an invitation code?</h2>
+                <label className="fn-field"><span>Invitation code</span><input className="fn-input" value={code} placeholder="FN-XXXX-XXXX" onChange={(e) => setCode(e.target.value)} /></label>
+                <button type="button" className="fn-btn" disabled={!code.trim()} onClick={redeem}>Unlock</button>
+                {msg ? <p className={bad ? 'fn-error' : 'fn-tools-count'} role="status">{msg}</p> : null}
+            </div>
+            <div className="fn-actions"><Link className="fn-btn fn-btn-line" to="/">Continue with the free area</Link></div>
+        </div></main>
+    </Shell>;
 }

@@ -1083,7 +1083,7 @@ function AccountPage() {
                 </ul>}
             </React.Fragment> : null}
             <div className="fn-actions">
-                <Link className="fn-btn fn-btn-line fn-btn-sm" to="/plan">Compare plans</Link>
+                <Link className="fn-btn fn-btn-line fn-btn-sm" to="/plan">About premium</Link>
                 <Link className="fn-btn fn-btn-line fn-btn-sm" to="/progress">{user.premium ? 'Exam history' : 'My progress'}</Link>
                 <button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => { auth.logout(); nav('/'); }}>Sign out</button>
             </div>

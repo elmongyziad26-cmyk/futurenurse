@@ -538,6 +538,10 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-foot-line-sm { margin: 4px 0 0; font-size: 13.5px; color: var(--fn-on-navy-3); }
 .fn-foot-inner { grid-template-columns: 1fr !important; }
 .fn-planline { border-top: 0; border-bottom: 1px solid var(--fn-soft); margin-top: 4px; }
+/* the one price statement on the premium page */
+.fn-pricecard { margin-top: 14px; }
+.fn-price-line { margin: 0 0 6px; font-size: 18px; color: var(--fn-ink); }
+.fn-price-line strong { font-weight: 700; }
 .fn-founder-mini { border-top: 0; margin-top: 10px; }
 .fn-start-cta-wrap { margin: 16px 0 4px; }
 .fn-right-details { margin-top: 10px; }
