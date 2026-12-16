@@ -140,3 +140,14 @@ export function clearDemo() {
     demoIds.forEach((id) => { try { window.localStorage.removeItem(`${P}progress.${id}`); } catch (_e) { /* ignore */ } });
     write('visits', visits().filter((v) => !String(v.v).startsWith('demo-')));
 }
+
+/* ── the PDF library: files that go with the videos, free for everyone ── */
+export type Pdf = { id: string; title: string; desc: string; subject: string; video: string; path?: string; fileName?: string; t: number };
+export const BUILT_IN_PDFS: Pdf[] = [
+    { id: 'pdf-cardiac', title: 'Cardiac nursing: 15 questions with answers', desc: 'Fifteen exam-style cardiac questions, each with the answer, the reason it is right and why the others are wrong.', subject: 'Cardiovascular Nursing', video: 'Cardiac nursing walkthrough', path: 'files/cardiac-15-questions.pdf', t: 0 },
+    { id: 'pdf-pharm', title: 'Pharmacology: 15 questions with answers', desc: 'Fifteen pharmacology questions with the reasoning for every option, the same questions used in the pharmacology video.', subject: 'Pharmacology', video: 'Pharmacology basics', path: 'files/pharmacology-15-questions.pdf', t: 0 },
+    { id: 'pdf-clinical', title: 'Clinical skills: 15 questions with answers', desc: 'Fifteen clinical-skills questions on procedures and safety, with the answer and the reason for every option.', subject: 'Fundamentals of Nursing', video: 'Clinical skills walkthrough', path: 'files/clinical-skills-15-questions.pdf', t: 0 },
+];
+export const addedPdfs = () => read<Pdf[]>('pdfs', []);
+export const saveAddedPdfs = (p: Pdf[]) => write('pdfs', p);
+export const allPdfs = () => [...BUILT_IN_PDFS, ...addedPdfs()];

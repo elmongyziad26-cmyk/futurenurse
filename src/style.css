@@ -452,3 +452,41 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 /* ── the plan strip inside the app ──────────────────────── */
 .fn-planbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: var(--fn-blue-wash); border: 1px solid rgba(57,121,168,.25); font-size: 14px; }
 .fn-planbar-flat { margin: 4px 0 0; background: var(--fn-ivory); border-style: dashed; }
+
+/* the Arabic explanation, as its own block */
+.fn-ar-block { margin: 16px 0 4px; border-radius: 14px; background: var(--fn-blue-wash); border: 1px solid rgba(57,121,168,.28); border-left: 4px solid var(--fn-blue); padding: 12px 14px 14px; }
+.fn-ar-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.fn-ar-tag { font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--fn-blue-2); }
+.fn-ar-btn-in { margin: 0; padding: 2px 10px; border: 1px solid rgba(57,121,168,.35); border-radius: 999px; background: transparent; color: var(--fn-blue-2); font: inherit; font-size: 12px; cursor: pointer; }
+.fn-ar-block .fn-ar { margin: 0; padding: 0; background: none; border: 0; }
+
+/* tomorrow's exam */
+.fn-quick { margin-bottom: 16px; display: grid; gap: 8px; }
+.fn-quick-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
+.fn-chip-btn { border: 1px solid var(--fn-soft); background: var(--fn-white); font: inherit; font-size: 13.5px; padding: 8px 12px; border-radius: 999px; cursor: pointer; color: var(--fn-ink); }
+.fn-chip-btn:disabled { opacity: .45; cursor: default; }
+.fn-chip-btn:not(:disabled):hover { border-color: var(--fn-blue); }
+.fn-admin-actions { display: flex; justify-content: flex-end; margin: 0 0 10px; }
+
+/* files page */
+.fn-filesub { margin-bottom: 22px; }
+.fn-filelist { display: grid; gap: 12px; }
+.fn-filecard { padding: 16px; }
+.fn-handout { padding-left: 20px; display: grid; gap: 18px; }
+.fn-handout-q { margin: 0 0 6px; font-weight: 600; color: var(--fn-ink); }
+.fn-handout-o { margin: 0 0 6px; padding-left: 20px; font-size: 14.5px; color: var(--fn-body); }
+.fn-handout-a { padding: 10px 12px; border-radius: 10px; background: var(--fn-blue-wash); font-size: 14px; }
+.fn-handout-a p { margin: 0 0 4px; }
+@media print {
+    .fn-handout { gap: 12px; }
+    .fn-handout-a { background: #fff; border: 1px solid #ccc; }
+}
+/* leaderboard */
+.fn-board { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fn-board li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--fn-white); border: 1px solid var(--fn-soft); border-radius: 14px; }
+.fn-board li.is-me { border-color: var(--fn-blue); background: var(--fn-blue-wash); }
+.fn-board-n { width: 22px; text-align: center; font-weight: 700; color: var(--fn-blue-2); }
+.fn-board-name { flex: 1; font-weight: 600; color: var(--fn-ink); }
+.fn-board-c { font-weight: 700; color: var(--fn-ink); }
+.fn-board-c small { font-weight: 400; color: var(--fn-muted); }
+.fn-tg { margin-top: 18px; }

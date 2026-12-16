@@ -8,6 +8,7 @@ import type { BankQ } from './data';
 import * as db from './db';
 import { ADMIN_ROLE } from './flags';
 import { Landing, PlanPage, PlanChip, usePremium, FREE_IDS, FREE_COUNT, FREE_EXAM_SIZE, FREE_PER_SUBJECT } from './plans';
+import { FilesPage, HandoutPage, LeaderboardPage } from './library';
 import { AuthProvider, useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay } from './common';
 import dictionary from './data/dictionary.json';
 
@@ -125,9 +126,29 @@ function Check() {
 
 
 
+/* ── read the Arabic explanation out loud ───────────────── */
+function SpeakButton({ text }: { text: string }) {
+    const [on, setOn] = React.useState(false);
+    const speak = () => {
+        try {
+            const synth = window.speechSynthesis;
+            if (!synth) return;
+            if (on) { synth.cancel(); setOn(false); return; }
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'ar-EG';
+            const voice = synth.getVoices().find((v) => (v.lang || '').toLowerCase().indexOf('ar') === 0);
+            if (voice) u.voice = voice;
+            u.onend = () => setOn(false);
+            u.onerror = () => setOn(false);
+            synth.cancel(); synth.speak(u); setOn(true);
+        } catch (_e) { setOn(false); }
+    };
+    return <button type="button" className="fn-ar-btn fn-ar-btn-in" onClick={speak} aria-label="Listen to the Arabic explanation">{on ? 'إيقاف' : '🔊 اسمع'}</button>;
+}
+
 /* ── question card (bank + exam review) ─────────────────── */
 function QCard({ q, num, picked, onPick }: { q: BankQ; num?: number; picked?: number; onPick?: (k: number) => void }) {
-    const [ar, setAr] = React.useState(false);
+    const [ar, setAr] = React.useState(true);
     const sess = React.useContext(SessionCtx);
     const saved = sess.bm.indexOf(q.i) !== -1;
     const revealed = picked !== undefined;
@@ -174,14 +195,16 @@ function QCard({ q, num, picked, onPick }: { q: BankQ; num?: number; picked?: nu
                     </li>)}
                 </ul>
             </div>
-            {q.as ? <button type="button" className="fn-ar-btn" aria-expanded={ar} onClick={() => setAr(!ar)}>{ar ? 'Hide Arabic' : 'عربي · Arabic explanation'}</button> : null}
-            {ar && q.as ? <div className="fn-ar" dir="rtl" lang="ar">
+            {q.as ? <div className="fn-ar-block">
+                <div className="fn-ar-head"><span className="fn-ar-tag">الشرح بالعربي</span><SpeakButton text={`${q.as}. ${q.ao[q.k]}. ${q.an[q.k] || q.ar}`} /><button type="button" className="fn-ar-btn fn-ar-btn-in" aria-expanded={ar} onClick={() => setAr(!ar)}>{ar ? 'إخفاء' : 'إظهار'}</button></div>
+            {ar ? <div className="fn-ar" dir="rtl" lang="ar">
                 <p className="fn-ar-q">{q.as}</p>
                 <p className="fn-ar-line"><strong>الإجابة الصحيحة ({KEYS_AR[q.k]}):</strong> {q.ao[q.k]}</p>
                 <p className="fn-ar-line">{q.an[q.k] || q.ar}</p>
                 <ul className="fn-ar-list">
                     {q.ao.map((text, idx) => idx === q.k ? null : <li key={idx}><strong>{KEYS_AR[idx]}. {text}</strong><span>{q.an[idx]}</span></li>)}
                 </ul>
+            </div> : null}
             </div> : null}
         </React.Fragment> : <p className="fn-hint">Pick an answer to see if you are right, and why.</p>}
     </article>;
@@ -205,6 +228,7 @@ const TILES: [string, string, string][] = [
 
 function Home() {
     const { p } = React.useContext(ProgressCtx);
+    const premium = usePremium();
     const attempted = p.s.split('').filter((c) => c !== '0').length;
     return <Shell>
         <section className="fn-hero">
@@ -212,7 +236,7 @@ function Home() {
                 <div className="fn-hero-copy">
                     <p className="fn-eyebrow">Free nursing exam prep</p>
                     <h1 className="fn-title">Master Nursing.<br />Pass Every Exam.</h1>
-                    <p className="fn-lead">{Q.length} exam-style questions across {TOPICS.length} subjects. Every option is explained, with an Arabic explanation under each question.</p>
+                    <p className="fn-lead">{premium ? `${Q.length} exam-style questions across ${TOPICS.length} subjects.` : `${FREE_COUNT} free questions to start, ${Q.length} when you go premium, across ${TOPICS.length} subjects.`} Every option is explained, with an Arabic explanation under each question.</p>
                     <div className="fn-actions">
                         <Link className="fn-btn" to="/bank">Start Learning</Link>
                         <Link className="fn-btn fn-btn-ghost" to="/daily">Today's question</Link>
@@ -426,9 +450,10 @@ function ExamPage() {
     const [done, setDone] = React.useState<{ run: Run; used: number } | null>(null);
     const [wrongOnly, setWrongOnly] = React.useState(false);
     const startedAt = React.useRef(0);
-    React.useEffect(() => { preset.subject = 'all'; }, []);
+    React.useEffect(() => { preset.subject = 'all'; preset.ids = null; preset.label = ''; }, []);
 
-    const pool = Q.map((q, i) => i).filter((i) => (premium || FREE_IDS.has(Q[i].i)) && (subject === 'all' || Q[i].t === subject) && (level === 'all' || Q[i].l === level));
+    const onlyIds = React.useMemo(() => preset.ids, []);
+    const pool = Q.map((q, i) => i).filter((i) => (premium || FREE_IDS.has(Q[i].i)) && (onlyIds ? onlyIds.indexOf(Q[i].i) !== -1 : (subject === 'all' || Q[i].t === subject)) && (level === 'all' || Q[i].l === level));
     const n = Math.min(premium ? count : FREE_EXAM_SIZE, pool.length);
 
     const finish = React.useCallback((r: Run) => {
@@ -449,6 +474,16 @@ function ExamPage() {
         return () => window.clearInterval(id);
     }, [run]);
     React.useEffect(() => { if (run && run.timed && left <= 0) finish(run); }, [left, run, finish]);
+
+    const startSubject = (name: string) => {
+        const pickFrom = Q.map((q, i) => i).filter((i) => Q[i].t === name && (premium || FREE_IDS.has(Q[i].i)));
+        const idxs = shuffle(pickFrom).slice(0, Math.min(FREE_EXAM_SIZE, pickFrom.length));
+        if (!idxs.length) return;
+        const r: Run = { idxs, answers: idxs.map(() => -1), timed: false, limit: idxs.length * SEC_PER_Q, label: name };
+        startedAt.current = Date.now();
+        setLeft(r.limit); setCur(0); setDone(null); setWrongOnly(false); setRun(r);
+        window.scrollTo(0, 0);
+    };
 
     const start = () => {
         const idxs = shuffle(pool).slice(0, n);
@@ -539,6 +574,13 @@ function ExamPage() {
     /* setup */
     return <Shell>
         <main className="fn-main"><Head eyebrow="Exam mode" title="Sit a practice exam" sub="Answers stay hidden until you finish. Then you get a score, your strong and weak subjects, and every explanation." /><div className="fn-main-inner fn-narrow">
+            <div className="fn-card fn-quick">
+                <p className="fn-label">Tomorrow's exam</p>
+                <p className="fn-sub">Pick the subject you are being examined on. Ten questions from it, right now.</p>
+                <div className="fn-chips fn-quick-chips">
+                    {TOPICS.map((t) => <button key={t.n} type="button" className="fn-chip fn-chip-btn" disabled={!premium && freeUsed} onClick={() => startSubject(t.n)}>{t.n}</button>)}
+                </div>
+            </div>
             <div className="fn-setup">
                 <label className="fn-field"><span>Subject</span>
                     <select className="fn-select" value={subject} onChange={(e) => setSubject(e.target.value)}>
@@ -551,6 +593,8 @@ function ExamPage() {
                         {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_NAME[l]}</option>)}
                     </select></label>
                 {premium ? <React.Fragment>
+                    <div className="fn-field"><span>College style</span>
+                        <div className="fn-actions"><button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => { setCount(50); setTimed(true); }}>50 questions · 60 minutes</button></div></div>
                     <div className="fn-field"><span>Questions</span>
                         <div className="fn-seg" role="group" aria-label="Number of questions">
                             {[10, 20, 30, 50].map((c) => <button key={c} type="button" className={count === c ? 'is-on' : ''} onClick={() => setCount(c)}>{c}</button>)}
@@ -623,7 +667,7 @@ function FlashPage() {
     const [i, setI] = React.useState(0);
     const [flip, setFlip] = React.useState(false);
     const rank = React.useMemo(() => shuffle(Q.map((_q, k) => k).filter((k) => premium || FREE_IDS.has(Q[k].i))), [premium]);
-    React.useEffect(() => { preset.subject = 'all'; }, []);
+    React.useEffect(() => { preset.subject = 'all'; preset.ids = null; preset.label = ''; }, []);
     const deck = rank.filter((k) => {
         const q = Q[k];
         if (subject !== 'all' && q.t !== subject) return false;
@@ -744,6 +788,21 @@ function DictionaryPage() {
 }
 
 /* ── daily question ─────────────────────────────────────── */
+function TelegramCard() {
+    const [handle, setHandle] = React.useState(() => { try { return window.localStorage.getItem('fn.tg') || ''; } catch (_e) { return ''; } });
+    const [saved, setSaved] = React.useState(false);
+    const save = () => { try { window.localStorage.setItem('fn.tg', handle.trim()); } catch (_e) { /* ignore */ } setSaved(true); };
+    return <div className="fn-card fn-tg">
+        <h2 className="fn-h3 fn-tight">Get the daily question on Telegram</h2>
+        <p className="fn-sub">So you do not have to open the site to keep the streak going.</p>
+        <div className="fn-redeem-row">
+            <label className="fn-field"><span>Your Telegram username</span><input className="fn-input" value={handle} placeholder="@yourname" onChange={(e) => { setHandle(e.target.value); setSaved(false); }} /></label>
+            <button type="button" className="fn-btn" disabled={!handle.trim()} onClick={save}>{saved ? 'Saved' : 'Turn it on'}</button>
+        </div>
+        <p className="fn-tools-count">{saved ? 'Saved on this device. ' : ''}Sending starts when the founder connects the Telegram bot to the database; until then nothing is sent.</p>
+    </div>;
+}
+
 function DailyPage() {
     const sess = React.useContext(SessionCtx);
     const { save } = React.useContext(ProgressCtx);
@@ -761,6 +820,7 @@ function DailyPage() {
                 <Link className="fn-btn fn-btn-line" to="/flashcards">Flashcards</Link>
             </div> : null}
             <p className="fn-note">There is no streak or history yet. Keeping those between visits needs sign-in, which is not built.</p>
+            <TelegramCard />
         </div></main>
     </Shell>;
 }
@@ -858,7 +918,7 @@ function RegisterPage() {
         e.preventDefault(); setErr('');
         if (f.pw !== f.pw2) { setErr('The two passwords do not match.'); return; }
         setBusy(true); const r = await auth.register(f.first, f.family, f.email, f.pw); setBusy(false);
-        if (r) setErr(r); else nav('/plan');
+        if (r) setErr(r); else nav('/start');
     };
     return <Shell>
         <main className="fn-main"><Head eyebrow="Create an account" title="Join Future Nurse" sub="Free. First name, family name, email and a password." /><div className="fn-main-inner fn-narrow">
@@ -927,6 +987,44 @@ function AccountPage() {
                 <button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => { auth.logout(); nav('/'); }}>Sign out</button>
             </div>
             <p className="fn-note">Development build: accounts are kept in this browser only. They become real, on every device, when the online database is connected.</p>
+        </div></main>
+    </Shell>;
+}
+
+/* ── my mistakes ────────────────────────────────────────── */
+function MistakesPage() {
+    const { p } = React.useContext(ProgressCtx);
+    const nav = useNavigate();
+    const ids = p.s.split('').map((c, i) => (c === '2' && Q[i] ? Q[i].i : '')).filter((x) => x !== '');
+    const list = ids.map((id) => Q[QBYID[id]]);
+    return <Shell>
+        <main className="fn-main"><Head eyebrow="My mistakes" title="The ones you got wrong" sub="Every question you answered wrong, kept here until you get it right." /><div className="fn-main-inner fn-narrow">
+            {list.length === 0 ? <div className="fn-empty"><p>Nothing here yet. Questions you get wrong in the bank or in an exam collect on this page.</p><Link className="fn-btn" to="/bank">Go to questions</Link></div> : <React.Fragment>
+                <div className="fn-actions fn-actions-top">
+                    <button type="button" className="fn-btn" onClick={() => { preset.ids = ids; preset.label = 'My mistakes'; preset.subject = 'all'; nav('/exam'); }}>Practise these {list.length} in an exam</button>
+                </div>
+                <ul className="fn-list fn-nolist">{list.map((q) => <li key={q.i}><QCard q={q} /></li>)}</ul>
+            </React.Fragment>}
+        </div></main>
+    </Shell>;
+}
+
+/* ── first minute: one real question, fully explained ───── */
+function StartPage() {
+    const { user } = useAuth();
+    const nav = useNavigate();
+    const first = React.useMemo(() => {
+        const free = Q.filter((q) => FREE_IDS.has(q.i) && q.as);
+        return free[Math.floor(Math.random() * Math.min(free.length, 40))] || Q[0];
+    }, []);
+    const [picked, setPicked] = React.useState<number | null>(null);
+    return <Shell>
+        <main className="fn-main"><Head eyebrow={`Welcome${user ? `, ${user.first}` : ''}`} title="Try one question" sub="This is exactly what every question looks like: pick an answer, then you get the reason, the reasons the others are wrong, and the same in Arabic." /><div className="fn-main-inner fn-narrow">
+            <QCard q={first} picked={picked === null ? undefined : picked} onPick={(k) => setPicked(k)} />
+            {picked !== null ? <div className="fn-next">
+                <p><strong>That is the whole product.</strong> {FREE_COUNT} questions are free, {Q.length} with premium.</p>
+                <button type="button" className="fn-btn" onClick={() => nav('/plan')}>Choose free or premium</button>
+            </div> : null}
         </div></main>
     </Shell>;
 }
@@ -1045,7 +1143,8 @@ const AdminSite = __ADMIN__ ? React.lazy(() => import('./admin')) : null;
    The founder build is never gated. */
 function Gate({ children }: { children: React.ReactNode }) {
     const { user } = useAuth();
-    if (!__ADMIN__ && !user) return <Landing />;
+    const loc = useLocation();
+    if (!__ADMIN__ && !user && loc.pathname.indexOf('/files') !== 0) return <Landing />;
     return <React.Fragment>{children}</React.Fragment>;
 }
 
@@ -1077,6 +1176,12 @@ export function App() {
                 <Route path="/specialties" element={<SpecialtiesPage />} />
                 <Route path="/videos" element={<VideosPage />} />
                 <Route path="/plan" element={<PlanPage />} />
+                <Route path="/files" element={<FilesPage />} />
+                <Route path="/leaderboard" element={<LeaderboardPage />} />
+                <Route path="/handout/:subject" element={<HandoutPage />} />
+                <Route path="/handout" element={<HandoutPage />} />
+                <Route path="/mistakes" element={<MistakesPage />} />
+                <Route path="/start" element={<StartPage />} />
                 {AdminSite ? <Route path="/admin" element={<React.Suspense fallback={null}><AdminSite /></React.Suspense>} /> : null}
                 <Route path="*" element={<Home />} />
             </Routes>

@@ -72,7 +72,7 @@ function Head({ eyebrow, title, sub, wide }: { eyebrow: string; title: string; s
 function Shell({ children }: { children: React.ReactNode }) {
     const [open, setOpen] = React.useState(false);
     const { user } = useAuth();
-    const nav: [string, string][] = [['/', 'Home'], ['/bank', 'Questions'], ['/flashcards', 'Flashcards'], ['/dictionary', 'Dictionary'], ['/daily', 'Daily question'], ['/exam', 'Exam'], ['/specialties', 'Specialties'], ['/videos', 'Videos'], ['/saved', 'Saved'], ['/profile', 'Profile'], user ? ['/account', 'My account'] : ['/login', 'Sign in']];
+    const nav: [string, string][] = [['/', 'Home'], ['/bank', 'Questions'], ['/flashcards', 'Flashcards'], ['/dictionary', 'Dictionary'], ['/daily', 'Daily question'], ['/exam', 'Exam'], ['/specialties', 'Specialties'], ['/videos', 'Videos'], ['/files', 'Files'], ['/mistakes', 'My mistakes'], ['/leaderboard', 'Leaderboard'], ['/saved', 'Saved'], ['/profile', 'Profile'], user ? ['/account', 'My account'] : ['/login', 'Sign in']];
     if (__ADMIN__ && user && user.role === ADMIN_ROLE) nav.push(['/admin', 'Control room']);
     return <React.Fragment>
         <header className="fn-bar">

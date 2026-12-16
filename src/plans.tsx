@@ -62,7 +62,7 @@ export function Landing() {
         setBusy(true);
         const r = mode === 'up' ? await auth.register(f.first, f.family, f.email, f.pw) : await auth.login(f.email, f.pw);
         setBusy(false);
-        if (r) setErr(r); else nav(mode === 'up' ? '/plan' : '/');
+        if (r) setErr(r); else nav(mode === 'up' ? '/start' : '/');
     };
     return <React.Fragment>
         <header className="fn-bar"><div className="fn-bar-inner">
@@ -95,6 +95,7 @@ export function Landing() {
                     {err ? <p className="fn-error" role="alert">{err}</p> : null}
                     <button type="submit" className="fn-btn" disabled={busy}>{busy ? 'One moment...' : mode === 'up' ? 'Create my account' : 'Sign in'}</button>
                     <p className="fn-tools-count">{mode === 'up' ? 'You choose free or premium on the next screen. Premium comes with an invitation code from the founder.' : 'New here? Choose Create account above.'}</p>
+                    <p className="fn-tools-count"><Link to="/files">Free files from the videos, no account needed</Link></p>
                 </form>
             </div>
         </main>

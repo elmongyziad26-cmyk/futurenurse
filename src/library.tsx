@@ -1,0 +1,91 @@
+import React from 'react';
+import { Link, useParams } from './files';
+import * as db from './db';
+import { Q, TOPICS } from './data';
+import { Head, Shell, fmtDate } from './common';
+import { usePremium, FREE_IDS, FREE_COUNT } from './plans';
+
+/* ── the PDF library: files that go with the videos, free for everyone ── */
+function DownloadButton({ f }: { f: db.Pdf }) {
+    const [url, setUrl] = React.useState('');
+    React.useEffect(() => {
+        if (f.path) return undefined;
+        let made = '';
+        db.getFile(f.id).then((blob) => { if (blob) { made = URL.createObjectURL(blob); setUrl(made); } });
+        return () => { if (made) URL.revokeObjectURL(made); };
+    }, [f.id, f.path]);
+    const href = f.path || url;
+    if (!href) return <span className="fn-tools-count">Stored in another browser</span>;
+    return <a className="fn-btn fn-btn-sm" href={href} download={f.path ? f.path.split('/').pop() : f.fileName}>Download PDF</a>;
+}
+
+export function FilesPage() {
+    const all = db.allPdfs();
+    const groups: Record<string, db.Pdf[]> = {};
+    all.forEach((f) => { (groups[f.subject] = groups[f.subject] || []).push(f); });
+    const subjects = Object.keys(groups).sort();
+    return <Shell>
+        <main className="fn-main"><Head eyebrow="Files" title="Files from the videos" sub="Every PDF that goes with a video, free for everyone, no account needed." /><div className="fn-main-inner fn-narrow">
+            {subjects.length === 0 ? <div className="fn-empty"><p>No files yet.</p></div> : null}
+            {subjects.map((s) => <section key={s} className="fn-filesub">
+                <h2 className="fn-h3">{s}</h2>
+                <ul className="fn-nolist fn-filelist">
+                    {groups[s].map((f) => <li key={f.id} className="fn-card fn-filecard">
+                        <h3 className="fn-video-t">{f.title}</h3>
+                        <p className="fn-video-d">{f.desc}</p>
+                        {f.video ? <p className="fn-card-count">From the video: {f.video}</p> : null}
+                        <div className="fn-actions"><DownloadButton f={f} /></div>
+                    </li>)}
+                </ul>
+            </section>)}
+            <p className="fn-tools-count">More files are added as videos are published. <Link to="/handout">Print a subject handout</Link> to revise on paper.</p>
+        </div></main>
+    </Shell>;
+}
+
+/* ── a printable handout per subject, built from the same questions ── */
+export function HandoutPage() {
+    const { subject } = useParams();
+    const premium = usePremium();
+    const name = subject && TOPICS.some((t) => t.n === subject) ? subject : TOPICS[0].n;
+    const list = Q.filter((q) => q.t === name && (premium || FREE_IDS.has(q.i)));
+    const [open, setOpen] = React.useState(true);
+    return <Shell>
+        <main className="fn-main"><Head eyebrow="Handout" title={name} sub={`${list.length} questions with answers and reasons. Print it or save it as a PDF from your phone.`} /><div className="fn-main-inner fn-narrow">
+            <div className="fn-noprint fn-actions">
+                <button type="button" className="fn-btn" onClick={() => window.print()}>Print or save as PDF</button>
+                <button type="button" className="fn-btn fn-btn-line" onClick={() => setOpen(!open)}>{open ? 'Hide the answers' : 'Show the answers'}</button>
+                <Link className="fn-btn fn-btn-line" to="/files">Files from the videos</Link>
+            </div>
+            <ol className="fn-handout">{list.map((q) => <li key={q.i}>
+                <p className="fn-handout-q">{q.s}</p>
+                <ol type="A" className="fn-handout-o">{q.o.map((o, k) => <li key={k}>{o}</li>)}</ol>
+                {open ? <div className="fn-handout-a">
+                    <p><strong>Answer: {['A', 'B', 'C', 'D'][q.k]}</strong></p>
+                    <p>{q.n[q.k] || q.r}</p>
+                </div> : null}
+            </li>)}</ol>
+            <p className="fn-tools-count">Future Nurse · printed {fmtDate(Date.now())}{!premium ? ` · free plan, ${FREE_COUNT} questions` : ''}</p>
+        </div></main>
+    </Shell>;
+}
+
+/* ── weekly leaderboard ─────────────────────────────────── */
+export function LeaderboardPage() {
+    const week = Date.now() - 7 * 86400000;
+    const me = db.session();
+    const rows = db.users().filter((u) => u.role === 'student').map((u) => {
+        const p = db.progress(u.id);
+        const thisWeek = p.e.filter((x) => new Date(x.d).getTime() >= week);
+        const correct = thisWeek.reduce((a, x) => a + x.c, 0);
+        const answered = thisWeek.reduce((a, x) => a + x.n, 0);
+        return { name: `${u.first} ${u.family}`, correct, answered, me: me === u.id };
+    }).sort((a, b) => b.correct - a.correct || b.answered - a.answered).slice(0, 10);
+    return <Shell>
+        <main className="fn-main"><Head eyebrow="Leaderboard" title="Top 10 this week" sub="Correct answers in exams over the last seven days." /><div className="fn-main-inner fn-narrow">
+            {rows.length === 0 ? <div className="fn-empty"><p>No exams this week yet. Sit one and you are on the board.</p><Link className="fn-btn" to="/exam">Sit an exam</Link></div>
+                : <ol className="fn-board">{rows.map((r, i) => <li key={r.name} className={r.me ? 'is-me' : ''}><span className="fn-board-n">{i + 1}</span><span className="fn-board-name">{r.name}</span><span className="fn-board-c">{r.correct}<small> / {r.answered}</small></span></li>)}</ol>}
+            <p className="fn-tools-count">In this demo the board counts the students on this device. With the database it counts everyone.</p>
+        </div></main>
+    </Shell>;
+}

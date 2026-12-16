@@ -48,25 +48,30 @@ function AdminLogin() {
     </React.Fragment>;
 }
 
-type Tab = 'overview' | 'students' | 'questions' | 'specialties' | 'notes' | 'videos';
-const TABS: [Tab, string][] = [['overview', 'Overview'], ['students', 'Students'], ['questions', 'Questions'], ['specialties', 'Specialties'], ['notes', 'Announcements'], ['videos', 'Videos']];
+type Tab = 'overview' | 'students' | 'questions' | 'specialties' | 'notes' | 'videos' | 'files';
+const TABS: [Tab, string][] = [['overview', 'Overview'], ['students', 'Students'], ['questions', 'Questions'], ['specialties', 'Specialties'], ['notes', 'Announcements'], ['videos', 'Videos'], ['files', 'Files']];
 
 const TAB_KEY = 'fn.adminTab';
 function AdminPage() {
     const auth = useAuth();
+    const [qNew, setQNew] = React.useState(0);
     const [tab, setTabState] = React.useState<Tab>(() => (window.sessionStorage.getItem(TAB_KEY) as Tab) || 'overview');
     const setTab = (t: Tab) => { try { window.sessionStorage.setItem(TAB_KEY, t); } catch (_e) { /* ignore */ } setTabState(t); };
     const [, bump] = React.useState(0); const again = () => bump((n) => n + 1);
     return <Shell>
         <main className="fn-main"><Head wide eyebrow="Admin" title="Control room" sub={`Signed in as ${auth.user!.email}.`} /><div className="fn-main-inner">
             <div className="fn-devbanner" role="note"><strong>Development build.</strong> Everything here is stored in this browser only, so it shows this browser's visitors and students, not the whole world. The online database makes it real for every device.</div>
+            <div className="fn-admin-actions">
+                <button type="button" className="fn-btn fn-btn-sm" onClick={() => { setTab('questions'); setQNew((n) => n + 1); }}>+ Add a question</button>
+            </div>
             <div className="fn-tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
             {tab === 'overview' ? <AdminOverview onChange={again} /> : null}
             {tab === 'students' ? <AdminStudents onChange={again} /> : null}
-            {tab === 'questions' ? <AdminQuestions /> : null}
+            {tab === 'questions' ? <AdminQuestions startNew={qNew} /> : null}
             {tab === 'specialties' ? <AdminSpecialties /> : null}
             {tab === 'notes' ? <AdminNotes onChange={again} /> : null}
             {tab === 'videos' ? <AdminVideos onChange={again} /> : null}
+            {tab === 'files' ? <AdminFiles onChange={again} /> : null}
             <div className="fn-actions"><button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => auth.logout()}>Sign out of admin</button></div>
         </div></main>
     </Shell>;
@@ -194,9 +199,10 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
 type QForm = { id: string; t: string; newT: string; l: string; s: string; o: string[]; k: number; r: string; n: string[]; as: string; ao: string[]; ar: string };
 const blankForm = (): QForm => ({ id: '', t: TOPICS[0].n, newT: '', l: 'medium', s: '', o: ['', '', '', ''], k: 0, r: '', n: ['', '', '', ''], as: '', ao: ['', '', '', ''], ar: '' });
 
-function AdminQuestions() {
+function AdminQuestions({ startNew }: { startNew: number }) {
     const [text, setText] = React.useState(''); const [status, setStatus] = React.useState('all'); const [page, setPage] = React.useState(1);
     const [form, setForm] = React.useState<QForm | null>(null); const [err, setErr] = React.useState('');
+    React.useEffect(() => { if (startNew) { setForm(blankForm()); window.scrollTo(0, 0); } }, [startNew]);
     const [bulk, setBulk] = React.useState(''); const [bulkMsg, setBulkMsg] = React.useState(''); const [ok, setOk] = React.useState(false);
     const done = () => window.location.reload();
     const ed = db.edits(); const hid = db.hidden(); const cu = db.customQ();
@@ -272,6 +278,13 @@ function AdminQuestions() {
 
         <details className="fn-details fn-card"><summary>Import a reviewed batch</summary>
             <p className="fn-sub">Paste a list of questions as JSON. They come in as drafts, nothing goes live until you publish. Fields: t, l, s, o (4 options), k (0 to 3), r, n (4 explanations), and optional as, ao, ar.</p>
+            <label className="fn-field"><span>Or choose the file</span><input className="fn-input" type="file" accept=".json,application/json,text/plain" onChange={(e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => setBulk(String(reader.result || ''));
+                reader.readAsText(file);
+            }} /></label>
             <textarea className="fn-input fn-ta" rows={6} value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder='[{"t":"Pharmacology","l":"medium","s":"...","o":["a","b","c","d"],"k":1,"r":"...","n":["...","...","...","..."]}]' />
             {bulkMsg ? <p className="fn-error" role="alert">{bulkMsg}</p> : null}
             <div className="fn-actions"><button type="button" className="fn-btn fn-btn-sm" disabled={!bulk.trim()} onClick={importBatch}>Import as drafts</button></div>
@@ -375,3 +388,40 @@ function AdminVideos({ onChange }: { onChange: () => void }) {
 
 
 export default AdminGate;
+
+function AdminFiles({ onChange }: { onChange: () => void }) {
+    const [f, setF] = React.useState({ title: '', desc: '', subject: TOPICS[0].n, video: '' });
+    const [file, setFile] = React.useState<File | null>(null); const [busy, setBusy] = React.useState(false); const [err, setErr] = React.useState('');
+    const added = db.addedPdfs();
+    const add = async () => {
+        setErr('');
+        if (!file) { setErr('Choose the PDF file.'); return; }
+        setBusy(true);
+        const id = db.rid('pdf');
+        try { await db.putFile(id, file); } catch (_e) { setBusy(false); setErr('This browser could not store that file.'); return; }
+        db.saveAddedPdfs([{ id, title: f.title.trim(), desc: f.desc.trim(), subject: f.subject, video: f.video.trim(), fileName: file.name, t: Date.now() }, ...added]);
+        setBusy(false); setF({ title: '', desc: '', subject: TOPICS[0].n, video: '' }); setFile(null); onChange();
+    };
+    return <div>
+        <div className="fn-card fn-qform">
+            <h2 className="fn-h3 fn-tight">Add a PDF for the Files page</h2>
+            <p className="fn-sub">These files are free for everyone, including visitors without an account. They sit under the subject you pick, with the video they belong to.</p>
+            <label className="fn-field"><span>Title</span><input className="fn-input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
+            <label className="fn-field"><span>One-line description</span><textarea className="fn-input fn-ta" rows={2} value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} /></label>
+            <label className="fn-field"><span>Subject</span><select className="fn-select" value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })}>{TOPICS.map((t) => <option key={t.n} value={t.n}>{t.n}</option>)}</select></label>
+            <label className="fn-field"><span>Video it goes with</span><input className="fn-input" value={f.video} onChange={(e) => setF({ ...f, video: e.target.value })} placeholder="Cardiac nursing walkthrough" /></label>
+            <label className="fn-field"><span>PDF file</span><input className="fn-input" type="file" accept="application/pdf,.pdf" onChange={(e) => setFile(e.target.files && e.target.files[0] ? e.target.files[0] : null)} /></label>
+            {err ? <p className="fn-error" role="alert">{err}</p> : null}
+            <button type="button" className="fn-btn fn-btn-sm" disabled={!f.title.trim() || busy} onClick={add}>{busy ? 'Saving...' : 'Add the file'}</button>
+            <p className="fn-tools-count">Demo build: an uploaded file stays in this browser. With the database it is stored once and everyone downloads it.</p>
+        </div>
+        <h2 className="fn-h3">Files on the site</h2>
+        <ul className="fn-qlist">
+            {db.allPdfs().map((x) => <li key={x.id} className="fn-qrow">
+                <div className="fn-card-meta"><span className="fn-chip">{x.subject}</span><span className="fn-card-count">{x.path ? 'ships with the site' : 'uploaded here'}</span></div>
+                <p className="fn-qrow-s">{x.title}</p>
+                {x.path ? null : <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={async () => { await db.delFile(x.id); db.saveAddedPdfs(added.filter((y) => y.id !== x.id)); onChange(); }}>Delete</button>}
+            </li>)}
+        </ul>
+    </div>;
+}
