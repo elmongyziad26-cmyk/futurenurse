@@ -501,6 +501,8 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-land-form { background: var(--fn-white); border-radius: 20px; padding: 18px; box-shadow: 0 20px 40px rgba(0,0,0,.22); max-width: none; }
 .fn-land-cta { width: 100%; min-height: 52px; font-size: 16px; border-radius: 14px; }
 .fn-land-alt { justify-self: center; padding: 10px 14px; background: none; border: 0; color: var(--fn-on-navy-2); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* the same quiet link, but inside the white card: the navy-on-navy colour above is invisible there */
+.fn-land-alt-card { color: var(--fn-muted); }
 .fn-land-files { justify-self: center; margin: 0; }
 .fn-land-files a { color: var(--fn-on-navy-3); font-size: 13.5px; text-decoration: none; }
 .fn-start-title { color: var(--fn-ink); font-size: 34px; margin: 18px 0 14px; letter-spacing: -0.03em; }
