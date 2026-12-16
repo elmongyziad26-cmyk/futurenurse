@@ -9,6 +9,7 @@ import * as db from './db';
 import { ADMIN_ROLE } from './flags';
 import { Landing, PlanPage, PlanChip, usePremium, FREE_IDS, FREE_COUNT, FREE_EXAM_SIZE, FREE_PER_SUBJECT } from './plans';
 import { FilesPage, HandoutPage, LeaderboardPage } from './library';
+import { orderFor, newSeed } from './shuffle';
 import { AuthProvider, useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay } from './common';
 import dictionary from './data/dictionary.json';
 
@@ -147,12 +148,18 @@ function SpeakButton({ text }: { text: string }) {
 }
 
 /* ── question card (bank + exam review) ─────────────────── */
-function QCard({ q, num, picked, onPick, compact, cta }: { q: BankQ; num?: number; picked?: number; onPick?: (k: number) => void; compact?: boolean; cta?: React.ReactNode }) {
+function QCard({ q, num, picked, onPick, compact, cta, seed }: { q: BankQ; num?: number; picked?: number; onPick?: (k: number) => void; compact?: boolean; cta?: React.ReactNode; seed?: string }) {
     const [ar, setAr] = React.useState(true);
+    const [ownSeed] = React.useState(newSeed);
     const sess = React.useContext(SessionCtx);
     const saved = sess.bm.indexOf(q.i) !== -1;
     const revealed = picked !== undefined;
-    const wrongs = q.o.map((text, idx) => ({ text, idx })).filter((o) => o.idx !== q.k);
+    /* Options are drawn in a scrambled order so the correct one never sits in a fixed
+       place. Everything below still speaks in original indices: answers, the picked
+       option, and the reason that belongs to each option. */
+    const order = React.useMemo(() => orderFor(q.i, seed || ownSeed, q.o.length), [q.i, seed, ownSeed, q.o.length]);
+    const at = (idx: number) => order.indexOf(idx);
+    const wrongs = order.filter((idx) => idx !== q.k);
     const gotIt = revealed && picked === q.k;
     return <article className="fn-card">
         <div className="fn-card-meta">
@@ -164,24 +171,25 @@ function QCard({ q, num, picked, onPick, compact, cta }: { q: BankQ; num?: numbe
         </div>
         <p className="fn-question">{q.s}</p>
         <ul className="fn-options">
-            {q.o.map((text, idx) => {
+            {order.map((idx, pos) => {
+                const text = q.o[idx];
                 if (!revealed) {
                     return <li key={idx}>
                         <button type="button" className="fn-option fn-option-btn" onClick={() => onPick && onPick(idx)}>
-                            <span className="fn-option-key">{KEYS[idx]}</span><span className="fn-option-text">{text}</span>
+                            <span className="fn-option-key">{KEYS[pos]}</span><span className="fn-option-text">{text}</span>
                         </button>
                     </li>;
                 }
                 const mine = picked === idx;
                 return <li key={idx} className={`fn-option is-${idx === q.k ? 'right' : 'wrong'}${mine ? ' is-mine' : ''}`}>
-                    <span className="fn-option-key">{KEYS[idx]}</span>
+                    <span className="fn-option-key">{KEYS[pos]}</span>
                     <span className="fn-option-text">{text}{mine ? <em className="fn-mine-tag"> Your answer</em> : null}</span>
                     {idx === q.k && <span className="fn-option-mark"><Check /></span>}
                 </li>;
             })}
         </ul>
         {revealed ? <React.Fragment>
-            <p className="fn-verdict">{picked === -1 ? 'Not answered.' : gotIt ? 'Correct.' : `Not quite. The answer is ${KEYS[q.k]}.`}</p>
+            <p className="fn-verdict">{picked === -1 ? 'Not answered.' : gotIt ? 'Correct.' : `Not quite. The answer is ${KEYS[at(q.k)]}.`}</p>
             {compact ? <details className="fn-wrongs fn-wrongs-details fn-right-details"><summary>Why this is right</summary>
                 <p className="fn-answer-text">{q.n[q.k] || q.r}</p>
             </details> : <div className="fn-answer">
@@ -191,17 +199,17 @@ function QCard({ q, num, picked, onPick, compact, cta }: { q: BankQ; num?: numbe
             {compact && cta ? <div className="fn-start-cta-wrap">{cta}</div> : null}
             {compact ? <details className="fn-wrongs fn-wrongs-details"><summary>Why the others are wrong</summary>
                 <ul>
-                    {wrongs.map((o) => <li key={o.idx}>
-                        <span className="fn-wrong-text">{KEYS[o.idx]}. {o.text}{picked === o.idx ? ' (your answer)' : ''}</span>
-                        <span className="fn-wrong-why">{q.n[o.idx]}</span>
+                    {wrongs.map((idx) => <li key={idx}>
+                        <span className="fn-wrong-text">{KEYS[at(idx)]}. {q.o[idx]}{picked === idx ? ' (your answer)' : ''}</span>
+                        <span className="fn-wrong-why">{q.n[idx]}</span>
                     </li>)}
                 </ul>
             </details> : <div className="fn-wrongs">
                 <p className="fn-wrongs-label">Why the others are wrong</p>
                 <ul>
-                    {wrongs.map((o) => <li key={o.idx}>
-                        <span className="fn-wrong-text">{KEYS[o.idx]}. {o.text}{picked === o.idx ? ' (your answer)' : ''}</span>
-                        <span className="fn-wrong-why">{q.n[o.idx]}</span>
+                    {wrongs.map((idx) => <li key={idx}>
+                        <span className="fn-wrong-text">{KEYS[at(idx)]}. {q.o[idx]}{picked === idx ? ' (your answer)' : ''}</span>
+                        <span className="fn-wrong-why">{q.n[idx]}</span>
                     </li>)}
                 </ul>
             </div>}
@@ -209,10 +217,10 @@ function QCard({ q, num, picked, onPick, compact, cta }: { q: BankQ; num?: numbe
                 <div className="fn-ar-head"><span className="fn-ar-tag">الشرح بالعربي</span><SpeakButton text={`${q.as}. ${q.ao[q.k]}. ${q.an[q.k] || q.ar}`} /><button type="button" className="fn-ar-btn fn-ar-btn-in" aria-expanded={ar} onClick={() => setAr(!ar)}>{ar ? 'إخفاء' : 'إظهار'}</button></div>
             {ar ? <div className="fn-ar" dir="rtl" lang="ar">
                 <p className="fn-ar-q">{q.as}</p>
-                <p className="fn-ar-line"><strong>الإجابة الصحيحة ({KEYS_AR[q.k]}):</strong> {q.ao[q.k]}</p>
+                <p className="fn-ar-line"><strong>الإجابة الصحيحة ({KEYS_AR[at(q.k)]}):</strong> {q.ao[q.k]}</p>
                 <p className="fn-ar-line">{q.an[q.k] || q.ar}</p>
                 <ul className="fn-ar-list">
-                    {q.ao.map((text, idx) => idx === q.k ? null : <li key={idx}><strong>{KEYS_AR[idx]}. {text}</strong><span>{q.an[idx]}</span></li>)}
+                    {order.map((idx, pos) => idx === q.k ? null : <li key={idx}><strong>{KEYS_AR[pos]}. {q.ao[idx]}</strong><span>{q.an[idx]}</span></li>)}
                 </ul>
             </div> : null}
             </div> : null}
@@ -251,14 +259,13 @@ function Home() {
                 <span className="fn-big-cta-sub">{premium ? `${Q.length} questions` : 'Free, one a day'}</span>
             </Link>
             {answered > 0 ? <p className="fn-tiny">{answered} answered · {Math.round((right / answered) * 100)}% right</p> : null}
-            <div className="fn-tiles3">
+            <div className={premium ? 'fn-tiles3' : 'fn-tiles2'}>
                 {premium ? <React.Fragment>
                     <Link className="fn-tile" to="/exam">Exam</Link>
                     <Link className="fn-tile" to="/mistakes">Mistakes</Link>
                     <Link className="fn-tile" to="/files">Files</Link>
                 </React.Fragment> : <React.Fragment>
                     <Link className="fn-tile" to="/dictionary">Dictionary</Link>
-                    <Link className="fn-tile" to="/videos">Videos</Link>
                     <Link className="fn-tile" to="/files">Files</Link>
                 </React.Fragment>}
             </div>
@@ -375,7 +382,7 @@ function BankPage() {
 const SEC_PER_Q = 90;
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-type Run = { idxs: number[]; answers: number[]; timed: boolean; limit: number; label: string };
+type Run = { idxs: number[]; answers: number[]; timed: boolean; limit: number; label: string; seed: string };
 
 function shuffle<T>(a: T[]): T[] {
     const r = a.slice();
@@ -427,7 +434,7 @@ function ExamPage() {
         const pickFrom = Q.map((q, i) => i).filter((i) => Q[i].t === name && (premium || FREE_IDS.has(Q[i].i)));
         const idxs = shuffle(pickFrom).slice(0, Math.min(FREE_EXAM_SIZE, pickFrom.length));
         if (!idxs.length) return;
-        const r: Run = { idxs, answers: idxs.map(() => -1), timed: false, limit: idxs.length * SEC_PER_Q, label: name };
+        const r: Run = { idxs, answers: idxs.map(() => -1), timed: false, limit: idxs.length * SEC_PER_Q, label: name, seed: newSeed() };
         startedAt.current = Date.now();
         setLeft(r.limit); setCur(0); setDone(null); setWrongOnly(false); setRun(r);
         window.scrollTo(0, 0);
@@ -436,7 +443,7 @@ function ExamPage() {
     const start = () => {
         const idxs = shuffle(pool).slice(0, n);
         const label = `${subject === 'all' ? 'Mixed' : subject}${level === 'all' ? '' : ` · ${LEVEL_NAME[level]}`}`;
-        const r: Run = { idxs, answers: idxs.map(() => -1), timed: premium ? timed : false, limit: idxs.length * SEC_PER_Q, label };
+        const r: Run = { idxs, answers: idxs.map(() => -1), timed: premium ? timed : false, limit: idxs.length * SEC_PER_Q, label, seed: newSeed() };
         startedAt.current = Date.now();
         setLeft(r.limit); setCur(0); setDone(null); setWrongOnly(false); setRun(r);
         window.scrollTo(0, 0);
@@ -458,9 +465,9 @@ function ExamPage() {
                     <div className="fn-card-meta"><span className="fn-chip">{q.t}</span></div>
                     <p className="fn-question">{q.s}</p>
                     <ul className="fn-options">
-                        {q.o.map((text, idx) => <li key={idx}>
+                        {orderFor(q.i, run.seed, q.o.length).map((idx, pos) => <li key={idx}>
                             <button type="button" className={`fn-option fn-option-btn${run.answers[cur] === idx ? ' is-picked' : ''}`} onClick={() => pick(idx)}>
-                                <span className="fn-option-key">{KEYS[idx]}</span><span className="fn-option-text">{text}</span>
+                                <span className="fn-option-key">{KEYS[pos]}</span><span className="fn-option-text">{q.o[idx]}</span>
                             </button>
                         </li>)}
                     </ul>
@@ -513,7 +520,7 @@ function ExamPage() {
                 <h2 className="fn-h3">Review</h2>
                 <label className="fn-check"><input type="checkbox" checked={wrongOnly} onChange={(e) => setWrongOnly(e.target.checked)} /> Show only the ones I got wrong or skipped</label>
                 <div className="fn-list">
-                    {list.length === 0 ? <p className="fn-sub">Nothing to review. Every answer was right.</p> : list.map(({ idx, k }) => <QCard key={idx} q={Q[idx]} num={k + 1} picked={r.answers[k]} />)}
+                    {list.length === 0 ? <p className="fn-sub">Nothing to review. Every answer was right.</p> : list.map(({ idx, k }) => <QCard key={idx} q={Q[idx]} num={k + 1} picked={r.answers[k]} seed={r.seed} />)}
                 </div>
             </div></main>
         </Shell>;

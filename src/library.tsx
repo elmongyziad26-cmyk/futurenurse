@@ -4,6 +4,7 @@ import * as db from './db';
 import { Q, TOPICS } from './data';
 import { Head, Shell, fmtDate } from './common';
 import { usePremium, FREE_IDS, FREE_COUNT } from './plans';
+import { orderFor, newSeed } from './shuffle';
 
 /* ── the PDF library: files that go with the videos, free for everyone ── */
 function DownloadButton({ f }: { f: db.Pdf }) {
@@ -50,6 +51,8 @@ export function HandoutPage() {
     const name = subject && TOPICS.some((t) => t.n === subject) ? subject : TOPICS[0].n;
     const list = Q.filter((q) => q.t === name && (premium || FREE_IDS.has(q.i)));
     const [open, setOpen] = React.useState(true);
+    /* one seed for the whole handout, so the printed answer letter matches the printed order */
+    const [seed] = React.useState(newSeed);
     return <Shell>
         <main className="fn-main"><Head eyebrow="Handout" title={name} sub={`${list.length} questions with answers and reasons. Print it or save it as a PDF from your phone.`} /><div className="fn-main-inner fn-narrow">
             <div className="fn-noprint fn-actions">
@@ -57,14 +60,17 @@ export function HandoutPage() {
                 <button type="button" className="fn-btn fn-btn-line" onClick={() => setOpen(!open)}>{open ? 'Hide the answers' : 'Show the answers'}</button>
                 <Link className="fn-btn fn-btn-line" to="/files">Files from the videos</Link>
             </div>
-            <ol className="fn-handout">{list.map((q) => <li key={q.i}>
+            <ol className="fn-handout">{list.map((q) => {
+                const order = orderFor(q.i, seed, q.o.length);
+                return <li key={q.i}>
                 <p className="fn-handout-q">{q.s}</p>
-                <ol type="A" className="fn-handout-o">{q.o.map((o, k) => <li key={k}>{o}</li>)}</ol>
+                <ol type="A" className="fn-handout-o">{order.map((idx) => <li key={idx}>{q.o[idx]}</li>)}</ol>
                 {open ? <div className="fn-handout-a">
-                    <p><strong>Answer: {['A', 'B', 'C', 'D'][q.k]}</strong></p>
+                    <p><strong>Answer: {['A', 'B', 'C', 'D'][order.indexOf(q.k)]}</strong></p>
                     <p>{q.n[q.k] || q.r}</p>
                 </div> : null}
-            </li>)}</ol>
+            </li>;
+            })}</ol>
             <p className="fn-tools-count">Future Nurse · printed {fmtDate(Date.now())}{!premium ? ` · free plan, ${FREE_COUNT} questions` : ''}</p>
         </div></main>
     </Shell>;
