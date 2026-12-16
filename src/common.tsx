@@ -15,6 +15,11 @@ type Auth = {
 };
 const AuthCtx = React.createContext<Auth>({ user: null, ready: true, register: async () => null, login: async () => null, founderLogin: async () => null, founderSetup: async () => null, logout: () => undefined, redeem: () => 'invalid', refresh: () => undefined });
 const useAuth = () => React.useContext(AuthCtx);
+/* Premium is the whole paid side of the site. A founder always has it. */
+const usePremium = () => {
+    const { user } = useAuth();
+    return !!user && (user.premium || user.role === ADMIN_ROLE);
+};
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -72,7 +77,12 @@ function Head({ eyebrow, title, sub, wide }: { eyebrow: string; title: string; s
 function Shell({ children }: { children: React.ReactNode }) {
     const [open, setOpen] = React.useState(false);
     const { user } = useAuth();
-    const nav: [string, string][] = [['/', 'Home'], ['/bank', 'Questions'], ['/flashcards', 'Flashcards'], ['/dictionary', 'Dictionary'], ['/daily', 'Daily question'], ['/exam', 'Exam'], ['/specialties', 'Specialties'], ['/videos', 'Videos'], ['/files', 'Files'], ['/mistakes', 'My mistakes'], ['/leaderboard', 'Leaderboard'], ['/saved', 'Saved'], ['/profile', 'Profile'], user ? ['/account', 'My account'] : ['/login', 'Sign in']];
+    const premium = usePremium();
+    /* Two areas, two menus. A free student sees only what a free student can open;
+       premium entries appear the moment the account is on premium. */
+    const nav: [string, string][] = premium
+        ? [['/', 'Home'], ['/bank', 'Questions'], ['/flashcards', 'Flashcards'], ['/dictionary', 'Dictionary'], ['/daily', 'Daily question'], ['/exam', 'Exam'], ['/specialties', 'Specialties'], ['/videos', 'Videos'], ['/files', 'Files'], ['/mistakes', 'My mistakes'], ['/leaderboard', 'Leaderboard'], ['/saved', 'Saved'], ['/profile', 'Profile'], user ? ['/account', 'My account'] : ['/login', 'Sign in']]
+        : [['/', 'Home'], ['/fundamentals', 'Fundamentals'], ['/daily', 'Daily question'], ['/dictionary', 'Dictionary'], ['/files', 'Files'], ['/progress', 'My progress'], user ? ['/account', 'My account'] : ['/login', 'Sign in']];
     if (__ADMIN__ && user && user.role === ADMIN_ROLE) nav.push(['/admin', 'Control room']);
     return <React.Fragment>
         <header className="fn-bar">
@@ -83,6 +93,10 @@ function Shell({ children }: { children: React.ReactNode }) {
                 </button>
                 <nav id="fn-menu" className={`fn-nav${open ? ' is-open' : ''}`} aria-label="Main">
                     {nav.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className="fn-nav-link" onClick={() => setOpen(false)}>{label}</NavLink>)}
+                    {premium ? null : <div className="fn-nav-premium">
+                        <p>Premium opens every specialty.</p>
+                        <Link className="fn-nav-unlock" to="/plan" onClick={() => setOpen(false)}>Unlock with a code</Link>
+                    </div>}
                 </nav>
             </div>
         </header>
@@ -96,7 +110,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     </React.Fragment>;
 }
 
-const PAGE_NAME: Record<string, string> = { '/': 'Home', '/bank': 'Questions', '/flashcards': 'Flashcards', '/dictionary': 'Dictionary', '/daily': 'Daily question', '/exam': 'Exam', '/saved': 'Saved', '/profile': 'Profile', '/subjects': 'Subjects', '/progress': 'Progress', '/specialties': 'Specialties', '/videos': 'Videos', '/account': 'My account', '/register': 'Register', '/login': 'Sign in', '/admin': 'Control room' };
+const PAGE_NAME: Record<string, string> = { '/': 'Home', '/fundamentals': 'Fundamentals', '/bank': 'Questions', '/flashcards': 'Flashcards', '/dictionary': 'Dictionary', '/daily': 'Daily question', '/exam': 'Exam', '/saved': 'Saved', '/profile': 'Profile', '/subjects': 'Subjects', '/progress': 'Progress', '/specialties': 'Specialties', '/videos': 'Videos', '/account': 'My account', '/register': 'Register', '/login': 'Sign in', '/admin': 'Control room' };
 const fmtDate = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 
@@ -105,5 +119,5 @@ function Bar({ pct, tone }: { pct: number; tone?: string }) {
     return <div className={`fn-meter ${tone || ''}`} role="img" aria-label={`${pct}%`}><span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></div>;
 }
 
-export { AuthCtx, useAuth, EMAIL_RE, AuthProvider, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay };
+export { AuthCtx, useAuth, usePremium, EMAIL_RE, AuthProvider, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay };
 export type { Auth };

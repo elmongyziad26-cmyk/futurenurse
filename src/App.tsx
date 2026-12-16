@@ -9,6 +9,7 @@ import * as db from './db';
 import { ADMIN_ROLE } from './flags';
 import { Landing, PlanPage, PlanChip, usePremium, FREE_IDS, FREE_COUNT, FREE_EXAM_SIZE, FREE_PER_SUBJECT } from './plans';
 import { FilesPage, HandoutPage, LeaderboardPage } from './library';
+import { FQ, FCOUNT, FTOPICS, byTopic } from './fundamentals';
 import { orderFor, newSeed } from './shuffle';
 import { AuthProvider, useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay } from './common';
 import dictionary from './data/dictionary.json';
@@ -67,8 +68,8 @@ type Progress = { s: string; e: ExamRec[] };
 const toS = (m: Record<string, string>) => Q.map((q) => m[q.i] || '0').join('');
 const EMPTY: Progress = { s: '0'.repeat(Q.length), e: [] };
 
-type Ctx = { p: Progress; save: (r: { idx: number; ok: boolean }[], rec?: ExamRec) => void; reset: () => void; message: string; ready: boolean; mirrored: boolean };
-const ProgressCtx = React.createContext<Ctx>({ p: EMPTY, save: () => undefined, reset: () => undefined, message: '', ready: true, mirrored: false });
+type Ctx = { p: Progress; m: Record<string, string>; save: (r: { idx: number; ok: boolean }[], rec?: ExamRec) => void; saveIds: (r: { id: string; ok: boolean }[]) => void; reset: () => void; message: string; ready: boolean; mirrored: boolean };
+const ProgressCtx = React.createContext<Ctx>({ p: EMPTY, m: {}, save: () => undefined, saveIds: () => undefined, reset: () => undefined, message: '', ready: true, mirrored: false });
 
 function loadProg(uid: string): db.Prog {
     const cur = db.progress(uid);
@@ -98,10 +99,17 @@ function ProgressProvider({ children }: { children: React.ReactNode }) {
         sess.rec(rows.map((r) => ({ id: Q[r.idx].i, ok: r.ok })));
         write({ m, e: rec ? [...prog.e, rec].slice(-15) : prog.e });
     };
+    /* the free area records progress by question id, because its questions are not in the bank */
+    const saveIds: Ctx['saveIds'] = (rows) => {
+        const m = { ...prog.m };
+        rows.forEach((r) => { m[r.id] = r.ok ? '1' : '2'; });
+        sess.rec(rows.map((r) => ({ id: r.id, ok: r.ok })));
+        write({ m, e: prog.e });
+    };
     const reset = () => write({ m: {}, e: [] });
     const p: Progress = React.useMemo(() => ({ s: toS(prog.m), e: prog.e }), [prog]);
     const note = user ? 'Progress is saved to your account in this development build.' : '';
-    return <ProgressCtx.Provider value={{ p, save, reset, message: note, ready: true, mirrored }}>{children}</ProgressCtx.Provider>;
+    return <ProgressCtx.Provider value={{ p, m: prog.m, save, saveIds, reset, message: note, ready: true, mirrored }}>{children}</ProgressCtx.Provider>;
 }
 
 function subjectStats(p: Progress) {
@@ -213,15 +221,15 @@ function QCard({ q, num, picked, onPick, compact, cta, seed }: { q: BankQ; num?:
                     </li>)}
                 </ul>
             </div>}
-            {q.as ? <div className="fn-ar-block">
-                <div className="fn-ar-head"><span className="fn-ar-tag">الشرح بالعربي</span><SpeakButton text={`${q.as}. ${q.ao[q.k]}. ${q.an[q.k] || q.ar}`} /><button type="button" className="fn-ar-btn fn-ar-btn-in" aria-expanded={ar} onClick={() => setAr(!ar)}>{ar ? 'إخفاء' : 'إظهار'}</button></div>
+            {q.as || q.ar ? <div className="fn-ar-block">
+                <div className="fn-ar-head"><span className="fn-ar-tag">الشرح بالعربي</span><SpeakButton text={[q.as, q.ao[q.k], q.an[q.k] || q.ar].filter(Boolean).join('. ')} /><button type="button" className="fn-ar-btn fn-ar-btn-in" aria-expanded={ar} onClick={() => setAr(!ar)}>{ar ? 'إخفاء' : 'إظهار'}</button></div>
             {ar ? <div className="fn-ar" dir="rtl" lang="ar">
-                <p className="fn-ar-q">{q.as}</p>
-                <p className="fn-ar-line"><strong>الإجابة الصحيحة ({KEYS_AR[at(q.k)]}):</strong> {q.ao[q.k]}</p>
+                {q.as ? <p className="fn-ar-q">{q.as}</p> : null}
+                {q.ao[q.k] ? <p className="fn-ar-line"><strong>الإجابة الصحيحة ({KEYS_AR[at(q.k)]}):</strong> {q.ao[q.k]}</p> : null}
                 <p className="fn-ar-line">{q.an[q.k] || q.ar}</p>
-                <ul className="fn-ar-list">
+                {q.ao.length ? <ul className="fn-ar-list">
                     {order.map((idx, pos) => idx === q.k ? null : <li key={idx}><strong>{KEYS_AR[pos]}. {q.ao[idx]}</strong><span>{q.an[idx]}</span></li>)}
-                </ul>
+                </ul> : null}
             </div> : null}
             </div> : null}
         </React.Fragment> : <p className="fn-hint">Pick an answer to see if you are right, and why.</p>}
@@ -254,27 +262,162 @@ function Home() {
     return <Shell>
         <main className="fn-main"><div className="fn-main-inner fn-narrow">
             <p className="fn-hello">Hello{user ? `, ${user.first}` : ''}.</p>
-            <Link className="fn-big-cta" to={premium ? '/bank' : '/daily'}>
-                <span className="fn-big-cta-main">{premium ? 'Start studying' : "Today's question"}</span>
-                <span className="fn-big-cta-sub">{premium ? `${Q.length} questions` : 'Free, one a day'}</span>
+            <Link className="fn-big-cta" to={premium ? '/bank' : '/fundamentals'}>
+                <span className="fn-big-cta-main">{premium ? 'Start studying' : 'Fundamentals'}</span>
+                <span className="fn-big-cta-sub">{premium ? `${Q.length} questions` : `${FCOUNT} questions, all free`}</span>
             </Link>
             {answered > 0 ? <p className="fn-tiny">{answered} answered · {Math.round((right / answered) * 100)}% right</p> : null}
-            <div className={premium ? 'fn-tiles3' : 'fn-tiles2'}>
+            <div className="fn-tiles3">
                 {premium ? <React.Fragment>
                     <Link className="fn-tile" to="/exam">Exam</Link>
                     <Link className="fn-tile" to="/mistakes">Mistakes</Link>
                     <Link className="fn-tile" to="/files">Files</Link>
                 </React.Fragment> : <React.Fragment>
+                    <Link className="fn-tile" to="/daily">Daily question</Link>
                     <Link className="fn-tile" to="/dictionary">Dictionary</Link>
                     <Link className="fn-tile" to="/files">Files</Link>
                 </React.Fragment>}
             </div>
-            {!premium ? <Link className="fn-planline" to="/plan">Free plan · see premium</Link> : null}
             {note ? <Link className="fn-noteline" to="/daily">{note.title}</Link> : null}
             <div className="fn-founder-mini">
                 <img src={founderPhoto} alt="Ziad Elmongey, founder of Future Nurse" />
                 <p>Ziad Elmongey<span>Founder</span></p>
             </div>
+        </div></main>
+    </Shell>;
+}
+
+/* ── the free area: fundamentals ─────────────────────────
+   A separate area with its own screens. Nothing in it is locked, and nothing in it
+   sends a free student to a premium screen. Its content lives in src/data/fundamentals.json
+   so the whole set can be replaced when the full fundamentals bank arrives. */
+
+function FundPage() {
+    const { m } = React.useContext(ProgressCtx);
+    const answered = FQ.filter((q) => m[q.i] === '1' || m[q.i] === '2').length;
+    const right = FQ.filter((q) => m[q.i] === '1').length;
+    return <Shell>
+        <main className="fn-main"><Head eyebrow="Fundamentals" title="Fundamentals" sub="The base of nursing, topic by topic, in the order it is taught. Every question here is free, with the reason behind each option." /><div className="fn-main-inner fn-narrow">
+            <Link className="fn-btn fn-land-cta" to="/fundamentals/quiz/all">Start a 10-question quiz</Link>
+            {answered > 0 ? <p className="fn-tiny">{answered} of {FCOUNT} answered · {Math.round((right / answered) * 100)}% right</p> : null}
+            <ul className="fn-list fn-nolist fn-ftopics">
+                {FTOPICS.map((t) => <li key={t.id}>
+                    <Link className="fn-ftopic" to={`/fundamentals/${t.id}`}>
+                        <span className="fn-ftopic-name">{t.name}{t.ar ? <span className="fn-ftopic-ar" dir="rtl" lang="ar">{t.ar}</span> : null}</span>
+                        <span className="fn-ftopic-meta">{t.n} questions · {t.easy} easy · {t.medium} medium · {t.hard} hard</span>
+                    </Link>
+                </li>)}
+            </ul>
+        </div></main>
+    </Shell>;
+}
+
+function FundTopicPage() {
+    const { topic } = useParams();
+    const t = FTOPICS.find((x) => x.id === topic);
+    const { saveIds } = React.useContext(ProgressCtx);
+    const [level, setLevel] = React.useState('all');
+    const [picks, setPicks] = React.useState<Record<string, number>>({});
+    if (!t) return <Shell><main className="fn-main"><Head eyebrow="Fundamentals" title="Topic not found" /><div className="fn-main-inner fn-narrow"><div className="fn-empty"><p>That topic is not here.</p><Link className="fn-btn" to="/fundamentals">All topics</Link></div></div></main></Shell>;
+    const list = byTopic(t.id);
+    const shown = list.filter((q) => level === 'all' || q.l === level);
+    const pick = (q: BankQ, k: number) => {
+        if (picks[q.i] !== undefined) return;
+        setPicks({ ...picks, [q.i]: k });
+        saveIds([{ id: q.i, ok: k === q.k }]);
+    };
+    return <Shell>
+        <main className="fn-main"><Head eyebrow="Fundamentals" title={t.name} sub={`${list.length} questions, all free, each one with the reason behind every option.`} /><div className="fn-main-inner fn-narrow">
+            <div className="fn-tools">
+                <div className="fn-tools-row">
+                    <select className="fn-select" value={level} onChange={(e) => setLevel(e.target.value)} aria-label="Difficulty">
+                        <option value="all">All levels ({list.length})</option>
+                        {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_NAME[l]} ({list.filter((q) => q.l === l).length})</option>)}
+                    </select>
+                </div>
+                <p className="fn-tools-count">{shown.length} question{shown.length === 1 ? '' : 's'}</p>
+            </div>
+            <div className="fn-list">{shown.map((q) => <QCard key={q.i} q={q} picked={picks[q.i]} onPick={(k) => pick(q, k)} />)}</div>
+            <div className="fn-actions">
+                <Link className="fn-btn" to={`/fundamentals/quiz/${t.id}`}>Sit a quiz on this topic</Link>
+                <Link className="fn-btn fn-btn-line" to="/fundamentals">All topics</Link>
+            </div>
+        </div></main>
+    </Shell>;
+}
+
+/* A quiz is ten questions, one at a time, each answered and explained before the next. */
+function FundQuizPage({ topic }: { topic?: string }) {
+    const t = topic && topic !== 'all' ? FTOPICS.find((x) => x.id === topic) : undefined;
+    const pool = t ? byTopic(t.id) : FQ;
+    const { saveIds } = React.useContext(ProgressCtx);
+    const [idxs] = React.useState(() => shuffle(pool.map((_q, i) => i)).slice(0, Math.min(10, pool.length)));
+    const [cur, setCur] = React.useState(0);
+    const [picks, setPicks] = React.useState<Record<number, number>>({});
+    const [done, setDone] = React.useState(false);
+    const back = t ? `/fundamentals/${t.id}` : '/fundamentals';
+    if (!idxs.length) return <Shell><main className="fn-main"><Head eyebrow="Fundamentals" title="Nothing to quiz yet" /><div className="fn-main-inner fn-narrow"><div className="fn-empty"><p>There are no questions in this topic yet.</p><Link className="fn-btn" to="/fundamentals">All topics</Link></div></div></main></Shell>;
+    const qs = idxs.map((i) => pool[i]);
+    if (done) {
+        const right = qs.filter((q, i) => picks[i] === q.k).length;
+        return <Shell>
+            <main className="fn-main"><Head eyebrow="Fundamentals" title={`${right} of ${qs.length} right`} sub={t ? t.name : 'Mixed, every topic'} /><div className="fn-main-inner fn-narrow">
+                <div className="fn-score"><span className="fn-score-n">{Math.round((right / qs.length) * 100)}%</span><Bar pct={(right / qs.length) * 100} /></div>
+                <div className="fn-list">{qs.map((q, i) => <QCard key={q.i} q={q} num={i + 1} picked={picks[i] === undefined ? -1 : picks[i]} />)}</div>
+                <div className="fn-actions">
+                    <Link className="fn-btn" to={`/fundamentals/quiz/${topic || 'all'}`}>Another quiz</Link>
+                    <Link className="fn-btn fn-btn-line" to={back}>Back to {t ? t.name : 'Fundamentals'}</Link>
+                </div>
+            </div></main>
+        </Shell>;
+    }
+    const q = qs[cur];
+    const answered = picks[cur] !== undefined;
+    const answer = (k: number) => {
+        if (answered) return;
+        setPicks({ ...picks, [cur]: k });
+        saveIds([{ id: q.i, ok: k === q.k }]);
+    };
+    return <Shell>
+        <main className="fn-main"><Head eyebrow="Fundamentals quiz" title={t ? t.name : 'Every topic'} sub={`Question ${cur + 1} of ${qs.length}. Pick an answer, read why, then move on.`} /><div className="fn-main-inner fn-narrow">
+            <Bar pct={((cur + (answered ? 1 : 0)) / qs.length) * 100} />
+            <QCard q={q} picked={picks[cur]} onPick={answer} />
+            <div className="fn-pager">
+                <button type="button" className="fn-btn fn-btn-line fn-btn-sm" disabled={cur === 0} onClick={() => setCur(cur - 1)}>Previous</button>
+                <span className="fn-pager-n">{cur + 1} / {qs.length}</span>
+                {cur < qs.length - 1
+                    ? <button type="button" className="fn-btn fn-btn-sm" disabled={!answered} onClick={() => setCur(cur + 1)}>Next</button>
+                    : <button type="button" className="fn-btn fn-btn-sm" disabled={!answered} onClick={() => setDone(true)}>See my score</button>}
+            </div>
+        </div></main>
+    </Shell>;
+}
+
+function FundQuizRoute() {
+    const { topic } = useParams();
+    return <FundQuizPage key={topic || 'all'} topic={topic} />;
+}
+
+/* Progress inside the free material only. */
+function FreeProgressPage() {
+    const { m } = React.useContext(ProgressCtx);
+    const rows = FTOPICS.map((t) => {
+        const qs = byTopic(t.id);
+        const seen = qs.filter((q) => m[q.i] === '1' || m[q.i] === '2').length;
+        const right = qs.filter((q) => m[q.i] === '1').length;
+        return { t, seen, right, total: qs.length, pct: seen ? Math.round((right / seen) * 100) : 0 };
+    });
+    const seenAll = rows.reduce((a, r) => a + r.seen, 0);
+    const rightAll = rows.reduce((a, r) => a + r.right, 0);
+    return <Shell>
+        <main className="fn-main"><Head eyebrow="My progress" title="Your fundamentals" sub={seenAll ? `${seenAll} of ${FCOUNT} answered, ${rightAll} right.` : `Nothing answered yet. ${FCOUNT} questions are waiting.`} /><div className="fn-main-inner fn-narrow">
+            {seenAll === 0 ? <div className="fn-empty"><p>Answer a few questions and this page fills in, topic by topic.</p><Link className="fn-btn" to="/fundamentals">Start with Fundamentals</Link></div>
+                : <ul className="fn-list fn-nolist fn-fprog">
+                    {rows.map((r) => <li key={r.t.id}>
+                        <div className="fn-sw-top"><span className="fn-sw-name">{r.t.name}</span><span className="fn-sw-n">{r.right} of {r.seen} right · {r.seen} of {r.total} seen</span></div>
+                        <Bar pct={r.pct} />
+                    </li>)}
+                </ul>}
         </div></main>
     </Shell>;
 }
@@ -921,7 +1064,7 @@ function AccountPage() {
         <main className="fn-main"><Head eyebrow="My account" title={`${user.first} ${user.family}`} sub={user.email} /><div className="fn-main-inner fn-narrow">
             <div className="fn-stats">
                 <div className="fn-stat"><span className="fn-stat-n">{user.premium ? 'Premium' : 'Free'}</span><span className="fn-stat-l">your plan</span></div>
-                <div className="fn-stat"><span className="fn-stat-n">{mine.length}</span><span className="fn-stat-l">certificates</span></div>
+                {user.premium ? <div className="fn-stat"><span className="fn-stat-n">{mine.length}</span><span className="fn-stat-l">certificates</span></div> : null}
                 <div className="fn-stat"><span className="fn-stat-n">{fmtDate(user.createdAt)}</span><span className="fn-stat-l">joined</span></div>
             </div>
             {!user.premium ? <div className="fn-card fn-redeem">
@@ -933,13 +1076,15 @@ function AccountPage() {
                 </div>
                 {msg ? <p className="fn-tools-count" role="status">{msg}</p> : null}
             </div> : <div className="fn-next"><p><strong>Premium is on.</strong> Premium-only videos and notes are open to you.</p></div>}
-            <h2 className="fn-h3">Certificates</h2>
-            {mine.length === 0 ? <p className="fn-sub">None yet. Finish a practice exam and a certificate is offered on the results page.</p> : <ul className="fn-recent">
-                {mine.map((c) => <li key={c.id}><span>{fmtDate(c.t)} · {c.mode}</span><span><Link to={`/certificate/${c.id}`}>{c.c}/{c.n} · open</Link></span></li>)}
-            </ul>}
+            {user.premium ? <React.Fragment>
+                <h2 className="fn-h3">Certificates</h2>
+                {mine.length === 0 ? <p className="fn-sub">None yet. Finish a practice exam and a certificate is offered on the results page.</p> : <ul className="fn-recent">
+                    {mine.map((c) => <li key={c.id}><span>{fmtDate(c.t)} · {c.mode}</span><span><Link to={`/certificate/${c.id}`}>{c.c}/{c.n} · open</Link></span></li>)}
+                </ul>}
+            </React.Fragment> : null}
             <div className="fn-actions">
                 <Link className="fn-btn fn-btn-line fn-btn-sm" to="/plan">Compare plans</Link>
-                <Link className="fn-btn fn-btn-line fn-btn-sm" to="/progress">Exam history</Link>
+                <Link className="fn-btn fn-btn-line fn-btn-sm" to="/progress">{user.premium ? 'Exam history' : 'My progress'}</Link>
                 <button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => { auth.logout(); nav('/'); }}>Sign out</button>
             </div>
             <p className="fn-note">Development build: accounts are kept in this browser only. They become real, on every device, when the online database is connected.</p>
@@ -1125,10 +1270,25 @@ function PremiumLock() {
     </Shell>;
 }
 
+/* Premium screens are a different area, not a locked version of the free one.
+   A free student who lands on a premium address is sent to the free home instead of
+   being shown a lock. */
+/* /progress means the free area's progress for a free student and the premium
+   progress page for a premium one. */
+function AreaProgress() {
+    const premium = usePremium();
+    return premium ? <ProgressPage /> : <FreeProgressPage />;
+}
+
+function AreaProfile() {
+    const premium = usePremium();
+    return premium ? <ProfilePage /> : <Navigate to="/progress" replace />;
+}
+
 function NeedPremium({ children }: { children: React.ReactNode }) {
     const premium = usePremium();
     if (premium) return <React.Fragment>{children}</React.Fragment>;
-    return <PremiumLock />;
+    return <Navigate to="/" replace />;
 }
 
 /* The admin screens are a separate download that only the admin build ever asks for.
@@ -1159,18 +1319,21 @@ export function App() {
                 <Route path="/subjects" element={<NeedPremium><Subjects /></NeedPremium>} />
                 <Route path="/bank" element={<NeedPremium><BankPage /></NeedPremium>} />
                 <Route path="/exam" element={<NeedPremium><ExamPage /></NeedPremium>} />
-                <Route path="/progress" element={<NeedPremium><ProgressPage /></NeedPremium>} />
+                <Route path="/progress" element={<AreaProgress />} />
                 <Route path="/flashcards" element={<NeedPremium><FlashPage /></NeedPremium>} />
                 <Route path="/dictionary" element={<DictionaryPage />} />
                 <Route path="/daily" element={<DailyPage />} />
                 <Route path="/saved" element={<NeedPremium><SavedPage /></NeedPremium>} />
-                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/profile" element={<AreaProfile />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/account" element={<AccountPage />} />
-                <Route path="/certificate/:id" element={<CertificatePage />} />
-                <Route path="/specialties" element={<SpecialtiesPage />} />
-                <Route path="/videos" element={<VideosPage />} />
+                <Route path="/certificate/:id" element={<NeedPremium><CertificatePage /></NeedPremium>} />
+                <Route path="/fundamentals" element={<FundPage />} />
+                <Route path="/fundamentals/quiz/:topic" element={<FundQuizRoute />} />
+                <Route path="/fundamentals/:topic" element={<FundTopicPage />} />
+                <Route path="/specialties" element={<NeedPremium><SpecialtiesPage /></NeedPremium>} />
+                <Route path="/videos" element={<NeedPremium><VideosPage /></NeedPremium>} />
                 <Route path="/plan" element={<PlanPage />} />
                 <Route path="/files" element={<FilesPage />} />
                 <Route path="/leaderboard" element={<NeedPremium><LeaderboardPage /></NeedPremium>} />

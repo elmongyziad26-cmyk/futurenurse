@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from './files';
 import * as db from './db';
 import { Q, TOPICS } from './data';
-import { useAuth, Head, Shell } from './common';
+import { useAuth, usePremium, Head, Shell } from './common';
 import { ADMIN_ROLE } from './flags';
 
 /* ── what the two plans actually are ────────────────────── */
@@ -34,10 +34,8 @@ export const TIER_PREMIUM: string[] = [
     'Progress for every subject, weakest first',
 ];
 
-export function usePremium() {
-    const { user } = useAuth();
-    return !!user && (user.premium || user.role === ADMIN_ROLE);
-}
+/* usePremium lives in common.tsx now, so the shell can pick a menu without a circular import. */
+export { usePremium };
 
 export function PlanChip() {
     const premium = usePremium();
