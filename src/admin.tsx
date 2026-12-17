@@ -210,7 +210,22 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
     const list = us.filter((u) => !term || `${u.first} ${u.family} ${u.email}`.toLowerCase().indexOf(term) !== -1);
     const [codes, setCodes] = React.useState(db.codes());
     const [made, setMade] = React.useState('');
-    const makeCode = () => {
+    const [busy, setBusy] = React.useState(false);
+    const [msg, setMsg] = React.useState('');
+    /* The code has to live in the database, or a student on another phone cannot redeem it:
+       the database is what their account checks. Only the browser-only build keeps it local. */
+    const makeCode = async () => {
+        setMsg(''); setMade('');
+        if (db.REMOTE) {
+            setBusy(true);
+            const code = await remote.makeCode();
+            const fresh = await remote.pullCodes();
+            db.saveCodes(fresh); setCodes(fresh);
+            setBusy(false);
+            if (!code) { setMsg('The code could not be made. Try again.'); return; }
+            setMade(code);
+            return;
+        }
         const code = db.makeCode();
         const next = [{ code, createdAt: Date.now() }, ...codes];
         db.saveCodes(next); setCodes(next); setMade(code);
@@ -220,14 +235,15 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
         <div className="fn-card fn-codebox">
             <h2 className="fn-h3 fn-tight">Premium invitation codes</h2>
             <p className="fn-sub">Premium cannot be self-assigned. Make a code, send it to the student, and they redeem it on their account page. Or grant premium straight from a student's card below.</p>
-            <button type="button" className="fn-btn fn-btn-sm" onClick={makeCode}>Make a new code</button>
+            <button type="button" className="fn-btn fn-btn-sm" disabled={busy} onClick={makeCode}>{busy ? 'Making...' : 'Make a new code'}</button>
+            {msg ? <p className="fn-error" role="alert">{msg}</p> : null}
             {made ? <div className="fn-made" role="status">
                 <span>New code <strong className="fn-code">{made}</strong> made. Copy it and send it to the student.</span>
                 <CopyButton text={made} label="Copy code" />
             </div> : null}
             {codes.length === 0 ? <p className="fn-tools-count">No codes yet. Tap "Make a new code" and one appears here.</p> : null}
             {codes.length ? <ul className="fn-recent fn-codes">{codes.slice(0, 8).map((c) => <li key={c.code}><span className="fn-code">{c.code}</span><span className="fn-codeside"><span>{c.usedBy ? `used ${fmtDate(c.usedAt || 0)}` : 'not used'}</span><CopyButton text={c.code} /></span></li>)}</ul> : null}
-            <p className="fn-tools-count">In this demo a code only works in the same browser it was made in. The database makes codes work on any phone.</p>
+            <p className="fn-tools-count">{db.REMOTE ? 'The code is saved in the database, so the student can redeem it on their own phone.' : 'In this demo a code only works in the same browser it was made in. The database makes codes work on any phone.'}</p>
         </div>
         <div className="fn-tools"><input className="fn-input" type="search" placeholder="Search students by name or email" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search students" /><p className="fn-tools-count">{list.length} student{list.length === 1 ? '' : 's'}</p></div>
         {list.length === 0 ? <div className="fn-empty"><p>No students yet. They appear here as soon as someone registers on the site.</p></div> : null}
