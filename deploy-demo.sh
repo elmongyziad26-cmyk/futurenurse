@@ -27,8 +27,11 @@ cp -r dist-owner "$work/pages/$SECRET"
 # one 404 page at the site root turns any in-app address typed without its # part
 # into the matching screen, for the live site and for /demo alike
 cp public/404.html "$work/pages/404.html"
+# the root of the site is only a door: it sends people to /demo/ so there is one public
+# address, and the old site that lived there is no longer reachable
+cp public/root.html "$work/pages/index.html"
 cd "$work/pages"
-git -c user.name="Future Nurse" -c user.email="noreply@example.com" add -A demo "$SECRET" 404.html
+git -c user.name="Future Nurse" -c user.email="noreply@example.com" add -A demo "$SECRET" 404.html index.html
 git -c user.name="Future Nurse" -c user.email="noreply@example.com" commit -m "Public site and founder site builds"
 git push "https://x-access-token:${GITHUB_TOKEN}@github.com/elmongyziad26-cmyk/futurenurse.git" HEAD:gh-pages
 echo "public:  https://elmongyziad26-cmyk.github.io/futurenurse/demo/"
