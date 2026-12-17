@@ -333,14 +333,14 @@ function QCard({ q, num, picked, onPick, compact, cta, seed, onRefresh, answered
                     </li>)}
                 </ul>
             </div>}
-            {q.as || q.ar ? <div className="fn-ar-block">
-                <div className="fn-ar-head"><span className="fn-ar-tag">الشرح بالعربي</span><SpeakButton text={[q.as, q.ao[q.k], q.an[q.k] || q.ar].filter(Boolean).join('. ')} /><button type="button" className="fn-ar-btn fn-ar-btn-in" aria-expanded={ar} onClick={() => setAr(!ar)}>{ar ? 'إخفاء' : 'إظهار'}</button></div>
+            {q.as || q.ar || (q.ao && q.ao.length) ? <div className="fn-ar-block">
+                <div className="fn-ar-head"><span className="fn-ar-tag">الشرح بالعربي</span><SpeakButton text={[q.as, (q.ao || [])[q.k], (q.an || [])[q.k] || q.ar].filter(Boolean).join('. ')} /><button type="button" className="fn-ar-btn fn-ar-btn-in" aria-expanded={ar} onClick={() => setAr(!ar)}>{ar ? 'إخفاء' : 'إظهار'}</button></div>
             {ar ? <div className="fn-ar" dir="rtl" lang="ar" translate="no">
                 {q.as ? <p className="fn-ar-q">{q.as}</p> : null}
-                {q.ao[q.k] ? <p className="fn-ar-line"><strong>الإجابة الصحيحة ({KEYS_AR[at(q.k)]}):</strong> {q.ao[q.k]}</p> : null}
-                <p className="fn-ar-line">{q.an[q.k] || q.ar}</p>
-                {q.ao.length ? <ul className="fn-ar-list">
-                    {order.map((idx, pos) => idx === q.k ? null : <li key={idx}><strong>{KEYS_AR[pos]}. {q.ao[idx]}</strong><span>{q.an[idx]}</span></li>)}
+                {(q.ao || [])[q.k] ? <p className="fn-ar-line"><strong>الإجابة الصحيحة ({KEYS_AR[at(q.k)]}):</strong> {(q.ao || [])[q.k]}</p> : null}
+                <p className="fn-ar-line">{(q.an || [])[q.k] || q.ar}</p>
+                {(q.ao || []).length ? <ul className="fn-ar-list">
+                    {order.map((idx, pos) => idx === q.k ? null : <li key={idx}><strong>{KEYS_AR[pos]}. {(q.ao || [])[idx]}</strong><span>{(q.an || [])[idx]}</span></li>)}
                 </ul> : null}
             </div> : null}
             </div> : null}
@@ -424,7 +424,7 @@ function FundPage() {
     };
     const term = text.trim().toLowerCase();
     const found = FQ.filter((q) => (topic === 'all' || q.t === topic)
-        && (!term || [q.s, q.o.join(' '), q.t, q.as, q.ao.join(' '), q.r, (q.n || []).join(' '), q.ar, (q.an || []).join(' ')].join(' ').toLowerCase().indexOf(term) !== -1));
+        && (!term || [q.s, q.o.join(' '), q.t, q.as || '', (q.ao || []).join(' '), q.r, (q.n || []).join(' '), q.ar || '', (q.an || []).join(' ')].join(' ').toLowerCase().indexOf(term) !== -1));
     const filtering = topic !== 'all' || term !== '';
     const reset = () => { setText(''); setTopic('all'); };
     return <Shell>
@@ -469,7 +469,7 @@ function FundTopicPage() {
     const list = byTopic(t.id);
     const term = text.trim().toLowerCase();
     const shown = list.filter((q) => (level === 'all' || q.l === level)
-        && (!term || [q.s, q.o.join(' '), q.as, q.ao.join(' '), q.r, (q.n || []).join(' '), q.ar, (q.an || []).join(' ')].join(' ').toLowerCase().indexOf(term) !== -1));
+        && (!term || [q.s, q.o.join(' '), q.as || '', (q.ao || []).join(' '), q.r, (q.n || []).join(' '), q.ar || '', (q.an || []).join(' ')].join(' ').toLowerCase().indexOf(term) !== -1));
     /* Same rule as the bank: the answer and the option picked stay on the account, and only
        Refresh on the card takes them away. */
     const pickedOf = (id: string) => (picks[id] !== undefined ? picks[id] : kept[id]);
@@ -780,7 +780,7 @@ function BankPage() {
             if (topic !== 'all' && q.t !== topic) return false;
             if (level !== 'all' && q.l !== level) return false;
             if (!term) return true;
-            return [q.s, q.o.join(' '), q.t, q.as, q.ao.join(' '), q.r, (q.n || []).join(' '), q.ar, (q.an || []).join(' ')].join(' ').toLowerCase().indexOf(term) !== -1;
+            return [q.s, q.o.join(' '), q.t, q.as || '', (q.ao || []).join(' '), q.r, (q.n || []).join(' '), q.ar || '', (q.an || []).join(' ')].join(' ').toLowerCase().indexOf(term) !== -1;
         });
     }, [topic, level, text, only, premium]);
 
