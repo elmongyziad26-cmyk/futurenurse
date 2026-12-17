@@ -948,3 +948,7 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-msg-name { font-weight: 600; font-size: 14px; color: var(--fn-ink); }
 .fn-msg-last { font-size: 12.5px; color: var(--fn-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fn-msg-time { flex: 0 0 auto; font-size: 11px; color: var(--fn-muted); }
+.fn-msg-list li { position: relative; }
+.fn-msg-quick { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--fn-blue); background: var(--fn-white); color: var(--fn-blue-2); font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+.fn-msg-time { margin-right: 74px; }
+.fn-msg-row { padding-right: 76px; }

@@ -449,7 +449,7 @@ function PremiumControls({ u, codes, setCodes, onChange }: { u: db.User; codes: 
    and prizes, and everything he has sent. Text, a voice note recorded here, a picture or a
    file all land in that student's own chat with the bot. Nothing here is visible to any
    other student. */
-function FounderThread({ uid, name, onSent, onBack }: { uid: string; name: string; onSent: () => void; onBack?: () => void }) {
+function FounderThread({ uid, name, onSent, onBack, focus }: { uid: string; name: string; onSent: () => void; onBack?: () => void; focus?: boolean }) {
     const [turns, setTurns] = React.useState<Awaited<ReturnType<typeof db.thread>>>([]);
     const [urls, setUrls] = React.useState<Record<string, string>>({});
     const [draft, setDraft] = React.useState('');
@@ -459,6 +459,8 @@ function FounderThread({ uid, name, onSent, onBack }: { uid: string; name: strin
     const [ask, setAsk] = React.useState(false);
     const boxRef = React.useRef<HTMLDivElement | null>(null);
     const fileRef = React.useRef<HTMLInputElement | null>(null);
+    const taRef = React.useRef<HTMLTextAreaElement | null>(null);
+    React.useEffect(() => { if (focus && taRef.current) { taRef.current.focus(); } }, [focus, uid]);
 
     const load = React.useCallback(async () => {
         const rows = await db.thread(uid);
@@ -552,7 +554,7 @@ function FounderThread({ uid, name, onSent, onBack }: { uid: string; name: strin
                     </div>
                 </div>)}
         </div>
-        <textarea className="fn-input fn-ta" rows={3} value={draft} placeholder={`Message ${name}`} aria-label={`Message ${name}`} onChange={(e) => setDraft(e.target.value)} />
+        <textarea ref={taRef} className="fn-input fn-ta" rows={3} value={draft} placeholder={`Message ${name}`} aria-label={`Message ${name}`} onChange={(e) => setDraft(e.target.value)} />
         {ask ? <div className="fn-askbox">
             <p className="fn-tools-count">This student asked for a new password. Send them a one-time link here, and it lands in their chat.</p>
             <button type="button" className="fn-btn fn-btn-sm" disabled={busy === 'link'} onClick={sendResetLink}>{busy === 'link' ? 'Making...' : 'Send the one-time link'}</button>
@@ -830,7 +832,7 @@ function ResetRequests({ onChange }: { onChange: () => void }) {
 function FounderMessenger() {
     const [open, setOpen] = React.useState(false);
     const [rows, setRows] = React.useState<Awaited<ReturnType<typeof db.threads>>>([]);
-    const [sel, setSel] = React.useState<{ uid: string; name: string } | null>(null);
+    const [sel, setSel] = React.useState<{ uid: string; name: string; focus?: boolean } | null>(null);
     const load = React.useCallback(async () => { setRows(await db.threads()); }, []);
     React.useEffect(() => { void load(); }, [load]);
     React.useEffect(() => {
@@ -864,11 +866,11 @@ function FounderMessenger() {
                     <button type="button" className="fn-msg-close" onClick={() => { setOpen(false); setSel(null); }}>Close</button>
                 </header>
                 {sel ? <div className="fn-msg-body">
-                    <FounderThread uid={sel.uid} name={sel.name} onSent={load} />
+                    <FounderThread uid={sel.uid} name={sel.name} onSent={load} focus={sel.focus} />
                 </div> : <div className="fn-msg-body">
                     {rows.length === 0 ? <p className="fn-tools-count">No students yet.</p> : <ul className="fn-msg-list">
                         {rows.map((r) => <li key={r.uid}>
-                            <button type="button" className="fn-msg-row" onClick={() => setSel({ uid: r.uid, name: r.name })}>
+                            <button type="button" className="fn-msg-row" aria-label={`Open the conversation with ${r.name}`} onClick={() => setSel({ uid: r.uid, name: r.name })}>
                                 <span className="fn-msg-avatar" aria-hidden="true">{(r.name || '?').trim().charAt(0).toUpperCase()}</span>
                                 <span className="fn-msg-mid">
                                     <span className="fn-msg-name">{r.name}{r.unread ? <span className="fn-unread">{r.unread > 9 ? '9+' : r.unread}</span> : null}</span>
@@ -876,6 +878,7 @@ function FounderMessenger() {
                                 </span>
                                 <span className="fn-msg-time">{when(r.lastAt)}</span>
                             </button>
+                            <button type="button" className="fn-msg-quick" onClick={() => setSel({ uid: r.uid, name: r.name, focus: true })}>Message</button>
                         </li>)}
                     </ul>}
                 </div>}
