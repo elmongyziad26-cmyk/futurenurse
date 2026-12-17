@@ -2055,7 +2055,8 @@ export function App() {
     React.useEffect(() => {
         const bump = () => setBankTick((n) => n + 1);
         window.addEventListener('fn:bank', bump);
-        return () => window.removeEventListener('fn:bank', bump);
+        window.addEventListener('fn:fundamentals', bump);
+        return () => { window.removeEventListener('fn:bank', bump); window.removeEventListener('fn:fundamentals', bump); };
     }, []);
     return <FileCard dir="ltr" lang="en">
         <SessionProvider><AuthProvider><ProgressProvider>
