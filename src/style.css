@@ -652,3 +652,88 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .fn-premiere { margin: 12px 0 0; padding: 22px 16px; border-radius: 12px; background: var(--fn-soft); color: var(--fn-navy); font-weight: 600; text-align: center; }
 .fn-lock-line a, .fn-hint a, .fn-video-d a { color: var(--fn-blue); }
+
+/* ── the skin: deep navy ground, navy cards, one gold accent ─────────────────
+   This is a colour and surface pass only. Every screen keeps the layout, the order
+   of its parts and its words; what changes is the ground it sits on, the surface of
+   a card, and the colour of the one action that matters on a screen. */
+.file-card {
+    --fn-ivory: #08172B;                 /* the ground */
+    --fn-surface: #10243E;               /* a card */
+    --fn-surface-2: #0C1E36;             /* an input, a well inside a card */
+    --fn-gold: #E8B54B;
+    --fn-gold-2: #F0C86A;
+    --fn-gold-wash: rgba(232, 181, 75, .12);
+    --fn-blue: #E8B54B;                  /* the primary action is gold */
+    --fn-blue-2: #F0C86A;
+    --fn-blue-wash: rgba(232, 181, 75, .12);
+    --fn-soft: rgba(255, 255, 255, .14); /* hairlines */
+    --fn-ink: #F2F6FB;
+    --fn-body: #C3D0E0;
+    --fn-muted: #90A2B9;
+    --fn-shadow: 0 14px 34px rgba(0, 0, 0, .38);
+    background: var(--fn-ivory);
+    color: var(--fn-body);
+}
+html, body, #root { background: #08172B; }
+
+/* the ground of every page */
+.fn-main, .fn-section, .fn-plate, .fn-planbar-flat { background: var(--fn-ivory); }
+
+/* every card, panel and well */
+.fn-card, .fn-subject, .fn-tile, .fn-stat, .fn-empty, .fn-dict-item, .fn-flash,
+.fn-bars, .fn-qrow, .fn-board li, .fn-ftopic, .fn-request, .fn-saved-list li,
+.fn-chips li, .fn-plan, .fn-landing-form, .fn-land-form, .fn-tools,
+.fn-seg, .fn-option, .fn-pal, .fn-save, .fn-tabs button, .fn-chip-btn {
+    background: var(--fn-surface);
+    border-color: var(--fn-soft);
+    color: var(--fn-body);
+}
+.fn-input, .fn-select, .fn-ar, .fn-flash-ar { background: var(--fn-surface-2); border-color: var(--fn-soft); color: var(--fn-ink); }
+.fn-input::placeholder { color: var(--fn-muted); }
+.fn-flash.is-back { background: var(--fn-surface); border-color: var(--fn-gold); }
+.fn-timer.is-low { background: var(--fn-surface-2); color: var(--fn-ink); border-color: var(--fn-gold); }
+
+/* the one action that matters: gold, dark lettering */
+.fn-btn { background: var(--fn-gold); border-color: var(--fn-gold); color: #08172B; font-weight: 700; }
+.fn-btn:hover { background: var(--fn-gold-2); border-color: var(--fn-gold-2); }
+.fn-btn:focus-visible, .fn-ar-btn:focus-visible, .fn-option-btn:focus-visible { outline-color: var(--fn-gold); }
+.fn-btn-line { background: transparent; border-color: rgba(232, 181, 75, .45); color: var(--fn-ink); }
+.fn-btn-line:hover { background: rgba(232, 181, 75, .10); border-color: var(--fn-gold); }
+.fn-btn-ghost { background: transparent; border-color: rgba(255, 255, 255, .22); color: #F7F6F2; }
+.fn-btn-ghost:hover { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .4); }
+.fn-btn-danger { border-color: #E8695E; color: #FF9C93; }
+.fn-btn-danger:hover { background: rgba(232, 105, 94, .12); border-color: #FF9C93; }
+.fn-btn-danger-solid { background: #B42318; border-color: #B42318; color: #FFFFFF; }
+.fn-btn-danger-solid:hover { background: #94200F; }
+
+/* chosen states read as gold, not as a second navy */
+.fn-tabs button.is-on, .fn-seg button.is-on, .fn-pal.is-cur { background: var(--fn-gold); border-color: var(--fn-gold); color: #08172B; }
+.fn-tag-strong { background: var(--fn-gold); border-color: var(--fn-gold); color: #08172B; }
+.fn-tag-weak { background: rgba(255, 255, 255, .10); border-color: rgba(255, 255, 255, .2); color: var(--fn-ink); }
+.fn-chip { background: rgba(232, 181, 75, .14); border-color: rgba(232, 181, 75, .4); color: var(--fn-gold); }
+
+/* messages and links */
+.fn-error { background: rgba(180, 35, 24, .16); border-color: rgba(255, 156, 147, .5); color: #FFD9D4; }
+.fn-recent li, .fn-record li { border-bottom-color: var(--fn-soft); }
+.fn-recent li > span:first-child, .fn-record li > span:first-child { color: var(--fn-body); }
+.fn-recent li > span:last-child, .fn-record li > span:last-child { color: var(--fn-ink); }
+a { color: var(--fn-gold); }
+.fn-btn, .fn-btn-line, .fn-btn-ghost, .fn-brand, .fn-nav-link, .fn-menu-btn { text-decoration: none; }
+
+/* the one big action on a screen is the gold one */
+.fn-big-cta { background: var(--fn-gold); color: #08172B; box-shadow: 0 16px 34px rgba(232, 181, 75, .16); }
+.fn-big-cta-main { color: #08172B; }
+.fn-big-cta-sub { color: rgba(8, 23, 43, .72); }
+.fn-invitecard { border-color: rgba(232, 181, 75, .55); background: var(--fn-gold-wash); }
+.fn-invitecard-l { color: var(--fn-gold); }
+.fn-planbar { background: var(--fn-gold-wash); border-color: rgba(232, 181, 75, .35); }
+
+/* a certificate is printed, and a PDF page is paper: both stay white */
+.fn-cert { background: #FFFFFF; color: #172B43; border-color: #172B43; }
+.fn-cert * { color: #172B43; }
+.fn-pdfpage { background: #FFFFFF; }
+
+@media print {
+    html, body, .file-card, .fn-main, .fn-main-inner { background: #fff !important; color: #000 !important; }
+}
