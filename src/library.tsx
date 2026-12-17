@@ -42,13 +42,13 @@ export function FilesPage() {
         <main className="fn-main"><Head eyebrow="Files" title="Files from the videos" sub="The PDF that goes with each video." /><div className="fn-main-inner fn-narrow">
             {subjects.length === 0 ? <div className="fn-empty"><p>No files yet.</p><p className="fn-sub">A PDF appears here with each video that has one.</p></div> : null}
             {subjects.map((s) => <section key={s} className="fn-filesub">
-                <h2 className="fn-h3">{s}</h2>
+                {groups[s].length > 1 ? <h2 className="fn-h3">{s}</h2> : null}
                 <ul className="fn-nolist fn-filelist">
                     {groups[s].map((f) => <li key={f.id} className="fn-card fn-filecard">
                         <h3 className="fn-video-t">{f.title}</h3>
                         <p className="fn-video-d">{f.desc}</p>
                         {f.video ? <p className="fn-card-count">From the video: {f.videoUrl
-                            ? <a className="fn-foot-link" href={f.videoUrl} target="_blank" rel="noopener noreferrer">{f.video}</a>
+                            ? <a className="fn-card-link" href={f.videoUrl} target="_blank" rel="noopener noreferrer">{f.video}</a>
                             : f.video}</p> : null}
                         <div className="fn-actions"><DownloadButton f={f} /></div>
                     </li>)}
