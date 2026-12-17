@@ -753,7 +753,7 @@ function ProgressPage() {
                     ? <div className="fn-actions"><button type="button" className="fn-btn fn-btn-sm" onClick={() => { reset(); setSure(false); }}>Yes, clear my progress</button><button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => setSure(false)}>Keep it</button></div>
                     : <button type="button" className="fn-ar-btn" onClick={() => setSure(true)}>Clear my progress</button>}
             </React.Fragment>}
-            <p className="fn-note">{mirrored ? 'Progress is saved in this browser. It stays on this device only.' : (message || 'Progress is not saved between visits yet.')}</p>
+            <p className="fn-note">{db.REMOTE ? 'Progress is saved to your account.' : (mirrored ? 'Progress is saved in this browser.' : (message || 'Progress is not saved between visits yet.'))}</p>
         </div></main>
     </Shell>;
 }

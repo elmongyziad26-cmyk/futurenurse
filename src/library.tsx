@@ -148,7 +148,7 @@ export function LeaderboardPage() {
         <main className="fn-main"><Head eyebrow="Leaderboard" title="Top 10 this week" sub="Correct answers in exams over the last seven days." /><div className="fn-main-inner fn-narrow">
             {rows.length === 0 ? <div className="fn-empty"><p>No exams this week yet. Sit one and you are on the board.</p><Link className="fn-btn" to="/exam">Sit an exam</Link></div>
                 : <ol className="fn-board">{rows.map((r, i) => <li key={r.name} className={r.me ? 'is-me' : ''}><span className="fn-board-n">{i + 1}</span><span className="fn-board-name">{r.name}</span><span className="fn-board-c">{r.correct}<small> / {r.answered}</small></span></li>)}</ol>}
-            <p className="fn-tools-count">In this demo the board counts the students on this device. With the database it counts everyone.</p>
+            <p className="fn-tools-count">{db.REMOTE ? 'The board counts every student on the site.' : 'The board counts the students on this device.'}</p>
         </div></main>
     </Shell>;
 }

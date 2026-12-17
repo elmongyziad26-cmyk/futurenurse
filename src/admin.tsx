@@ -706,7 +706,7 @@ function AdminVideos({ onChange }: { onChange: () => void }) {
             {f.kind === 'link' ? <label className="fn-field"><span>Video link</span><input className="fn-input" type="url" placeholder="https://" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} /></label>
                 : <label className="fn-field"><span>Video file</span><input className="fn-input" type="file" accept="video/*" onChange={(e) => setFile(e.target.files && e.target.files[0] ? e.target.files[0] : null)} /></label>}
             <label className="fn-check"><input type="checkbox" checked={f.premium} onChange={(e) => setF({ ...f, premium: e.target.checked })} /> Premium students only</label>
-            {f.kind === 'file' ? <p className="fn-tools-count">Development build: an uploaded file stays in this browser only. The online version stores it in cloud storage.</p> : null}
+            {f.kind === 'file' ? <p className="fn-tools-count">This file stays on this device for now, so only you can play it. Students cannot see it yet.</p> : null}
             {err ? <p className="fn-error" role="alert">{err}</p> : null}
             <button type="button" className="fn-btn fn-btn-sm" disabled={!f.title.trim() || busy} onClick={add}>{busy ? 'Saving...' : 'Add video'}</button>
         </div>
