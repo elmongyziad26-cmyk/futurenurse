@@ -481,7 +481,7 @@ function StudentDesk({ u, onChange }: { u: db.User; onChange: () => void }) {
         const problem = await remote.setTempPassword(u.id, pw);
         setBusy('');
         if (problem) { setPwMsg(`The password was not set: ${problem}`); return; }
-        setSent(`Temporary password set for ${u.first || u.email}. Read it to them: ${pw.trim()}`);
+        setSent(`Temporary password set for ${u.first || u.email}. Read it to them: ${pw.trim()} - the site asks them to choose their own the next time they sign in.`);
         setPw(''); setPwStep('');
     };
 

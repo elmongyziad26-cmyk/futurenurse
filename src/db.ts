@@ -12,7 +12,7 @@ export { REMOTE };
 /* Development database: everything is kept in this browser (localStorage, and IndexedDB for video files).
    Every call goes through this one file, so the real backend (see supabase/schema.sql) replaces this file only. */
 export type Role = 'student' | 'admin';
-export type User = { id: string; first: string; family: string; email: string; salt: string; hash: string; role: Role; premium: boolean; code: string; createdAt: number; premiumAt?: number; premiumUntil?: number; premiumSource?: 'code' | 'admin'; demo?: boolean };
+export type User = { id: string; first: string; family: string; email: string; salt: string; hash: string; role: Role; premium: boolean; code: string; createdAt: number; premiumAt?: number; premiumUntil?: number; premiumSource?: 'code' | 'admin'; demo?: boolean; mustChangePw?: boolean };
 export type PremiumCode = { code: string; createdAt: number; usedBy?: string; usedAt?: number; revoked?: boolean };
 export type PremiumRequest = { id: string; userId: string; email: string; note: string; status: 'new' | 'done'; code: string; createdAt: number; handledAt?: number };
 export type Visit = { t: number; v: string; u?: string; p: string };

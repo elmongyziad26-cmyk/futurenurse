@@ -40,6 +40,7 @@ type ProfileRow = {
     id: string; first_name: string; family_name: string; role: string;
     premium: boolean; premium_at: string | null; invite_code: string; created_at: string;
     premium_until?: string | null; premium_source?: string | null;
+    must_change_pw?: boolean | null;
 };
 
 export function toUser(row: ProfileRow, email = ''): User {
@@ -58,6 +59,8 @@ export function toUser(row: ProfileRow, email = ''): User {
         premiumAt: row.premium_at ? Date.parse(row.premium_at) : undefined,
         premiumUntil: row.premium_until ? Date.parse(row.premium_until) : undefined,
         premiumSource: row.premium_source === 'admin' ? 'admin' : row.premium_source === 'code' ? 'code' : undefined,
+        /* the founder set a temporary password, so the site asks for one of their own */
+        mustChangePw: !!row.must_change_pw,
     };
 }
 
@@ -115,8 +118,11 @@ export async function requestReset(email: string): Promise<string | null> {
 
 export async function setNewPassword(pw: string): Promise<string | null> {
     try {
-        const { error } = await (await sb()).auth.updateUser({ password: pw });
+        const client = await sb();
+        const { error } = await client.auth.updateUser({ password: pw });
         if (error) return plainAuthError(error, 'password');
+        /* their own password now, so the "set one on the way in" mark comes off */
+        try { await client.rpc('password_changed'); } catch (e) { warn('passwordChanged', e); }
         return null;
     } catch (e) { warn('setNewPassword', e); return 'Could not reach the server. Try again.'; }
 }

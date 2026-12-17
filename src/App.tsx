@@ -1584,6 +1584,39 @@ function SetPasswordPage() {
     </React.Fragment>;
 }
 
+/* A temporary password the founder typed is a way in, not a password to keep: the moment
+   that account opens the site it is asked for one of its own, and cannot use the rest of the
+   site until it has one. The mark comes off in the database when the new password is saved. */
+function FirstSignInPassword() {
+    const auth = useAuth();
+    const [pw, setPw] = React.useState(''); const [pw2, setPw2] = React.useState('');
+    const [msg, setMsg] = React.useState(''); const [busy, setBusy] = React.useState(false);
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault(); setMsg('');
+        if (pw.length < 8) { setMsg('Use at least 8 characters.'); return; }
+        if (pw !== pw2) { setMsg('The two passwords do not match.'); return; }
+        setBusy(true);
+        const r = await auth.setNewPassword(pw);
+        setBusy(false);
+        if (r) { setMsg(r); return; }
+        window.location.hash = '#/';
+        window.location.reload();
+    };
+    return <React.Fragment>
+        <header className="fn-bar"><div className="fn-bar-inner">
+            <span className="fn-brand"><span className="fn-brand-name">Future Nurse</span><span className="fn-brand-sub">Nursing exam prep</span></span>
+        </div></header>
+        <main className="fn-main"><Head eyebrow="Your account" title="Choose your own password" sub="The founder gave you a temporary one to get in. Set your own now, and use it from next time." /><div className="fn-main-inner fn-narrow">
+            <form className="fn-form" onSubmit={submit}>
+                <label className="fn-field"><span>New password (8 or more characters)</span><input className="fn-input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required /></label>
+                <label className="fn-field"><span>Repeat it</span><input className="fn-input" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required /></label>
+                {msg ? <p className="fn-error" role="alert">{msg}</p> : null}
+                <button type="submit" className="fn-btn" disabled={busy}>{busy ? 'Saving...' : 'Save my password'}</button>
+            </form>
+        </div></main>
+    </React.Fragment>;
+}
+
 /* Shown while the saved session is being picked back up, which happens on every reload
    and after every deploy. Nothing is drawn as "signed out" before that answer is in. */
 function Booting({ what }: { what: string }) {
@@ -1595,6 +1628,8 @@ function Gate({ children }: { children: React.ReactNode }) {
     const loc = useLocation();
     if (recovery || linkProblem) return <SetPasswordPage />;
     if (!ready) return <Booting what="Opening your account..." />;
+    /* a temporary password has to be replaced before the site opens */
+    if (user && user.mustChangePw) return <FirstSignInPassword />;
     /* a visitor can open the files page and the contact page without an account */
     const open = loc.pathname.indexOf('/files') === 0 || loc.pathname.indexOf('/contact') === 0 || loc.pathname.indexOf('/attempt') === 0;
     if (!__ADMIN__ && !user && !open) return <Landing />;
