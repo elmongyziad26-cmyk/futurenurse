@@ -164,6 +164,36 @@ export async function pushAnswer(uid: string, bank: 'fundamentals' | 'premium', 
     } catch (e) { warn('pushAnswer', e); }
 }
 
+/* ── the set the student is in the middle of ──────────────
+   Kept against the account, not the device, so it is the same set on any phone. The device
+   copy is only what makes a dropped connection painless. */
+export type RemoteSet = { key: string; idxs: number[]; picks: Record<string, number>; cur: number; done: boolean; at: number };
+
+export async function pullSet(key: string): Promise<RemoteSet | null> {
+    try {
+        const { data, error } = await (await sb()).from('quiz_sets').select('key,idxs,picks,cur,done,updated_at').eq('key', key).maybeSingle();
+        if (error || !data) { if (error) warn('pullSet', error); return null; }
+        const r = data as { key: string; idxs: number[]; picks: Record<string, number>; cur: number; done: boolean; updated_at: string };
+        return { key: r.key, idxs: r.idxs || [], picks: r.picks || {}, cur: r.cur || 0, done: !!r.done, at: r.updated_at ? Date.parse(r.updated_at) : 0 };
+    } catch (e) { warn('pullSet', e); return null; }
+}
+
+export async function pushSet(s: RemoteSet): Promise<void> {
+    try {
+        const { error } = await (await sb()).from('quiz_sets').upsert({ key: s.key, idxs: s.idxs, picks: s.picks, cur: s.cur, done: s.done, updated_at: new Date(s.at).toISOString() }, { onConflict: 'user_id,key' });
+        if (error) warn('pushSet', error);
+    } catch (e) { warn('pushSet', e); }
+}
+
+/* The days the account answered anything, newest first, for the streak. */
+export async function pullAnswerDays(): Promise<string[]> {
+    try {
+        const { data, error } = await (await sb()).rpc('my_answer_days');
+        if (error) { warn('pullAnswerDays', error); return []; }
+        return ((data || []) as { day: string }[]).map((r) => String(r.day).slice(0, 10));
+    } catch (e) { warn('pullAnswerDays', e); return []; }
+}
+
 /* Refresh: the answer for one question is deleted, so it can be answered again. */
 export async function clearAnswer(uid: string, bank: 'fundamentals' | 'premium', questionId: string): Promise<void> {
     try {

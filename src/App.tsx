@@ -434,6 +434,28 @@ function FundQuizPage({ topic }: { topic?: string }) {
     const [sure, setSure] = React.useState(false);
     const [resumed] = React.useState(!!kept && !(kept && kept.done) && kept.cur > 0);
     React.useEffect(() => { saveSet(KEY, { idxs, picks, cur, done, at: Date.now() }); }, [KEY, idxs, picks, cur, done]);
+    /* The account is the source of truth: its copy of this set wins when it is newer than the
+       one on this device, which is what lets the student open another phone and carry on. */
+    React.useEffect(() => {
+        let dead = false;
+        void (async () => {
+            const acc = await db.setFromAccount(KEY);
+            if (dead || !acc || !acc.idxs || !acc.idxs.length) return;
+            const localAt = kept ? kept.at : 0;
+            if (acc.at <= localAt) return;
+            setIdxs(acc.idxs);
+            setPicks(acc.picks || {});
+            setCur(Math.max(0, Math.min(acc.cur, acc.idxs.length - 1)));
+            setDone(!!acc.done);
+        })();
+        return () => { dead = true; };
+    }, [KEY, kept]);
+    /* Every answer goes up to the account a moment later, so a lost connection costs at most
+       the last second, and the device copy above already holds it. */
+    React.useEffect(() => {
+        const t = window.setTimeout(() => { void db.pushSetToAccount(KEY, idxs, picks, cur, done, Date.now()); }, 900);
+        return () => window.clearTimeout(t);
+    }, [KEY, idxs, picks, cur, done]);
     const startOver = () => {
         clearSet(KEY);
         setPicks({}); setDone(false); setCur(0); setSure(false);
@@ -895,6 +917,10 @@ function ExamPage() {
 function ProgressPage() {
     const { p, reset, message, mirrored } = React.useContext(ProgressCtx);
     const [sure, setSure] = React.useState(false);
+    /* the streak is read from the account's own answer dates, so it is the same on every device */
+    const [days, setDays] = React.useState<string[]>([]);
+    React.useEffect(() => { void db.answerDays().then(setDays); }, []);
+    const streak = db.streakOf(days);
     const stats = subjectStats(p).filter((s) => s.seen > 0).map((s) => ({ ...s, pct: Math.round((s.right / s.seen) * 100) })).sort((a, b) => a.pct - b.pct);
     const seen = stats.reduce((a, s) => a + s.seen, 0);
     const right = stats.reduce((a, s) => a + s.right, 0);
@@ -902,6 +928,7 @@ function ProgressPage() {
     const weakest = stats.filter((s) => s.seen >= 2)[0];
     return <Shell>
         <main className="fn-main"><Head eyebrow="Progress" title="Your progress" sub="Your daily quiz and where you stand on the board, then the exams you have taken." /><div className="fn-main-inner fn-narrow">
+            {streak > 0 ? <div className="fn-score-bar" role="status"><span><strong>{streak} day{streak === 1 ? '' : 's'} in a row.</strong> Answer one question today and the run goes on.</span></div> : null}
             <QuizBlock />
             {p.e.length === 0 ? <div className="fn-empty">
                 <p>No exams yet. Take one and your strengths and gaps show up here.</p>

@@ -624,3 +624,42 @@ export async function removePushSubscription(): Promise<void> {
 /* The founder's list: names, emails and the week's numbers from one call. */
 export type AdminStudent = remote.AdminStudent;
 export const adminStudents = () => (REMOTE ? remote.pullStudents() : Promise.resolve(null));
+
+/* ── the set the student is in the middle of, and their streak ──
+   The account holds both. The device copy is read first so the screen paints instantly, then
+   the account's copy wins when it is newer, which is what makes a second device pick up the
+   same question. */
+export async function setFromAccount(key: string) {
+    if (!REMOTE) return null;
+    const uid = session();
+    if (!uid || !ACCOUNT_RE.test(uid)) return null;
+    return remote.pullSet(key);
+}
+export async function pushSetToAccount(key: string, idxs: number[], picks: Record<string, number>, cur: number, done: boolean, at: number) {
+    if (!REMOTE) return;
+    const uid = session();
+    if (!uid || !ACCOUNT_RE.test(uid)) return;
+    await remote.pushSet({ key, idxs, picks, cur, done, at });
+}
+/* Consecutive days ending today or yesterday, from the account's own answer dates. */
+export async function answerDays(): Promise<string[]> {
+    if (!REMOTE) return [];
+    const uid = session();
+    if (!uid || !ACCOUNT_RE.test(uid)) return [];
+    return remote.pullAnswerDays();
+}
+export function streakOf(days: string[]): number {
+    if (!days.length) return 0;
+    const set = new Set(days);
+    const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const today = new Date();
+    const start = new Date(today);
+    if (!set.has(day(today))) {
+        start.setDate(start.getDate() - 1);
+        if (!set.has(day(start))) return 0;
+    }
+    let n = 0;
+    const walk = new Date(start);
+    while (set.has(day(walk))) { n += 1; walk.setDate(walk.getDate() - 1); }
+    return n;
+}
