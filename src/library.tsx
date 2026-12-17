@@ -4,7 +4,7 @@ import * as db from './db';
 import { publishedHandouts } from './handouts';
 import { Q, TOPICS } from './data';
 import { Head, Shell, fmtDate } from './common';
-import { usePremium, FREE_IDS, FREE_COUNT } from './plans';
+import { usePremium, FREE_IDS } from './plans';
 import { orderFor, newSeed } from './shuffle';
 
 /* ── the PDF library: files that go with the videos, free for everyone ── */
@@ -86,7 +86,7 @@ export function HandoutPage() {
                 </div> : null}
             </li>;
             })}</ol>
-            <p className="fn-tools-count">Future Nurse · printed {fmtDate(Date.now())}{!premium ? ` · free plan, ${FREE_COUNT} questions` : ''}</p>
+            <p className="fn-tools-count">Future Nurse · printed {fmtDate(Date.now())}{!premium ? ' · free plan' : ''}</p>
         </div></main>
     </Shell>;
 }

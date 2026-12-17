@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from './files';
 import * as db from './db';
 import { Q, TOPICS } from './data';
+import { FCOUNT } from './fundamentals';
 import { useAuth, usePremium, EMAIL_RE, Head, Shell, SiteFooter } from './common';
 import { ADMIN_ROLE } from './flags';
 
@@ -21,7 +22,8 @@ export const FREE_EXAM_SIZE = 10;
 
 /* the table Ziad reads and can change: one line per item */
 export const TIER_FREE: string[] = [
-    `${FREE_COUNT} practice questions, ${FREE_PER_SUBJECT} in each of the ${TOPICS.length} subjects`,
+    `${FCOUNT()} fundamentals questions, all free`,
+    `${FREE_PER_SUBJECT} questions in each of the ${TOPICS.length} subjects, to try them`,
     'Every answer explained, with the Arabic explanation',
     'The medical dictionary, all 310 terms',
     'The daily question',
@@ -30,7 +32,7 @@ export const TIER_FREE: string[] = [
     'Progress for the subjects you have practised',
 ];
 export const TIER_PREMIUM: string[] = [
-    `All ${Q.length} questions now, and every new batch`,
+    `All ${Q.length} questions in the ${TOPICS.length} subjects, and every new batch`,
     'Flashcards for every question',
     'Unlimited exams, 10 to 50 questions, timed or untimed',
     'A certificate to print after any exam',
@@ -83,7 +85,7 @@ export function Landing() {
         <main className="fn-land">
             <div className="fn-land-inner">
                 <h1 className="fn-land-title">Master Nursing.<br />Pass Every Exam.</h1>
-                <p className="fn-land-line">500 fundamentals questions. Free.</p>
+                <p className="fn-land-line">{FCOUNT()} fundamentals questions. Free.</p>
                 {mode === 'forgot' && sent ? <React.Fragment>
                     <p className="fn-land-line">Ask the founder and he will set a new password for you.</p>
                     <button type="button" className="fn-land-alt" onClick={() => { setMode('in'); setSent(false); setErr(''); }}>Back to sign in</button>

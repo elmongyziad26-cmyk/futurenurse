@@ -172,9 +172,9 @@ const SOCIAL: { label: string; href: string }[] = [
     { label: 'Instagram', href: 'https://instagram.com/ziadfuture' },
 ];
 
-/* The donation line in the footer. The number is the founder's; the PayPal link is still
-   to come, so the whole line stays off until it is filled in - no half row goes out. */
-export const DONATE = { vodafoneCash: '01010847593', paypalUrl: '' };
+/* The donation line in the footer: the founder's Vodafone Cash number and his PayPal.Me page,
+   below the three social links. The founder build carries neither. */
+export const DONATE = { vodafoneCash: '01010847593', paypalUrl: 'https://paypal.me/ziadelmongy' };
 
 /* The quiet band at the bottom of every screen, the sign-up screen included: a visitor who
    never signs in still sees where to follow. The founder build carries none of the links. */
