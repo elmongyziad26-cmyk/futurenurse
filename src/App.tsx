@@ -19,7 +19,7 @@ import { ADMIN_ROLE } from './flags';
 import { NotifyCard } from './notify';
 import { Landing, PlanPage, PlanChip, UpgradePage, SubscriptionPage, PaymentHistoryPage, usePremium, FREE_IDS, FREE_COUNT, FREE_EXAM_SIZE, FREE_PER_SUBJECT } from './plans';
 import { FilesPage, FileViewPage, HandoutPage, LeaderboardPage } from './library';
-import { FQ, FCOUNT, FTOPICS, byTopic } from './fundamentals';
+import { FQ, FCOUNT, FTOPICS, byTopic, loadBundled } from './fundamentals';
 import { saveAttempt, loadAttempt, itemOf, loadSet, saveSet, clearSet } from './attempt';
 import { orderFor, newSeed } from './shuffle';
 import { useResetWait, WaitCard, readWait } from './resetwait';
@@ -407,7 +407,15 @@ function Home() {
    sends a free student to a premium screen. Its content lives in src/data/fundamentals.json
    so the whole set can be replaced when the full fundamentals bank arrives. */
 
+
+/* The free bank is a file fetched on demand, so the free screens ask for it when they
+   mount and the app re-renders when it lands. Deep links work the same as the menu. */
+function useFreeBank() {
+    React.useEffect(() => { if (!FCOUNT()) void loadBundled(); }, []);
+}
+
 function FundPage() {
+    useFreeBank();
     const { m, saveIds, c: kept } = React.useContext(ProgressCtx);
     const answered = FQ.filter((q) => m[q.i] === '1' || m[q.i] === '2').length;
     const right = FQ.filter((q) => m[q.i] === '1').length;
@@ -461,6 +469,7 @@ function FundPage() {
 }
 
 function FundTopicPage() {
+    useFreeBank();
     const { topic } = useParams();
     const t = FTOPICS.find((x) => x.id === topic);
     const { saveIds, c: kept, m: marks, clear } = React.useContext(ProgressCtx);
@@ -605,6 +614,7 @@ function FundQuizPage({ topic }: { topic?: string }) {
 }
 
 function FundQuizRoute() {
+    useFreeBank();
     const { topic } = useParams();
     return <FundQuizPage key={topic || 'all'} topic={topic} />;
 }
