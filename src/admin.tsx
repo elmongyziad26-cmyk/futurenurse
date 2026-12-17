@@ -301,10 +301,24 @@ function StudentRecordView({ uid, onBack }: { uid: string; onBack: () => void })
                 {rec.exams.slice().reverse().slice(0, 8).map((e, i) => <li key={i}><span>{fmtDate(e.takenAt)} · {e.mode}{e.timed ? ' · timed' : ''}</span><span>{e.correct}/{e.questions}</span></li>)}
             </ul>}
 
+            <h3 className="fn-h3 fn-tight">Pages opened</h3>
+            {rec.visits.length === 0 ? <p className="fn-tools-count">No pages recorded for this account.</p> : <ul className="fn-recent fn-record">
+                <li><span>First visit</span><span>{fmtDate(rec.visits[0].at)}</span></li>
+                <li><span>Last visit</span><span>{fmtDate(rec.visits[rec.visits.length - 1].at)}</span></li>
+                {rec.visits.slice(-14).reverse().map((v, i) => <li key={i}><span>{PAGE_NAME[v.path] || v.path}</span><span>{fmtDate(v.at)}</span></li>)}
+            </ul>}
+
             <h3 className="fn-h3 fn-tight">Certificates</h3>
             {rec.certs.length === 0 ? <p className="fn-tools-count">None printed.</p> : <ul className="fn-recent fn-record">
                 {rec.certs.slice().reverse().slice(0, 6).map((c) => <li key={c.id}><span>{c.name} · {c.mode}</span><span>{c.correct}/{c.questions} · {fmtDate(c.issuedAt)}</span></li>)}
             </ul>}
+            <h3 className="fn-h3 fn-tight">Not tracked yet</h3>
+            <ul className="fn-recent fn-record">
+                <li><span>Files opened</span><span>not tracked</span></li>
+                <li><span>Dictionary lookups</span><span>not tracked</span></li>
+                <li><span>Daily question history</span><span>not tracked</span></li>
+                <li><span>Quiz attempts</span><span>not tracked (exams are)</span></li>
+            </ul>
         </React.Fragment>}
     </div>;
 }
