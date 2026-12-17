@@ -107,7 +107,10 @@ function FundamentalsCard() {
 }
 
 function AdminOverview({ onChange }: { onChange: () => void }) {
-    const us = db.users().filter((u) => u.role === 'student'); const vs = db.visits();
+    const real = useAllProgress();
+    /* demo students are made up to fill an empty screen; they never enter a real number */
+    const us = db.users().filter((u) => u.role === 'student' && !u.demo);
+    const vs = db.visits().filter((v) => String(v.v).indexOf('demo-') !== 0);
     const now = Date.now(); const day = 86400000;
     const days = Array.from({ length: 14 }, (_x, i) => fmtDay(now - (13 - i) * day));
     const per: Record<string, { n: number; u: Set<string> }> = {}; days.forEach((d) => { per[d] = { n: 0, u: new Set<string>() }; });
@@ -116,8 +119,8 @@ function AdminOverview({ onChange }: { onChange: () => void }) {
     const uniq = new Set(vs.map((v) => v.v)).size; const signed = vs.filter((v) => v.u).length;
     const pages: Record<string, number> = {}; vs.forEach((v) => { pages[v.p] = (pages[v.p] || 0) + 1; });
     const top = Object.keys(pages).sort((a, b) => pages[b] - pages[a]).slice(0, 6);
-    const ex = us.reduce((a, u) => a + db.progress(u.id).e.length, 0);
-    const demo = us.some((u) => u.demo);
+    const ex = real.data ? real.data.exams.length : 0;
+    const demo = db.users().some((u) => u.demo);
     const sample = <React.Fragment>
         <h2 className="fn-h3">Sample data</h2>
         <p className="fn-sub">To see these screens with something in them, add 12 clearly marked demo students with progress and visits. They are removed with one tap.</p>
@@ -133,6 +136,7 @@ function AdminOverview({ onChange }: { onChange: () => void }) {
             <div className="fn-stat"><span className="fn-stat-n">{vs.length}</span><span className="fn-stat-l">page visits</span></div>
             <div className="fn-stat"><span className="fn-stat-n">{uniq}</span><span className="fn-stat-l">different visitors</span></div>
         </div>
+        {demo ? <p className="fn-tools-count" role="note">Demo students are switched on and are left out of every number above. Remove them when you are done looking.</p> : null}
         <PremiumRequestsCard onChange={onChange} />
         <FundamentalsCard />
         {us.length === 0 ? sample : null}
@@ -140,7 +144,7 @@ function AdminOverview({ onChange }: { onChange: () => void }) {
         <div className="fn-bars" role="img" aria-label="Visits per day for the last 14 days">
             {days.map((d) => <div key={d} className="fn-bar-col" title={`${d}: ${per[d].n} visits, ${per[d].u.size} visitors`}><span className="fn-bar-fill" style={{ height: `${Math.max(2, (per[d].n / max) * 100)}%` }} /><span className="fn-bar-lbl">{d.slice(8)}</span></div>)}
         </div>
-        <p className="fn-tools-count">{signed} of {vs.length} visits were by signed-in students. {ex} exams taken by students.</p>
+        <p className="fn-tools-count">{signed} of {vs.length} visits were by signed-in students. {real.ready ? `${ex} exams taken by students.` : 'Reading exams from the database...'}</p>
         <h2 className="fn-h3">Most visited pages</h2>
         {top.length ? <ul className="fn-recent">{top.map((p) => <li key={p}><span>{PAGE_NAME[p] || p}</span><span>{pages[p]}</span></li>)}</ul> : <p className="fn-sub">No visits recorded yet.</p>}
         {us.length === 0 ? null : sample}
@@ -202,6 +206,23 @@ function PremiumRequestsCard({ onChange }: { onChange: () => void }) {
             <ul className="fn-recent">{done.map((r) => <li key={r.id}><span>{who(r.userId, r.email)}{r.code ? ` · ${r.code}` : ''}</span><span>{fmtDate(r.handledAt || r.createdAt)}</span></li>)}</ul>
         </React.Fragment> : null}
     </div>;
+}
+
+/* Real activity for every student, read from the database once when the tab opens.
+   The browser's own store only ever holds this browser, so it is not used for counts. */
+type AllP = Awaited<ReturnType<typeof db.allProgress>>;
+function useAllProgress() {
+    const [data, setData] = React.useState<AllP | null>(null);
+    React.useEffect(() => { let gone = false; db.allProgress().then((d) => { if (!gone) setData(d); }); return () => { gone = true; }; }, []);
+    const per = React.useMemo(() => {
+        const out: Record<string, { answered: number; right: number; exams: number; last: number }> = {};
+        const row = (id: string) => { out[id] = out[id] || { answered: 0, right: 0, exams: 0, last: 0 }; return out[id]; };
+        (data ? data.answers : []).forEach((a) => { const r = row(a.userId); r.answered += 1; if (a.correct) r.right += 1; });
+        (data ? data.exams : []).forEach((e) => { const r = row(e.userId); r.exams += 1; if (e.takenAt > r.last) r.last = e.takenAt; });
+        (data ? data.visits : []).forEach((v) => { const r = row(v.userId); if (v.at > r.last) r.last = v.at; });
+        return out;
+    }, [data]);
+    return { ready: data !== null, per, data };
 }
 
 /* ── one student's record: how this student is doing, read live from the database ── */
@@ -272,6 +293,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
     const [text, setText] = React.useState(''); const [open, setOpen] = React.useState<string | null>(null);
     const [confirm, setConfirm] = React.useState('');
     const [record, setRecord] = React.useState<string | null>(null);
+    const real = useAllProgress();
     const us = db.users().filter((u) => u.role === 'student').sort((a, b) => b.createdAt - a.createdAt);
     const term = text.trim().toLowerCase();
     const list = us.filter((u) => !term || `${u.first} ${u.family} ${u.email}`.toLowerCase().indexOf(term) !== -1);
@@ -331,13 +353,15 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
         <div className="fn-grid">
             {list.map((u) => {
                 const st = studentStats(u.id);
+                const live = real.per[u.id] || { answered: 0, right: 0, exams: 0, last: 0 };
+                const liveAcc = live.answered ? Math.round((live.right / live.answered) * 100) : 0;
                 return <div key={u.id} className="fn-subject fn-invite">
                     <div className="fn-card-meta"><span className="fn-chip">{u.premium ? 'Premium' : 'Free'}</span>{u.demo ? <span className="fn-chip fn-chip-demo">Demo</span> : null}</div>
                     <button type="button" className="fn-linkbtn fn-subject-name" onClick={() => setRecord(u.id)}>{u.first} {u.family}</button>
                     <p className="fn-subject-ar fn-wrapword">{u.email}</p>
-                    <p className="fn-subject-meta">Joined {fmtDate(u.createdAt)} · last visit {lastSeen(u.id)}</p>
+                    <p className="fn-subject-meta">Joined {fmtDate(u.createdAt)} · last active {live.last ? fmtDate(live.last) : 'never'}</p>
                     <div className="fn-invitecard"><span className="fn-invitecard-l">Invitation card</span><span className="fn-code">{u.code}</span><CopyButton text={u.code} /></div>
-                    <p className="fn-subject-meta">{st.answered} answered · {st.acc}% right · {st.p.e.length} exam{st.p.e.length === 1 ? '' : 's'}{st.weakest ? ` · weakest: ${st.weakest.t}` : ''}</p>
+                    <p className="fn-subject-meta">{!real.ready ? 'Reading their activity...' : live.answered === 0 && live.exams === 0 ? 'No activity yet' : `${live.answered} answered · ${liveAcc}% right · ${live.exams} exam${live.exams === 1 ? '' : 's'}`}{st.weakest && live.answered ? ` · weakest: ${st.weakest.t}` : ''}</p>
                     <div className="fn-subject-actions">
                         {u.premium ? (confirm === u.id
                             ? <React.Fragment>

@@ -180,6 +180,33 @@ export async function pushCert(cert: Cert): Promise<void> {
     } catch (e) { warn('pushCert', e); }
 }
 
+/* ── every student's activity in one read, for the control room lists ── */
+export type AllProgress = {
+    answers: { userId: string; correct: boolean }[];
+    exams: { userId: string; takenAt: number; correct: number; questions: number }[];
+    visits: { userId: string; at: number }[];
+};
+
+export async function allProgress(): Promise<AllProgress> {
+    const empty: AllProgress = { answers: [], exams: [], visits: [] };
+    try {
+        const client = await sb();
+        const [a, e, v] = await Promise.all([
+            client.from('answers').select('user_id,correct'),
+            client.from('exams').select('user_id,taken_at,correct,questions'),
+            client.from('visits').select('user_id,at').not('user_id', 'is', null),
+        ]);
+        if (a.error) warn('allProgress answers', a.error);
+        if (e.error) warn('allProgress exams', e.error);
+        if (v.error) warn('allProgress visits', v.error);
+        return {
+            answers: (a.data || []).map((r: { user_id: string; correct: boolean }) => ({ userId: r.user_id, correct: r.correct })),
+            exams: (e.data || []).map((r: { user_id: string; taken_at: string; correct: number; questions: number }) => ({ userId: r.user_id, takenAt: Date.parse(r.taken_at), correct: r.correct, questions: r.questions })),
+            visits: (v.data || []).map((r: { user_id: string; at: string }) => ({ userId: r.user_id, at: Date.parse(r.at) })),
+        };
+    } catch (err) { warn('allProgress', err); return empty; }
+}
+
 /* ── one student's record, for the control room ─────────── */
 export type StudentRecord = {
     answers: { bank: string; questionId: string; correct: boolean; at: number }[];

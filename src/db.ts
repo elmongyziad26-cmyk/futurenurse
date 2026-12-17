@@ -171,6 +171,13 @@ export function patchUser(id: string, patch: Partial<User>) {
     if (REMOTE && typeof patch.premium === 'boolean') void (patch.premium ? remote.grantPremium(id) : remote.revokePremium(id));
 }
 
+/* Every student's activity in one read. The database path reads the real rows; the
+   browser-only build has only this browser, so it answers empty. */
+export async function allProgress() {
+    if (REMOTE) return remote.allProgress();
+    return { answers: [], exams: [], visits: [] } as Awaited<ReturnType<typeof remote.allProgress>>;
+}
+
 /* One student's record, for the founder's control room. The database path reads it live;
    the browser-only build has nothing to read, so it answers empty. */
 export async function studentRecord(uid: string) {
