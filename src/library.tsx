@@ -4,7 +4,7 @@ import * as db from './db';
 import { HANDOUTS, isLive } from './handouts';
 import { Q, TOPICS } from './data';
 import { Head, Shell, fmtDate, useAuth } from './common';
-import { PdfView } from './pdfview';
+import { PdfStack } from './pdfview';
 import { usePremium, FREE_IDS } from './plans';
 import { orderFor, newSeed } from './shuffle';
 
@@ -68,7 +68,6 @@ export function FileViewPage() {
     const { id } = useParams();
     const { user } = useAuth();
     const h = HANDOUTS.find((x) => `handout-${x.id}` === id);
-    const [page, setPage] = React.useState(1);
     const [pages, setPages] = React.useState(0);
     const [problem, setProblem] = React.useState('');
     if (!h) return <Shell>
@@ -79,13 +78,8 @@ export function FileViewPage() {
     const url = `${import.meta.env.BASE_URL}files/${h.file}`;
     return <Shell>
         <main className="fn-main"><Head eyebrow="Files" title={h.title} sub={h.desc} /><div className="fn-main-inner fn-narrow">
-            <PdfView url={url} page={page} onPages={setPages} onError={setProblem} />
+            <PdfStack url={url} onPages={setPages} onError={setProblem} />
             {problem ? <p className="fn-error" role="alert">{problem}</p> : null}
-            <div className="fn-pdfbar">
-                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-                <span className="fn-tools-count">Page {page}{pages ? ` of ${pages}` : ''}</span>
-                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={!pages || page >= pages} onClick={() => setPage(page + 1)}>Next</button>
-            </div>
             {user
                 ? <p className="fn-pdfdl"><a className="fn-filerow-a" href={url} download={h.file}>Download the PDF</a></p>
                 : <p className="fn-pdfdl">Reading is free for everyone. <Link className="fn-filerow-a" to="/register">Create a free account</Link> to download it.</p>}
