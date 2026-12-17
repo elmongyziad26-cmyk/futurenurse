@@ -228,10 +228,22 @@ function useAllProgress() {
 /* ── one student's record: how this student is doing, read live from the database ── */
 type Rec = Awaited<ReturnType<typeof db.studentRecord>>;
 
-function StudentRecordView({ uid, onBack }: { uid: string; onBack: () => void }) {
+function StudentRecordView({ uid, onBack, onDeleted }: { uid: string; onBack: () => void; onDeleted: () => void }) {
     const u = db.users().find((x) => x.id === uid);
     const [rec, setRec] = React.useState<Rec | null>(null);
+    /* Deleting an account cannot be undone, so it takes two taps and the email typed out:
+       the founder has to mean this one student, not the card above or below them. */
+    const [sure, setSure] = React.useState(false);
+    const [typed, setTyped] = React.useState('');
+    const [deleting, setDeleting] = React.useState(false);
+    const [problem, setProblem] = React.useState('');
     React.useEffect(() => { let gone = false; db.studentRecord(uid).then((r) => { if (!gone) setRec(r); }); return () => { gone = true; }; }, [uid]);
+    const remove = async () => {
+        setDeleting(true); setProblem('');
+        const bad = await db.deleteStudent(uid);
+        if (bad) { setDeleting(false); setProblem(bad); return; }
+        onDeleted();
+    };
 
     /* The database stores question_id as text; the free bank's ids are numbers in the app,
        so both sides are compared as text. A question that cannot be placed is left out
@@ -319,6 +331,20 @@ function StudentRecordView({ uid, onBack }: { uid: string; onBack: () => void })
                 <li><span>Daily question history</span><span>not tracked</span></li>
                 <li><span>Quiz attempts</span><span>not tracked (exams are)</span></li>
             </ul>
+
+            <h3 className="fn-h3 fn-tight">Delete this student</h3>
+            <p className="fn-sub">This removes the account itself, and with it their answers, exams and certificates. Any invitation code they used becomes free again. There is no undo.</p>
+            {!sure
+                ? <div className="fn-actions"><button type="button" className="fn-btn fn-btn-sm fn-btn-danger" onClick={() => { setSure(true); setTyped(''); setProblem(''); }}>Delete this student</button></div>
+                : <React.Fragment>
+                    <p className="fn-tools-count">Type <strong>{u ? u.email : 'the email'}</strong> to confirm.</p>
+                    <div className="fn-actions">
+                        <input className="fn-input" type="text" value={typed} placeholder="Type the email to confirm" aria-label="Type the student email to confirm deletion" autoComplete="off" onChange={(e) => setTyped(e.target.value)} />
+                        <button type="button" className="fn-btn fn-btn-sm fn-btn-danger-solid" disabled={deleting || !u || typed.trim().toLowerCase() !== u.email.trim().toLowerCase()} onClick={remove}>{deleting ? 'Deleting...' : `Yes, delete ${u ? u.first : 'this student'} for good`}</button>
+                        <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => { setSure(false); setTyped(''); setProblem(''); }}>Keep the account</button>
+                    </div>
+                </React.Fragment>}
+            {problem ? <p className="fn-error" role="alert">{problem}</p> : null}
         </React.Fragment>}
     </div>;
 }
@@ -381,7 +407,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
         db.saveCodes(next); setCodes(next); setMade(code);
     };
     const lastSeen = (id: string) => { const v = db.visits().filter((x) => x.u === id).pop(); return v ? fmtDate(v.t) : 'no visits yet'; };
-    if (record) return <StudentRecordView uid={record} onBack={() => setRecord(null)} />;
+    if (record) return <StudentRecordView uid={record} onBack={() => setRecord(null)} onDeleted={() => { setRecord(null); onChange(); }} />;
     return <div>
         <div className="fn-card fn-codebox">
             <h2 className="fn-h3 fn-tight">Premium invitation codes</h2>

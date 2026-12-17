@@ -359,6 +359,17 @@ export async function revokePremium(uid: string): Promise<boolean> {
     } catch (e) { warn('revokePremium', e); return false; }
 }
 
+/* Delete a student for good. The database does the work: it frees the invitation code
+   they used, then removes the account itself, which takes their answers, exams and
+   certificates with it. Only the founder can call it. */
+export async function deleteStudent(uid: string): Promise<string | null> {
+    try {
+        const { error } = await (await sb()).rpc('delete_student', { p_user: uid });
+        if (error) { warn('deleteStudent', error); return error.message || 'The database refused to delete this account.'; }
+        return null;
+    } catch (e) { warn('deleteStudent', e); return 'The database could not be reached.'; }
+}
+
 /* ── visits ─────────────────────────────────────────────── */
 export async function logVisit(visitor: string, path: string, uid: string | null): Promise<void> {
     try {

@@ -171,6 +171,18 @@ export function patchUser(id: string, patch: Partial<User>) {
     if (REMOTE && typeof patch.premium === 'boolean') void (patch.premium ? remote.grantPremium(id) : remote.revokePremium(id));
 }
 
+/* Delete a student. The database removes the account and everything hanging off it; the
+   list in this browser drops them too, so the control room matches the database at once.
+   Returns the reason when the database says no, null when it is done. */
+export async function deleteStudent(id: string): Promise<string | null> {
+    if (REMOTE) {
+        const problem = await remote.deleteStudent(id);
+        if (problem) return problem;
+    }
+    saveUsers(users().filter((u) => u.id !== id));
+    return null;
+}
+
 /* Every student's activity in one read. The database path reads the real rows; the
    browser-only build has only this browser, so it answers empty. */
 export async function allProgress() {

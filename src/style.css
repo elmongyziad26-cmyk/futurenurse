@@ -48,6 +48,11 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-btn-ghost { background: transparent; border-color: var(--fn-navy-line); color: var(--fn-white); }
 .fn-btn-ghost:hover { background: rgba(255,255,255,.08); border-color: var(--fn-on-navy-3); }
 .fn-btn-sm { min-height: 40px; padding: 0 16px; font-size: 14px; white-space: nowrap; }
+/* the one action that cannot be undone */
+.fn-btn-danger { background: transparent; border-color: #B42318; color: #B42318; }
+.fn-btn-danger:hover { background: #FDF3F2; border-color: #B42318; }
+.fn-btn-danger-solid { background: #B42318; border-color: #B42318; color: var(--fn-white); }
+.fn-btn-danger-solid:hover { background: #94200F; }
 .fn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 22px 0 0; }
 
 /* hero */
