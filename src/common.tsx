@@ -3,6 +3,8 @@ import { Link, NavLink } from './files';
 import * as db from './db';
 import { loadFundamentals, seedFundamentalsIfEmpty } from './seed';
 import { ADMIN_ROLE } from './flags';
+import { CONTACT, CASH_MENU, DONATE } from './offer';
+import { HelpDock } from './help';
 
 /* ── accounts (development store: this browser only) ───── */
 /* ── accounts (development store: this browser only) ───── */
@@ -172,6 +174,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             </div>
         </header>
         {children}
+        <HelpDock />
         <SiteFooter />
     </React.Fragment>;
 }
@@ -184,17 +187,14 @@ export const SOCIAL: { label: string; href: string; icon: string }[] = [
     { label: 'Instagram', href: 'https://instagram.com/ziadfuture', icon: 'instagram.png' },
 ];
 
-/* The founder's number, public by his own choice: one line to call, one to write on WhatsApp. */
-export const PHONE = { local: '01010847593', tel: '+201010847593', whatsapp: 'https://wa.me/201010847593' };
-/* Vodafone Egypt's own money-transfer menu, *9*7#. The number is not baked into the code on
-   purpose: the pre-filled form fails on some lines, so the dialer opens the menu and the
-   sender picks transfer money. */
-const CASH_MENU = 'tel:*9*7%23';
+/* The founder's number, public by his own choice: one line to call, one to write on WhatsApp.
+   It lives in offer.ts with the prices so the help assistant and the footer cannot disagree. */
+export const PHONE = CONTACT;
 const icon = (name: string) => `${import.meta.env.BASE_URL}badges/${name}`;
 
 /* The donation line in the footer: the founder's Vodafone Cash number and his PayPal.Me page,
-   below the three social links. The founder build carries neither. */
-export const DONATE = { vodafoneCash: '01010847593', paypalUrl: 'https://paypal.me/ziadelmongy' };
+   below the three social links. The founder build carries neither. Both live in offer.ts. */
+export { DONATE };
 
 /* The quiet band at the bottom of every screen, the sign-up screen included: a visitor who
    never signs in still sees where to follow. Every route shows the same set. */

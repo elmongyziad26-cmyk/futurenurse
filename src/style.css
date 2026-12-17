@@ -781,3 +781,30 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-pay-receipt .fn-plan-btn { white-space: normal; text-align: center; }
 @media (min-width: 560px) { .fn-pay-receipt { grid-template-columns: 1fr 1fr; } .fn-pay-receipt .fn-plan-btn { margin-top: 0; } }
 .fn-plan-local { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: rgba(247, 246, 242, 0.62); }
+
+/* ── the help assistant ──────────────────────────────────
+   A button that is always in the same corner, and a sheet that covers the lower part of a
+   phone without taking the page away. On a wide screen it becomes a panel in the corner. */
+.fn-help-btn { position: fixed; right: 14px; bottom: 14px; z-index: 60; display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px 11px 12px; border: 0; border-radius: 999px; background: var(--fn-navy); color: var(--fn-on-navy); font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 8px 22px rgba(15, 34, 56, .28); cursor: pointer; }
+.fn-help-mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; background: var(--fn-on-navy); color: var(--fn-navy); font-size: 14px; font-weight: 700; }
+.fn-help-scrim { position: fixed; inset: 0; z-index: 70; background: rgba(12, 24, 39, .42); }
+.fn-help-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 71; max-height: 84vh; overflow-y: auto; padding: 16px 16px 22px; border-radius: 18px 18px 0 0; background: #fff; box-shadow: 0 -10px 30px rgba(15, 34, 56, .22); }
+.fn-help-head { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: start; padding-bottom: 8px; }
+.fn-help-eyebrow { grid-column: 1; margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--fn-blue-2); }
+.fn-help-title { grid-column: 1; margin: 0; font-size: 19px; line-height: 1.25; color: var(--fn-ink); }
+.fn-help-close { grid-column: 2; grid-row: 1 / span 2; align-self: center; padding: 8px 12px; border: 1px solid var(--fn-soft); border-radius: 999px; background: #fff; color: var(--fn-ink); font: inherit; font-size: 13px; cursor: pointer; }
+.fn-help-list-q { list-style: none; margin: 6px 0 0; padding: 0; }
+.fn-help-list-q > li { border-top: 1px solid var(--fn-soft); }
+.fn-help-q { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 2px; border: 0; background: none; color: var(--fn-ink); font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.fn-help-chev { flex: none; font-size: 18px; line-height: 1; color: var(--fn-blue-2); }
+.fn-help-a { padding: 0 2px 14px; color: var(--fn-ink); font-size: 14.5px; line-height: 1.55; }
+.fn-help-a p { margin: 0 0 8px; }
+.fn-help-a p:last-child { margin-bottom: 0; }
+.fn-help-list { margin: 4px 0 10px; padding-left: 18px; }
+.fn-help-list li { margin: 3px 0; }
+.fn-help-link { color: var(--fn-blue-2); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.fn-help-fall { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--fn-soft); color: var(--fn-muted); font-size: 13px; line-height: 1.5; }
+@media (min-width: 720px) {
+    .fn-help-sheet { left: auto; right: 22px; bottom: 78px; width: 420px; border-radius: 16px; }
+    .fn-help-btn { right: 22px; bottom: 22px; }
+}

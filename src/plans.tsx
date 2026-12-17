@@ -5,14 +5,7 @@ import { Q, TOPICS } from './data';
 import { FCOUNT } from './fundamentals';
 import { useAuth, usePremium, EMAIL_RE, Shell, SiteFooter } from './common';
 import { ADMIN_ROLE } from './flags';
-
-/* ── the price ──────────────────────────────────────────
-   Ziad's numbers, agreed on 17 December 2026, with the dollar as the base price: 2 USD a
-   month, 15 USD a year. Anyone paying locally by Vodafone Cash or InstaPay pays the
-   Egyptian equivalent, 100 and 800 pounds. This is the only place the site states a
-   price: change the numbers here and the cards, the yearly saving and the payment rows
-   all follow. */
-export const PRICE = { currency: 'USD', free: '0', month: '2', year: '15', egpMonth: '100', egpYear: '800' };
+import { PRICE, PAY, WAYS, TIER_FREE, TIER_FREE_LOCKED, TIER_PREMIUM } from './offer';
 
 /* ── what the two plans actually are ────────────────────── */
 export const FREE_PER_SUBJECT = 6;
@@ -22,30 +15,6 @@ TOPICS.forEach((t) => { Q.filter((q) => q.t === t.n).slice(0, FREE_PER_SUBJECT).
 export const FREE_IDS = free;
 export const FREE_COUNT = free.size;
 export const FREE_EXAM_SIZE = 10;
-
-/* the table Ziad reads and can change: one line per item, exactly what each card lists */
-export const TIER_FREE: string[] = [
-    `${FCOUNT()} fundamentals questions`,
-    'The daily question',
-    'The dictionary, with Arabic meanings',
-    'The files reader: every topic PDF',
-    'Your own quiz saved as a PDF',
-];
-/* What the free plan does not open, listed crossed on its card. */
-export const TIER_FREE_LOCKED: string[] = [
-    'The specialties bank',
-    'Exams and a certificate',
-    'Flashcards',
-];
-export const TIER_PREMIUM: string[] = [
-    'The specialties bank',
-    'Exams and a certificate',
-    'Flashcards',
-    'Videos',
-    'Mistakes',
-    'Leaderboard',
-    'Saved questions',
-];
 
 /* usePremium lives in common.tsx now, so the shell can pick a menu without a circular import. */
 export { usePremium };
@@ -252,27 +221,6 @@ export function PlanPage() {
         </main>
     </Shell>;
 }
-
-/* ── paying by hand, until a card route exists ───────────
-   Two currencies: Egyptian students pay in pounds on the wallet or InstaPay, anyone
-   outside Egypt pays in dollars by PayPal. The addresses stay folded away until the row
-   is tapped, so nothing is printed openly on the page, and each row carries the receipt
-   buttons for its own currency so nobody sends the wrong amount. Nothing here charges
-   anybody. */
-const PAY = {
-    wallet: '01010847593',
-    instapay: '01010847593',
-    paypal: 'https://paypal.me/ziadelmongy',
-    whatsapp: '201010847593',
-    egp: { month: '100', year: '800' },
-    usd: { month: '2', year: '15' },
-};
-
-const WAYS: { id: string; name: string; value: string; cur: 'EGP' | 'USD'; month: string; year: string; hint: string }[] = [
-    { id: 'cash', name: 'Vodafone Cash', value: PAY.wallet, cur: 'EGP', month: PAY.egp.month, year: PAY.egp.year, hint: 'Send the amount from your Vodafone Cash wallet to this number.' },
-    { id: 'insta', name: 'InstaPay', value: PAY.instapay, cur: 'EGP', month: PAY.egp.month, year: PAY.egp.year, hint: 'Send the amount through InstaPay to this number.' },
-    { id: 'paypal', name: 'PayPal', value: PAY.paypal, cur: 'USD', month: PAY.usd.month, year: PAY.usd.year, hint: 'Paying from outside Egypt: open the link and send the dollar amount for the plan you want.' },
-];
 
 function PaymentBlock() {
     const [open, setOpen] = React.useState('');
