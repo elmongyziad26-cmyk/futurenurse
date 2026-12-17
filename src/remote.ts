@@ -695,3 +695,33 @@ export async function watchChat(onChange: () => void): Promise<() => void> {
         return () => { void client.removeChannel(channel); };
     } catch (e) { warn('watchChat', e); return () => undefined; }
 }
+
+/* ── push subscriptions ───────────────────────────────────
+   The browser makes the subscription; this stores it on the student's account so the
+   sender can reach that browser. The public key comes from a view the site may read; the
+   private half never leaves the server. */
+export async function pushPublicKey(): Promise<string | null> {
+    try {
+        const { data, error } = await (await sb()).from('push_public_key').select('public_key').maybeSingle();
+        if (error) { warn('pushPublicKey', error); return null; }
+        return data && data.public_key ? String(data.public_key) : null;
+    } catch (e) { warn('pushPublicKey', e); return null; }
+}
+
+export async function savePushSubscription(uid: string, sub: { endpoint: string; p256dh: string; auth: string }): Promise<string | null> {
+    try {
+        const { error } = await (await sb()).from('push_subscriptions').upsert(
+            { user_id: uid, endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth },
+            { onConflict: 'endpoint' },
+        );
+        if (error) return error.message;
+        return null;
+    } catch (e) { warn('savePushSubscription', e); return 'Could not save the subscription.'; }
+}
+
+export async function removePushSubscription(uid: string): Promise<void> {
+    try {
+        const { error } = await (await sb()).from('push_subscriptions').delete().eq('user_id', uid);
+        if (error) warn('removePushSubscription', error);
+    } catch (e) { warn('removePushSubscription', e); }
+}

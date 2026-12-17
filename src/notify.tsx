@@ -9,6 +9,14 @@ import * as db from './db';
    nothing. */
 
 const KEY = 'fn.db.notify';
+/* The public key arrives as base64url text; the browser wants the raw bytes. */
+function urlBase64(v: string) {
+    const pad = '='.repeat((4 - (v.length % 4)) % 4);
+    const raw = atob((v + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+    return out;
+}
 const read = () => { try { return window.localStorage.getItem(KEY) || ''; } catch (_e) { return ''; } };
 const write = (v: string) => { try { window.localStorage.setItem(KEY, v); } catch (_e) { /* storage blocked */ } };
 
@@ -23,17 +31,41 @@ export function NotifyCard() {
     const needsInstall = isIOS() && !installed();
     const on = state === 'on';
 
+    /* One tap: the browser asks, then the page registers the service worker and hands the
+       subscription to the account. That subscription is what the server's sender reaches. */
+    const subscribe = async () => {
+        try {
+            if (!('serviceWorker' in navigator) || !('PushManager' in window)) return 'unsupported';
+            const key = await db.pushPublicKey();
+            if (!key) return 'nokey';
+            const reg = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
+            await navigator.serviceWorker.ready;
+            const existing = await reg.pushManager.getSubscription();
+            const sub = existing || await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64(key),
+            });
+            const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+            if (!json.endpoint || !json.keys || !json.keys.p256dh || !json.keys.auth) return 'bad';
+            const err = await db.savePushSubscription({ endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth });
+            return err ? 'save' : 'ok';
+        } catch (_e) { return 'fail'; }
+    };
     const ask = async () => {
         if (needsInstall) { setSteps(true); return; }
         if (!canAsk()) { setState('off'); write('off'); return; }
         setBusy(true);
         let answer = 'denied';
         try { answer = await Notification.requestPermission(); } catch (_e) { answer = 'denied'; }
+        if (answer === 'granted') {
+            const result = await subscribe();
+            if (result !== 'ok') { setBusy(false); setState('off'); write('off'); return; }
+        }
         setBusy(false);
         const next = answer === 'granted' ? 'on' : 'off';
         setState(next); write(next);
     };
-    const off = () => { setState('off'); write('off'); };
+    const off = () => { setState('off'); write('off'); void db.removePushSubscription(); };
 
     return <React.Fragment>
         <section className="fn-note-card">

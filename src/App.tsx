@@ -1587,6 +1587,7 @@ function PremiumDashboardPage() {
         ['/videos', 'Videos', 'Every lesson, the premium ones included', `${videos} on the site`],
         ['/mistakes', 'Mistakes', 'The questions you got wrong, until you get them right', `${wrong} to fix`],
 
+        ['/leaderboard', 'Leaderboard', 'Where this account sits against every student', ''],
         ['/saved', 'Saved questions', 'The questions you kept with the Save button', ''],
         ['/files', 'Library', 'The PDF that goes with each video', ''],
     ];

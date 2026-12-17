@@ -545,3 +545,18 @@ export function onChatChange(cb: () => void): () => void {
 }
 export const sendBroadcast = (body: string) => (REMOTE ? remote.sendBroadcast(body) : Promise.resolve(null));
 export const broadcasts = () => (REMOTE ? remote.pullBroadcasts() : Promise.resolve([] as { id: string; body: string; at: number }[]));
+
+/* ── push ─────────────────────────────────────────────────
+   Subscribing is a browser act; the account stores the result so the server can reach that
+   browser. The public key is read from the site's own view. */
+export const pushPublicKey = () => (REMOTE ? remote.pushPublicKey() : Promise.resolve(null));
+export async function savePushSubscription(sub: { endpoint: string; p256dh: string; auth: string }): Promise<string | null> {
+    const uid = session();
+    if (!REMOTE || !uid || !ACCOUNT_RE.test(uid)) return null;
+    return remote.savePushSubscription(uid, sub);
+}
+export async function removePushSubscription(): Promise<void> {
+    const uid = session();
+    if (!REMOTE || !uid || !ACCOUNT_RE.test(uid)) return;
+    await remote.removePushSubscription(uid);
+}
