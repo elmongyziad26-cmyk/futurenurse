@@ -289,7 +289,25 @@ export function logVisit(v: Visit) {
     const all = visits(); all.push(v); write('visits', all.slice(-6000));
     if (REMOTE) void remote.logVisit(v.v, v.p, v.u || null);
 }
-export const visitorId = () => { let v = read<string>('visitor', ''); if (!v) { v = rid('v'); write('visitor', v); } return v; };
+/* The database keeps the device id in a uuid column, so it has to be a uuid: a made-up
+   short string is rejected and the visit is lost without a trace. A browser that still
+   holds a short one from before gets a new id once, and keeps it from then on. */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const newUuid = (): string => {
+    const c = typeof crypto !== 'undefined' ? crypto : null;
+    if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+    const b = new Uint8Array(16);
+    if (c && c.getRandomValues) c.getRandomValues(b);
+    else for (let i = 0; i < 16; i += 1) b[i] = Math.floor(Math.random() * 256);
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+};
+export const visitorId = () => {
+    let v = read<string>('visitor', '');
+    if (!v || !UUID_RE.test(v)) { v = newUuid(); write('visitor', v); }
+    return v;
+};
 
 /* content */
 export const notes = () => read<Note[]>('notes', []);
