@@ -623,3 +623,75 @@ export async function myWeek(): Promise<MyWeek | null> {
         return { answered: row.answered || 0, correct: row.correct || 0, pct: row.pct || 0, pos: row.pos || 0, ranked: !!row.ranked };
     } catch (e) { warn('myWeek', e); return null; }
 }
+
+/* ── the chat: the help panel is also the message box ──────
+   Every student sees their own questions and answers plus the messages that belong to
+   everyone (a broadcast from the founder, the automatic quiz announcement). Unread is
+   counted from the last time they opened the chat. */
+export type ChatTurn = { id: string; me: boolean; body: string; at: number; kind: string; helpId?: string };
+
+export async function pullChat(uid: string): Promise<{ turns: ChatTurn[]; lastRead: number } | null> {
+    try {
+        const client = await sb();
+        const { data, error } = await client.from('chat_messages')
+            .select('id,direction,kind,body,meta,created_at')
+            .or(`user_id.eq.${uid},user_id.is.null`)
+            .order('created_at', { ascending: true })
+            .limit(300);
+        if (error) { warn('pullChat', error); return null; }
+        const read = await client.from('chat_reads').select('last_read_at').eq('user_id', uid).maybeSingle();
+        const lastRead = read.data && read.data.last_read_at ? Date.parse(read.data.last_read_at) : 0;
+        const turns = (data || []).map((r: { id: number; direction: string; kind: string; body: string; meta: { helpId?: string } | null; created_at: string }) => ({
+            id: String(r.id), me: r.direction === 'out', body: r.body, at: Date.parse(r.created_at), kind: r.kind, helpId: r.meta && r.meta.helpId ? r.meta.helpId : undefined,
+        }));
+        return { turns, lastRead };
+    } catch (e) { warn('pullChat', e); return null; }
+}
+
+export async function pushChat(uid: string, direction: 'in' | 'out', kind: string, body: string, helpId?: string): Promise<void> {
+    try {
+        const row: Record<string, unknown> = { user_id: uid, direction, kind, body };
+        if (helpId) row.meta = { helpId };
+        const { error } = await (await sb()).from('chat_messages').insert(row);
+        if (error) warn('pushChat', error);
+    } catch (e) { warn('pushChat', e); }
+}
+
+export async function markChatRead(uid: string): Promise<void> {
+    try {
+        const { error } = await (await sb()).from('chat_reads').upsert({ user_id: uid, last_read_at: new Date().toISOString() }, { onConflict: 'user_id' });
+        if (error) warn('markChatRead', error);
+    } catch (e) { warn('markChatRead', e); }
+}
+
+export async function sendBroadcast(body: string): Promise<string | null> {
+    try {
+        const { error } = await (await sb()).from('chat_messages').insert({ user_id: null, direction: 'in', kind: 'broadcast', body });
+        if (error) return error.message;
+        return null;
+    } catch (e) { warn('sendBroadcast', e); return 'Could not send.'; }
+}
+
+export async function pullBroadcasts(): Promise<{ id: string; body: string; at: number }[] | null> {
+    try {
+        const { data, error } = await (await sb()).from('chat_messages')
+            .select('id,body,created_at')
+            .is('user_id', null)
+            .eq('kind', 'broadcast')
+            .order('created_at', { ascending: false })
+            .limit(20);
+        if (error) { warn('pullBroadcasts', error); return null; }
+        return (data || []).map((r: { id: number; body: string; created_at: string }) => ({ id: String(r.id), body: r.body, at: Date.parse(r.created_at) }));
+    } catch (e) { warn('pullBroadcasts', e); return null; }
+}
+
+export async function watchChat(onChange: () => void): Promise<() => void> {
+    if (!REMOTE) return () => undefined;
+    try {
+        const client = await sb();
+        const channel = client.channel('chat-watch')
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, () => onChange())
+            .subscribe();
+        return () => { void client.removeChannel(channel); };
+    } catch (e) { warn('watchChat', e); return () => undefined; }
+}

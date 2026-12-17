@@ -513,3 +513,35 @@ export async function myWeek(): Promise<MyWeek> {
     const ranked = answered >= MIN_BOARD_ANSWERS;
     return { answered, correct, pct, pos: 0, ranked };
 }
+
+/* ── the chat: one conversation per account ─────────────── */
+export type ChatTurn = remote.ChatTurn;
+export const chatLocal = () => read<ChatTurn[]>('chat', []);
+export function chatSendLocal(t: ChatTurn) { const all = chatLocal(); all.push(t); write('chat', all.slice(-300)); }
+export async function chatLoad(): Promise<{ turns: ChatTurn[]; lastRead: number }> {
+    const uid = session();
+    if (REMOTE && uid && ACCOUNT_RE.test(uid)) {
+        const r = await remote.pullChat(uid);
+        if (r) return r;
+    }
+    return { turns: chatLocal(), lastRead: read<number>('chatRead', 0) };
+}
+export async function chatSend(me: boolean, body: string, kind = 'help', helpId?: string) {
+    const uid = session();
+    chatSendLocal({ id: `l${Date.now()}`, me, body, at: Date.now(), kind, helpId });
+    if (REMOTE && uid && ACCOUNT_RE.test(uid)) await remote.pushChat(uid, me ? 'out' : 'in', kind, body, helpId);
+}
+export async function chatMarkRead() {
+    const uid = session();
+    write('chatRead', Date.now());
+    if (REMOTE && uid && ACCOUNT_RE.test(uid)) await remote.markChatRead(uid);
+}
+export function onChatChange(cb: () => void): () => void {
+    if (!REMOTE) return () => undefined;
+    let stop: (() => void) | null = null;
+    let dead = false;
+    void remote.watchChat(cb).then((off) => { if (dead) off(); else stop = off; });
+    return () => { dead = true; if (stop) stop(); };
+}
+export const sendBroadcast = (body: string) => (REMOTE ? remote.sendBroadcast(body) : Promise.resolve(null));
+export const broadcasts = () => (REMOTE ? remote.pullBroadcasts() : Promise.resolve([] as { id: string; body: string; at: number }[]));

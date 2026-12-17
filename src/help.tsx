@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from './files';
 import { CONTACT, TIER_FREE, TIER_PREMIUM } from './offer';
+import * as db from './db';
 
 /* ── the help assistant ─────────────────────────────────
    A round green button in the corner, and a conversation behind it: the questions are reply
@@ -10,7 +11,7 @@ import { CONTACT, TIER_FREE, TIER_PREMIUM } from './offer';
    sends the student to the row on the plans page where the number lives. */
 
 type Help = { id: string; q: string; short: string; a: React.ReactNode };
-type Turn = { id: string; me: boolean; body: React.ReactNode };
+type Turn = { id: string; me: boolean; body: React.ReactNode; at?: number };
 
 const ANSWERS: Help[] = [
     {
@@ -87,10 +88,42 @@ const HELLO = <React.Fragment>
     <p>Tap one below, or write to the founder if it is about your own account.</p>
 </React.Fragment>;
 
+/* A plain sentence for the database copy of an answer. The screen renders the full answer
+   from ANSWERS by its id, so the link and the formatting survive. */
+function plainAnswer(h: Help) {
+    const text = { unlock: 'Premium opens with a code or a payment. Both are on the plans page.', pay: 'The payment methods and their numbers are on the plans page, one row per method.', receipt: 'Send the receipt to the founder on WhatsApp after paying.', lasts: 'Premium runs for the period you paid for, and the end date shows on your account.', free: 'The free area and what premium opens are listed on the plans page.', code: 'A code unlocks premium: type it in the box on the plans page.', founder: 'The founder answers on WhatsApp.' } as Record<string, string>;
+    return text[h.id] || h.q;
+}
+
 export function HelpDock() {
     const [open, setOpen] = React.useState(false);
     const [turns, setTurns] = React.useState<Turn[]>([]);
+    const [unread, setUnread] = React.useState(0);
     const bodyRef = React.useRef<HTMLDivElement | null>(null);
+
+    /* The conversation is the student's own message box: their questions and the answers,
+       plus what the founder broadcasts and the automatic quiz announcement. It is loaded
+       from their account, so two days away does not lose it, and what arrived while they
+       were gone shows as unread on the button. */
+    const load = React.useCallback(async (mark: boolean) => {
+        const { turns: rows, lastRead } = await db.chatLoad();
+        const shown = rows.map((r) => {
+            const help = r.helpId ? ANSWERS.find((h) => h.id === r.helpId) : undefined;
+            return { id: r.id, me: r.me, at: r.at, body: help ? help.a : <p>{r.body}</p> } as Turn;
+        });
+        setTurns(shown);
+        setUnread(rows.filter((r) => !r.me && r.at > lastRead).length);
+        if (mark) { await db.chatMarkRead(); setUnread(0); }
+    }, []);
+    React.useEffect(() => {
+        void load(false);
+        return db.onChatChange(() => { void load(false); });
+    }, [load]);
+    React.useEffect(() => {
+        if (!open) return;
+        void db.chatMarkRead();
+        setUnread(0);
+    }, [open]);
 
     /* New messages land at the bottom, the way a conversation does. */
     React.useEffect(() => {
@@ -107,14 +140,17 @@ export function HelpDock() {
     const ask = (h: Help) => {
         setTurns((t) => [
             ...t,
-            { id: `${h.id}-q-${t.length}`, me: true, body: h.q },
+            { id: `${h.id}-q-${t.length}`, me: true, body: <p>{h.q}</p> },
             { id: `${h.id}-a-${t.length}`, me: false, body: h.a },
         ]);
+        void db.chatSend(true, h.q, 'help');
+        void db.chatSend(false, plainAnswer(h), 'help', h.id);
     };
 
     return <React.Fragment>
-        <button type="button" className={`fn-wa-btn${open ? ' is-open' : ''}`} aria-expanded={open} aria-controls="fn-wa-panel" aria-label="Help and questions" onClick={() => setOpen(!open)}>
+        <button type="button" className={`fn-wa-btn${open ? ' is-open' : ''}`} aria-expanded={open} aria-controls="fn-wa-panel" aria-label={unread ? `Help and questions, ${unread} unread` : 'Help and questions'} onClick={() => setOpen(!open)}>
             <span className="fn-wa-glyph" aria-hidden="true">{open ? '\u00d7' : ''}</span>
+            {!open && unread > 0 ? <span className="fn-wa-badge" aria-hidden="true">{unread > 9 ? '9+' : unread}</span> : null}
         </button>
         {!open ? null : <React.Fragment>
             <div className="fn-help-scrim" onClick={() => setOpen(false)} />

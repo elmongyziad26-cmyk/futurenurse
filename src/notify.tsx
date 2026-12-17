@@ -79,11 +79,28 @@ export function NotifyCard() {
 export function NudgePanel() {
     const [title, setTitle] = React.useState('The daily quiz is live');
     const [body, setBody] = React.useState('A new question is up. Two minutes, then back to your day.');
-    const [sent, setSent] = React.useState('');
-    const allowed = db.users().filter((u) => u.role === 'student').length;
+    const [msg, setMsg] = React.useState('');
+    const [busy, setBusy] = React.useState(false);
+    const [sent, setSent] = React.useState<{ id: string; body: string; at: number }[] | null>(null);
+    const students = db.users().filter((u) => u.role === 'student').length;
+    React.useEffect(() => { db.broadcasts().then((r) => setSent(r || [])).catch(() => setSent([])); }, []);
+    /* A broadcast is one message that every student's chat shows, with the round button
+       carrying an unread mark until they open it. The record below is what actually went
+       out, newest first. */
+    const send = async () => {
+        const text = body.trim();
+        if (!text) { setMsg('Write the message first.'); return; }
+        setBusy(true);
+        const err = await db.sendBroadcast(text);
+        setBusy(false);
+        if (err) { setMsg(`Not sent: ${err}`); return; }
+        setMsg('Sent. It is in every student\'s chat now.');
+        const r = await db.broadcasts();
+        setSent(r || []);
+    };
     return <div className="fn-nudge">
-        <h3 className="fn-h3 fn-tight">Send a notification</h3>
-        <p className="fn-sub">One message to every student who turned notifications on. It goes out under the site's name, on the site's own notification channel.</p>
+        <h3 className="fn-h3 fn-tight">Send a message to every student</h3>
+        <p className="fn-sub">It arrives inside the help conversation on every account, with an unread mark on the green button until they open it. It goes out under the site's name.</p>
         <label className="fn-field"><span>Title</span><input className="fn-input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <label className="fn-field"><span>Message</span><textarea className="fn-input" rows={3} value={body} onChange={(e) => setBody(e.target.value)} /></label>
         <p className="fn-sub">On the phone it reads:</p>
@@ -92,9 +109,13 @@ export function NudgePanel() {
             <div><p className="fn-nudge-app">Future Nurse</p><p className="fn-nudge-t">{title || 'Title'}</p><p className="fn-nudge-b">{body || 'Message'}</p></div>
         </div>
         <div className="fn-actions">
-            <button type="button" className="fn-btn fn-btn-sm" disabled onClick={() => setSent('')}>Send to {allowed} student{allowed === 1 ? '' : 's'}</button>
+            <button type="button" className="fn-btn fn-btn-sm" disabled={busy || !db.REMOTE} onClick={send}>{busy ? 'Sending' : `Send to ${students} student${students === 1 ? '' : 's'}`}</button>
         </div>
-        <p className="fn-tools-count">Sending is switched off until the push key is connected. This screen is the shape of it.</p>
-        {sent ? <p className="fn-tools-count">{sent}</p> : null}
+        {db.REMOTE ? null : <p className="fn-tools-count">Sending works on the live site, where the messages are stored. This is the development build.</p>}
+        {msg ? <p className="fn-tools-count">{msg}</p> : null}
+        <h3 className="fn-h3">What has gone out</h3>
+        {sent === null ? <p className="fn-sub">Reading the record...</p>
+            : sent.length === 0 ? <p className="fn-sub">Nothing sent yet.</p>
+            : <ul className="fn-saved-list">{sent.map((b) => <li key={b.id}><span className="fn-chip">{new Date(b.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><span>{b.body}</span></li>)}</ul>}
     </div>;
 }
