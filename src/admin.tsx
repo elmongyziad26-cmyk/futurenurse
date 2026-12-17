@@ -458,6 +458,32 @@ function StudentDesk({ u, onChange }: { u: db.User; onChange: () => void }) {
     const [busy, setBusy] = React.useState('');
     const [msg, setMsg] = React.useState('');
     const [sent, setSent] = React.useState('');
+    const [pw, setPw] = React.useState('');
+    const [pwStep, setPwStep] = React.useState<'' | 'temp'>('');
+    const [pwMsg, setPwMsg] = React.useState('');
+
+    /* Two ways out of a forgotten password. The first emails the student a link so they set
+       their own. The second sets a temporary password the founder typed himself; the box is
+       the only place it is ever shown, and it is not saved anywhere. */
+    const mailReset = async () => {
+        setPwMsg(''); setSent('');
+        if (!u.email) { setPwMsg('This account has no email on it, so a link cannot be sent. Use a temporary password.'); return; }
+        setBusy('mail');
+        const problem = await remote.emailResetLink(u.email);
+        setBusy('');
+        if (problem) { setPwMsg(`The link did not go: ${problem}`); return; }
+        setSent(`Reset link sent to ${u.email}. The student sets their own password from it.`);
+    };
+    const setTemp = async () => {
+        setPwMsg(''); setSent('');
+        if (pw.trim().length < 8) { setPwMsg('The temporary password needs 8 characters or more.'); return; }
+        setBusy('temp');
+        const problem = await remote.setTempPassword(u.id, pw);
+        setBusy('');
+        if (problem) { setPwMsg(`The password was not set: ${problem}`); return; }
+        setSent(`Temporary password set for ${u.first || u.email}. Read it to them: ${pw.trim()}`);
+        setPw(''); setPwStep('');
+    };
 
     /* a question's words come from the bank the site ships, matched by the id the answer was
        saved under; the free area keeps its own bank, so both are looked in */
@@ -586,6 +612,23 @@ function StudentDesk({ u, onChange }: { u: db.User; onChange: () => void }) {
                     <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setDays(0)}>Cancel</button>
                 </div>
             </React.Fragment> : null}
+        </div>
+        <div className="fn-desk-box">
+            <p className="fn-desk-head">Password</p>
+            <p className="fn-tools-count">A saved password cannot be read back: only a hash is kept. These two replace it.</p>
+            <div className="fn-actions">
+                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={busy === 'mail'} onClick={mailReset}>{busy === 'mail' ? 'Sending...' : 'Email a reset link'}</button>
+                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => { setPwStep(pwStep === 'temp' ? '' : 'temp'); setPwMsg(''); }}>{pwStep === 'temp' ? 'Hide' : 'Set a temporary password'}</button>
+            </div>
+            {pwStep === 'temp' ? <React.Fragment>
+                <label className="fn-field"><span>Temporary password (8 or more characters)</span><input className="fn-input" value={pw} autoComplete="off" spellCheck={false} placeholder="Type one, then read it to the student" onChange={(e) => setPw(e.target.value)} /></label>
+                <p className="fn-tools-count">Set it for {u.first || u.email}. They can change it themselves afterwards from the sign-in page.</p>
+                <div className="fn-actions">
+                    <button type="button" className="fn-btn fn-btn-sm" disabled={busy === 'temp'} onClick={setTemp}>{busy === 'temp' ? 'Setting...' : 'Set this password'}</button>
+                    <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => { setPwStep(''); setPw(''); setPwMsg(''); }}>Cancel</button>
+                </div>
+            </React.Fragment> : null}
+            {pwMsg ? <p className="fn-error" role="alert">{pwMsg}</p> : null}
         </div>
         {msg ? <p className="fn-error" role="alert">{msg}</p> : null}
         {sent ? <p className="fn-made" role="status">{sent}</p> : null}

@@ -746,6 +746,28 @@ export async function sendToStudent(uid: string, body: string, kind: 'founder' |
     } catch (e) { warn('sendToStudent', e); return 'Could not send.'; }
 }
 
+/* ── passwords ────────────────────────────────────────────
+   A forgotten password is replaced, never read: only a hash is stored and nothing in this
+   app can turn it back into words. Two ways out, both from the control room.
+   1. A reset link by email, so the student sets their own password.
+   2. A temporary password the founder types and reads back to the student. */
+export async function emailResetLink(email: string): Promise<string | null> {
+    try {
+        const where = window.location.origin + window.location.pathname;
+        const { error } = await (await sb()).auth.resetPasswordForEmail(email, { redirectTo: where });
+        if (error) return error.message;
+        return null;
+    } catch (e) { warn('emailResetLink', e); return 'Could not send the link.'; }
+}
+
+export async function setTempPassword(uid: string, password: string): Promise<string | null> {
+    try {
+        const { error } = await (await sb()).rpc('admin_set_password', { p_uid: uid, p_password: password });
+        if (error) return error.message;
+        return null;
+    } catch (e) { warn('setTempPassword', e); return 'Could not set the password.'; }
+}
+
 /* A prize is days of premium plus the same news in the chat as a badge, in one call in the
    database, so the days and the message can never come apart. Returns the last day. */
 export async function givePrize(uid: string, days: number, note: string): Promise<{ until: string | null; problem: string | null }> {

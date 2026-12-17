@@ -44,4 +44,9 @@ begin
     return to_char(v_end, 'YYYY-MM-DD');
 end $$;
 
+-- The founder writes a row for someone else, so the insert needs the sequence behind the
+-- table's id column too. Without this the message fails with "permission denied for
+-- sequence chat_messages_id_seq" even though the row policy allows it.
+grant usage, select on sequence public.chat_messages_id_seq to authenticated;
+
 grant execute on function public.admin_give_prize(uuid, int, text) to authenticated;
