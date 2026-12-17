@@ -40,12 +40,14 @@ export function Landing() {
     const set = (k: string, v: string) => setF({ ...f, [k]: v });
     const submit = async (e: React.FormEvent) => {
         e.preventDefault(); setErr('');
+        /* No mail is sent: the request is filed and the founder answers it with a one-time
+           link he sends himself. The answer is the same whether or not the address exists. */
         if (mode === 'forgot') {
             if (!EMAIL_RE.test(f.email.trim())) { setErr('Enter the email address you signed up with.'); return; }
             setBusy(true);
-            const r = await auth.requestReset(f.email);
+            await db.requestResetLink(f.email);
             setBusy(false);
-            if (r) setErr(r); else setSent(true);
+            setSent(true);
             return;
         }
         if (mode === 'up' && f.pw !== f.pw2) { setErr('The two passwords do not match.'); return; }
@@ -63,7 +65,7 @@ export function Landing() {
                 <h1 className="fn-land-title">Master Nursing.<br />Pass Every Exam.</h1>
                 <p className="fn-land-line">{FCOUNT()} fundamentals questions. Free.</p>
                 {mode === 'forgot' && sent ? <React.Fragment>
-                    <p className="fn-land-line">Ask the founder and he will set a new password for you.</p>
+                    <p className="fn-land-line">Your request is with your teacher. Ask him for the link, and open it to choose a new password.</p>
                     <button type="button" className="fn-land-alt" onClick={() => { setMode('in'); setSent(false); setErr(''); }}>Back to sign in</button>
                 </React.Fragment> : <form className="fn-form fn-land-form" onSubmit={submit}>
                     {mode === 'up' ? <div className="fn-form-row">
@@ -74,9 +76,9 @@ export function Landing() {
                     {mode === 'forgot' ? null : <label className="fn-field"><span>Password</span><input className="fn-input" type="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={f.pw} onChange={(e) => set('pw', e.target.value)} required /></label>}
                     {mode === 'up' ? <label className="fn-field"><span>Repeat password</span><input className="fn-input" type="password" autoComplete="new-password" value={f.pw2} onChange={(e) => set('pw2', e.target.value)} required /></label> : null}
                     {err ? <p className="fn-error" role="alert">{err}</p> : null}
-                    <button type="submit" className="fn-btn fn-land-cta" disabled={busy}>{busy ? 'One moment...' : mode === 'up' ? 'Create account' : mode === 'forgot' ? 'Send the reset link' : 'Sign in'}</button>
+                    <button type="submit" className="fn-btn fn-land-cta" disabled={busy}>{busy ? 'One moment...' : mode === 'up' ? 'Create account' : mode === 'forgot' ? 'Ask my teacher for the link' : 'Sign in'}</button>
                     {mode === 'up' ? <p className="fn-land-note">Your account is saved. Sign in with your email and password on any device.</p> : null}
-                    {mode === 'in' ? <p className="fn-land-note">Forgotten your password? Ask the founder and he will reset it for you.</p> : null}
+                    {mode === 'in' ? <button type="button" className="fn-land-alt" onClick={() => { setErr(''); setSent(false); setMode('forgot'); }}>Forgotten your password?</button> : null}
                 </form>}
                 {mode === 'forgot' ? null : <button type="button" className="fn-land-alt" onClick={() => { setMode(mode === 'up' ? 'in' : 'up'); setErr(''); }}>{mode === 'up' ? 'I already have an account' : 'Create an account instead'}</button>}
                 <p className="fn-land-files"><Link to="/files">Files from the videos</Link></p>
