@@ -165,7 +165,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 /* Where to follow the site. The public build shows these in the footer; the founder build
    does not. Adding the YouTube channel later is one more line here. */
-const SOCIAL: { label: string; href: string; icon: string }[] = [
+export const SOCIAL: { label: string; href: string; icon: string }[] = [
     { label: 'Facebook', href: 'https://www.facebook.com/share/14y4Po8FxGA/', icon: 'facebook.png' },
     { label: 'YouTube', href: 'https://youtube.com/@ziadfuture_nurse', icon: 'youtube.png' },
     { label: 'Instagram', href: 'https://instagram.com/ziadfuture', icon: 'instagram.png' },

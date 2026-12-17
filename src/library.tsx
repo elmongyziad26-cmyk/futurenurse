@@ -3,7 +3,7 @@ import { Link, useParams } from './files';
 import * as db from './db';
 import { HANDOUTS, isLive } from './handouts';
 import { Q, TOPICS } from './data';
-import { Head, Shell, fmtDate, useAuth } from './common';
+import { Head, Shell, fmtDate, useAuth, SOCIAL } from './common';
 import { PdfStack } from './pdfview';
 import { usePremium, FREE_IDS } from './plans';
 import { orderFor, newSeed } from './shuffle';
@@ -86,6 +86,13 @@ export function FileViewPage() {
             </div>
             <PdfStack url={url} onPages={setPages} onError={setProblem} />
             {problem ? <p className="fn-error" role="alert">{problem}</p> : null}
+            {/* the PDF's own link annotations are only pixels once a page is drawn to canvas,
+                so the same three places are here as real links */}
+            <ul className="fn-nolist fn-pdflinks">
+                {SOCIAL.map((s) => <li key={s.label}><a href={s.href} target="_blank" rel="noopener noreferrer">
+                    <img src={`${import.meta.env.BASE_URL}badges/${s.icon}`} alt="" />{s.label}
+                </a></li>)}
+            </ul>
             {user
                 ? <p className="fn-pdfdl"><a className="fn-filerow-a" href={url} download={h.file}>Download the PDF</a></p>
                 : <p className="fn-pdfdl">Reading is free for everyone. <Link className="fn-filerow-a" to="/register">Create a free account</Link> to download it.</p>}
