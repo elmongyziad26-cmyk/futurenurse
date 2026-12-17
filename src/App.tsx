@@ -67,7 +67,10 @@ function SavedSync() {
     const uid = user ? user.id : '';
     const known = React.useRef<string[] | null>(null);
     const [ready, setReady] = React.useState(false);
-    const setBm = sess.setBm;
+    /* the setter is kept in a ref so this effect runs once per account, not once per render:
+       a pull on every render would put the list back to the account's copy under the tap */
+    const setBm = React.useRef(sess.setBm);
+    setBm.current = sess.setBm;
     React.useEffect(() => {
         if (!uid) { known.current = null; setReady(false); return undefined; }
         let live = true;
@@ -76,11 +79,11 @@ function SavedSync() {
             if (!live) return;
             if (ids === null) { setReady(false); return; }
             known.current = ids;
-            setBm(ids);
+            setBm.current(ids);
             setReady(true);
         });
         return () => { live = false; };
-    }, [uid, setBm]);
+    }, [uid]);
     React.useEffect(() => {
         if (!ready || !uid || !known.current) return;
         const before = known.current;
