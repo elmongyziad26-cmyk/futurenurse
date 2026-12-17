@@ -85,7 +85,7 @@ export function Landing() {
                 <h1 className="fn-land-title">Master Nursing.<br />Pass Every Exam.</h1>
                 <p className="fn-land-line">Try it free.</p>
                 {mode === 'forgot' && sent ? <React.Fragment>
-                    <p className="fn-land-line">If that address has an account, the reset link is on its way. Check the inbox and the spam folder.</p>
+                    <p className="fn-land-line">Ask the founder and he will set a new password for you.</p>
                     <button type="button" className="fn-land-alt" onClick={() => { setMode('in'); setSent(false); setErr(''); }}>Back to sign in</button>
                 </React.Fragment> : <form className="fn-form fn-land-form" onSubmit={submit}>
                     {mode === 'up' ? <div className="fn-form-row">
@@ -98,7 +98,7 @@ export function Landing() {
                     {err ? <p className="fn-error" role="alert">{err}</p> : null}
                     <button type="submit" className="fn-btn fn-land-cta" disabled={busy}>{busy ? 'One moment...' : mode === 'up' ? 'Create account' : mode === 'forgot' ? 'Send the reset link' : 'Sign in'}</button>
                     {mode === 'up' ? <p className="fn-land-note">Your account stays on this device for now.</p> : null}
-                    {mode === 'in' ? <button type="button" className="fn-land-alt fn-land-alt-card" onClick={() => { setMode('forgot'); setErr(''); }}>Forgot password?</button> : null}
+                    {mode === 'in' ? <p className="fn-land-note">Forgotten your password? Ask the founder and he will reset it for you.</p> : null}
                 </form>}
                 {mode === 'forgot' ? null : <button type="button" className="fn-land-alt" onClick={() => { setMode(mode === 'up' ? 'in' : 'up'); setErr(''); }}>{mode === 'up' ? 'I already have an account' : 'Create an account instead'}</button>}
                 <p className="fn-land-files"><Link to="/files">Files from the videos</Link></p>

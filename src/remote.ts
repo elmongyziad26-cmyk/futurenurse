@@ -61,7 +61,7 @@ export async function signUp(first: string, family: string, email: string, pw: s
     try {
         const { data, error } = await (await sb()).auth.signUp({ email, password: pw, options: { data: { first_name: first, family_name: family } } });
         if (error) return { error: plainAuthError(error, 'signup') };
-        if (!data.session) return { error: 'Check your email to confirm the account, then sign in.' };
+        if (!data.session) return { error: 'The account was made. Sign in to continue.' };
         const user = await currentProfile();
         return user ? { user } : { error: 'The account was created but its profile is missing.' };
     } catch (e) { warn('signUp', e); return { error: 'Could not reach the server. Try again.' }; }
