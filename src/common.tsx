@@ -160,15 +160,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             </div>
         </header>
         {children}
-        <footer className="fn-foot">
-            <div className="fn-foot-inner">
-                <p className="fn-foot-brand">Future Nurse</p>
-                <p className="fn-foot-line fn-foot-line-sm">Questions with Arabic explanations.</p>
-                {__ADMIN__ ? null : <ul className="fn-foot-links">
-                    {SOCIAL.map((s) => <li key={s.label}><a className="fn-foot-link" href={s.href} target="_blank" rel="noopener noreferrer">{s.label}</a></li>)}
-                </ul>}
-            </div>
-        </footer>
+        <SiteFooter />
     </React.Fragment>;
 }
 
@@ -177,7 +169,22 @@ function Shell({ children }: { children: React.ReactNode }) {
 const SOCIAL: { label: string; href: string }[] = [
     { label: 'Facebook', href: 'https://www.facebook.com/share/14y4Po8FxGA/' },
     { label: 'YouTube', href: 'https://youtube.com/@ziadfuture_nurse' },
+    { label: 'Instagram', href: 'https://instagram.com/ziadfuture' },
 ];
+
+/* The quiet band at the bottom of every screen, the sign-up screen included: a visitor who
+   never signs in still sees where to follow. The founder build carries none of the links. */
+export function SiteFooter() {
+    return <footer className="fn-foot">
+        <div className="fn-foot-inner">
+            <p className="fn-foot-brand">Future Nurse</p>
+            <p className="fn-foot-line fn-foot-line-sm">Questions with Arabic explanations.</p>
+            {__ADMIN__ ? null : <ul className="fn-foot-links">
+                {SOCIAL.map((s) => <li key={s.label}><a className="fn-foot-link" href={s.href} target="_blank" rel="noopener noreferrer">{s.label}</a></li>)}
+            </ul>}
+        </div>
+    </footer>;
+}
 
 const PAGE_NAME: Record<string, string> = { '/': 'Home', '/fundamentals': 'Fundamentals', '/bank': 'Questions', '/flashcards': 'Flashcards', '/dictionary': 'Dictionary', '/daily': 'Daily question', '/exam': 'Exam', '/saved': 'Saved', '/profile': 'Profile', '/subjects': 'Subjects', '/progress': 'Progress', '/specialties': 'Specialties', '/videos': 'Videos', '/account': 'My account', '/register': 'Register', '/login': 'Sign in', '/admin': 'Control room' };
 const fmtDate = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

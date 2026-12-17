@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from './files';
 import * as db from './db';
 import { Q, TOPICS } from './data';
-import { useAuth, usePremium, EMAIL_RE, Head, Shell } from './common';
+import { useAuth, usePremium, EMAIL_RE, Head, Shell, SiteFooter } from './common';
 import { ADMIN_ROLE } from './flags';
 
 /* ── the price ──────────────────────────────────────────
@@ -104,6 +104,7 @@ export function Landing() {
                 <p className="fn-land-files"><Link to="/files">Files from the videos</Link></p>
             </div>
         </main>
+        <SiteFooter />
     </React.Fragment>;
 }
 
