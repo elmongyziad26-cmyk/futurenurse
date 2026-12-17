@@ -20,6 +20,7 @@ export const FREE_EXAM_SIZE = 10;
 /* usePremium lives in common.tsx now, so the shell can pick a menu without a circular import. */
 export { usePremium };
 
+import { useResetWait, WaitCard } from './resetwait';
 export function PlanChip() {
     const premium = usePremium();
     const { user } = useAuth();
@@ -34,7 +35,9 @@ export function PlanChip() {
 export function Landing() {
     const auth = useAuth(); const nav = useNavigate();
     const [mode, setMode] = React.useState<'up' | 'in' | 'forgot'>('up');
-    const [sent, setSent] = React.useState(false);
+    const rw = useResetWait();
+    /* a wait that survived a reload reopens on the waiting card, not on the form */
+    React.useEffect(() => { if (rw.wait) setMode('forgot'); }, [rw.wait]);
     const [f, setF] = React.useState({ first: '', family: '', email: '', pw: '', pw2: '' });
     const [err, setErr] = React.useState(''); const [busy, setBusy] = React.useState(false);
     const set = (k: string, v: string) => setF({ ...f, [k]: v });
@@ -45,9 +48,8 @@ export function Landing() {
         if (mode === 'forgot') {
             if (!EMAIL_RE.test(f.email.trim())) { setErr('Enter the email address you signed up with.'); return; }
             setBusy(true);
-            await db.requestResetLink(f.email);
+            await rw.start(f.email);
             setBusy(false);
-            setSent(true);
             return;
         }
         if (mode === 'up' && f.pw !== f.pw2) { setErr('The two passwords do not match.'); return; }
@@ -64,9 +66,9 @@ export function Landing() {
             <div className="fn-land-inner">
                 <h1 className="fn-land-title">Master Nursing.<br />Pass Every Exam.</h1>
                 <p className="fn-land-line">{FCOUNT()} fundamentals questions. Free.</p>
-                {mode === 'forgot' && sent ? <React.Fragment>
-                    <p className="fn-land-line">Your request is with your teacher. Ask him for the link, and open it to choose a new password.</p>
-                    <button type="button" className="fn-land-alt" onClick={() => { setMode('in'); setSent(false); setErr(''); }}>Back to sign in</button>
+                {mode === 'forgot' && rw.wait ? <React.Fragment>
+                    <WaitCard email={rw.wait.email} checking={rw.checking} checkedAt={rw.checkedAt} onCheck={() => { void rw.look(rw.wait!); }} onClear={rw.clear} />
+                    <button type="button" className="fn-land-alt" onClick={() => { setMode('in'); rw.clear(); setErr(''); }}>Back to sign in</button>
                 </React.Fragment> : <form className="fn-form fn-land-form" onSubmit={submit}>
                     {mode === 'up' ? <div className="fn-form-row">
                         <label className="fn-field"><span>First name</span><input className="fn-input" autoComplete="given-name" value={f.first} onChange={(e) => set('first', e.target.value)} required /></label>
@@ -78,7 +80,7 @@ export function Landing() {
                     {err ? <p className="fn-error" role="alert">{err}</p> : null}
                     <button type="submit" className="fn-btn fn-land-cta" disabled={busy}>{busy ? 'One moment...' : mode === 'up' ? 'Create account' : mode === 'forgot' ? 'Ask my teacher for the link' : 'Sign in'}</button>
                     {mode === 'up' ? <p className="fn-land-note">Your account is saved. Sign in with your email and password on any device.</p> : null}
-                    {mode === 'in' ? <button type="button" className="fn-land-forgot" onClick={() => { setErr(''); setSent(false); setMode('forgot'); }}>Forgotten your password?</button> : null}
+                    {mode === 'in' ? <button type="button" className="fn-land-forgot" onClick={() => { setErr(''); setMode('forgot'); }}>Forgotten your password?</button> : null}
                 </form>}
                 {mode === 'forgot' ? null : <button type="button" className="fn-land-alt" onClick={() => { setMode(mode === 'up' ? 'in' : 'up'); setErr(''); }}>{mode === 'up' ? 'I already have an account' : 'Create an account instead'}</button>}
                 <p className="fn-land-files"><Link to="/files">Files from the videos</Link></p>

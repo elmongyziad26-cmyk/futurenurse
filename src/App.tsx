@@ -13,6 +13,7 @@ import { FilesPage, FileViewPage, HandoutPage, LeaderboardPage } from './library
 import { FQ, FCOUNT, FTOPICS, byTopic } from './fundamentals';
 import { saveAttempt, loadAttempt, itemOf } from './attempt';
 import { orderFor, newSeed } from './shuffle';
+import { useResetWait, WaitCard, readWait } from './resetwait';
 import { AuthProvider, useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay, ContactPage } from './common';
 import dictionary from './data/dictionary.json';
 
@@ -1207,20 +1208,19 @@ function RegisterPage() {
 function LoginPage() {
     const auth = useAuth(); const nav = useNavigate();
     const [f, setF] = React.useState({ email: '', pw: '' }); const [err, setErr] = React.useState(''); const [busy, setBusy] = React.useState(false);
-    /* Forgotten password files a request for the founder instead of sending mail. The same
-       sentence comes back whether or not that address has an account. */
-    const [forgot, setForgot] = React.useState(false); const [asked, setAsked] = React.useState(false);
+    /* Forgotten password files a request for the founder instead of sending mail, then waits:
+       the card below watches for the link and moves to the set-password screen by itself. */
+    const [forgot, setForgot] = React.useState(false);
+    const rw = useResetWait();
+    React.useEffect(() => { if (rw.wait) setForgot(true); }, [rw.wait]);
     const ask = async (e: React.FormEvent) => {
         e.preventDefault(); setErr(''); setBusy(true);
-        await db.requestResetLink(f.email);
-        setBusy(false); setAsked(true);
+        await rw.start(f.email);
+        setBusy(false);
     };
     if (forgot) return <Shell>
-        <main className="fn-main"><Head eyebrow="Sign in" title="Forgotten your password?" sub="Write the email on your account. Ask your teacher for the link: he sends it to you himself." /><div className="fn-main-inner fn-narrow">
-            {asked ? <div className="fn-empty">
-                <p>Your request is with your teacher. Ask him for the link, and open it to choose a new password.</p>
-                <button type="button" className="fn-btn fn-btn-line" onClick={() => { setForgot(false); setAsked(false); }}>Back to sign in</button>
-            </div> : <form className="fn-form" onSubmit={ask}>
+        <main className="fn-main"><Head eyebrow="Sign in" title={rw.wait ? 'Waiting for your link' : 'Forgotten your password?'} sub={rw.wait ? undefined : 'Write the email on your account. Ask your teacher for the link: he sends it to you himself.'} /><div className="fn-main-inner fn-narrow">
+            {rw.wait ? <WaitCard email={rw.wait.email} checking={rw.checking} checkedAt={rw.checkedAt} onCheck={() => { void rw.look(rw.wait!); }} onClear={rw.clear} /> : <form className="fn-form" onSubmit={ask}>
                 <label className="fn-field"><span>Email on your account</span><input className="fn-input" type="email" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></label>
                 {err ? <p className="fn-error" role="alert">{err}</p> : null}
                 <button type="submit" className="fn-btn" disabled={busy}>{busy ? 'Sending...' : 'Ask my teacher for the link'}</button>
@@ -1650,15 +1650,27 @@ function LinkPasswordPage() {
         const m = /[?&]t=([^&]+)/.exec(window.location.hash || '');
         return m ? decodeURIComponent(m[1]) : '';
     }, []);
+    const auth = useAuth();
+    const email = React.useMemo(() => {
+        const m = /[?&]e=([^&]+)/.exec(window.location.hash || '');
+        if (m) return decodeURIComponent(m[1]);
+        const w = readWait();
+        return w ? w.email : '';
+    }, []);
     const submit = async (e: React.FormEvent) => {
         e.preventDefault(); setMsg('');
         if (pw.length < 8) { setMsg('Use at least 8 characters.'); return; }
         if (pw !== pw2) { setMsg('The two passwords do not match.'); return; }
         setBusy(true);
         const r = await db.redeemPasswordLink(token, pw);
+        if (r === 'short') { setBusy(false); setMsg('Use at least 8 characters.'); return; }
+        if (r === 'bad') { setBusy(false); setMsg('This link has already been used or has expired. Ask the founder for a new one.'); return; }
+        if (email) {
+            const problem = await auth.login(email, pw);
+            setBusy(false);
+            if (!problem) { window.location.hash = '#/'; window.location.reload(); return; }
+        }
         setBusy(false);
-        if (r === 'short') { setMsg('Use at least 8 characters.'); return; }
-        if (r === 'bad') { setMsg('This link has already been used or has expired. Ask the founder for a new one.'); return; }
         setDone(true);
     };
     return <React.Fragment>

@@ -757,20 +757,29 @@ export async function sendToStudent(uid: string, body: string, kind: 'founder' |
    No mail is sent. The request is filed and the founder answers it from the control room
    with a one-time link he sends himself. The answer here is the same sentence whether or not
    the address has an account, so this screen cannot be used to find out who is registered. */
-export async function requestResetLink(email: string): Promise<void> {
+export async function requestResetLink(email: string, waiter?: string): Promise<void> {
     try {
-        await (await sb()).rpc('request_password_reset', { p_email: email.trim() });
+        await (await sb()).rpc('request_password_reset', { p_email: email.trim(), p_waiter: waiter || null });
     } catch (e) { warn('requestResetLink', e); }
 }
 
-export type ResetRequest = { id: number; email: string; name: string; uid: string | null; at: number; handledAt: number | null };
+/* The waiting page asks for its link; the answer is the token, once. */
+export async function claimPasswordLink(waiter: string): Promise<string | null> {
+    try {
+        const { data, error } = await (await sb()).rpc('claim_password_link', { p_waiter: waiter });
+        if (error) { warn('claimPasswordLink', error); return null; }
+        return data ? String(data) : null;
+    } catch (e) { warn('claimPasswordLink', e); return null; }
+}
+
+export type ResetRequest = { id: number; email: string; name: string; uid: string | null; waiter: string | null; at: number; handledAt: number | null };
 
 export async function adminResetRequests(): Promise<ResetRequest[]> {
     try {
         const { data, error } = await (await sb()).rpc('admin_password_requests');
         if (error) { warn('adminResetRequests', error); return []; }
-        return ((data || []) as { id: number; email: string; name: string; user_id: string | null; created_at: string; handled_at: string | null }[]).map((r) => ({
-            id: r.id, email: r.email || '', name: r.name || '', uid: r.user_id || null,
+        return ((data || []) as { id: number; email: string; name: string; user_id: string | null; waiter: string | null; created_at: string; handled_at: string | null }[]).map((r) => ({
+            id: r.id, email: r.email || '', name: r.name || '', uid: r.user_id || null, waiter: r.waiter || null,
             at: r.created_at ? Date.parse(r.created_at) : Date.now(),
             handledAt: r.handled_at ? Date.parse(r.handled_at) : null,
         }));
@@ -788,9 +797,9 @@ export async function closeResetRequest(id: number, dismiss = false): Promise<bo
 /* ── a one-time set-password link ─────────────────────────
    For when mail cannot be sent: the founder makes a link for one account and sends it
    himself. The student opens it and chooses their own password; the link works once. */
-export async function makePasswordLink(uid: string, hours = 24): Promise<string | null> {
+export async function makePasswordLink(uid: string, hours = 24, waiter?: string | null): Promise<string | null> {
     try {
-        const { data, error } = await (await sb()).rpc('admin_password_link', { p_uid: uid, p_hours: hours });
+        const { data, error } = await (await sb()).rpc('admin_password_link', { p_uid: uid, p_hours: hours, p_waiter: waiter || null });
         if (error) { warn('makePasswordLink', error); return null; }
         return data ? String(data) : null;
     } catch (e) { warn('makePasswordLink', e); return null; }

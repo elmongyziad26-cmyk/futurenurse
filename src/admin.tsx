@@ -457,6 +457,9 @@ function FounderThread({ uid, name, onSent, onBack, focus }: { uid: string; name
     const [msg, setMsg] = React.useState('');
     const [rec, setRec] = React.useState<MediaRecorder | null>(null);
     const [ask, setAsk] = React.useState(false);
+    /* the waiting page's ticket for this student's open request, if he filed one from the
+       forgotten-password screen: the link carries it so his page opens by itself */
+    const [waiter, setWaiter] = React.useState<{ token: string; email: string } | null>(null);
     const boxRef = React.useRef<HTMLDivElement | null>(null);
     const fileRef = React.useRef<HTMLInputElement | null>(null);
     const taRef = React.useRef<HTMLTextAreaElement | null>(null);
@@ -474,7 +477,9 @@ function FounderThread({ uid, name, onSent, onBack, focus }: { uid: string; name
         }
         void db.threadRead(uid);
         const open = await remote.adminResetRequests();
-        setAsk(open.some((r) => !r.handledAt && r.uid === uid));
+        const mine = open.find((r) => !r.handledAt && r.uid === uid);
+        setAsk(!!mine);
+        setWaiter(mine && mine.waiter ? { token: mine.waiter, email: mine.email } : null);
     }, [uid, urls]);
 
     React.useEffect(() => { void load(); }, [uid]);
@@ -501,9 +506,10 @@ function FounderThread({ uid, name, onSent, onBack, focus }: { uid: string; name
     const sendResetLink = async () => {
         setMsg('');
         setBusy('link');
-        const token = await db.makePasswordLink(uid);
+        const token = await db.makePasswordLink(uid, waiter ? waiter.token : null);
         if (!token) { setBusy(''); setMsg('The link could not be made. Try again.'); return; }
-        const url = `${window.location.origin}${window.location.pathname}#/set-password?t=${encodeURIComponent(token)}`;
+        const keep = waiter && waiter.email ? `&e=${encodeURIComponent(waiter.email)}` : '';
+        const url = `${window.location.origin}${window.location.pathname}#/set-password?t=${encodeURIComponent(token)}${keep}`;
         const problem = await db.threadSend(uid, `Forgotten password link. Open this and choose a new password. It works once and lasts 24 hours: ${url}`);
         setBusy('');
         if (problem) { setMsg(`The link was made but the message did not go: ${problem}`); return; }
@@ -759,7 +765,7 @@ function StudentDesk({ u, onChange }: { u: db.User; onChange: () => void }) {
                     const token = await db.makePasswordLink(u.id);
                     setBusy('');
                     if (!token) { setPwMsg('The link could not be made. Try again.'); return; }
-                    const url = `${window.location.origin}${window.location.pathname}#/set-password?t=${encodeURIComponent(token)}`;
+                    const url = `${window.location.origin}${window.location.pathname}#/set-password?t=${encodeURIComponent(token)}&e=${encodeURIComponent(u.email)}`;
                     setSent(`One-time link, good for 24 hours and one use. Send it to ${u.first || u.email}: ${url}`);
                 }}>{busy === 'link' ? 'Making...' : 'Make a one-time link'}</button>
             </div>
@@ -784,12 +790,12 @@ function ResetRequests({ onChange }: { onChange: () => void }) {
     React.useEffect(() => { void load(); }, [load]);
     const open = rows.filter((r) => !r.handledAt);
     const done = rows.filter((r) => r.handledAt);
-    const mint = async (id: number, uid: string) => {
+    const mint = async (id: number, uid: string, waiter: string | null, email: string) => {
         setMsg(''); setBusy(id);
-        const token = await db.makePasswordLink(uid);
+        const token = await db.makePasswordLink(uid, waiter);
         setBusy(0);
         if (!token) { setMsg('The link could not be made. Try again.'); return; }
-        setLink({ id, url: `${window.location.origin}${window.location.pathname}#/set-password?t=${encodeURIComponent(token)}` });
+        setLink({ id, url: `${window.location.origin}${window.location.pathname}#/set-password?t=${encodeURIComponent(token)}&e=${encodeURIComponent(email)}` });
         await remote.closeResetRequest(id, false);
         await load(); onChange();
     };
@@ -809,7 +815,7 @@ function ResetRequests({ onChange }: { onChange: () => void }) {
                 <span>{r.name || r.email}<br /><span className="fn-tools-count">{r.email} · {fmtDate(r.at)} {new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></span>
                 <span className="fn-codeside">
                     {r.uid
-                        ? <button type="button" className="fn-btn fn-btn-sm" disabled={busy === r.id} onClick={() => mint(r.id, r.uid!)}>{busy === r.id ? 'Making...' : 'One-time link'}</button>
+                        ? <button type="button" className="fn-btn fn-btn-sm" disabled={busy === r.id} onClick={() => mint(r.id, r.uid!, r.waiter || null, r.email)}>{busy === r.id ? 'Making...' : 'One-time link'}</button>
                         : <span className="fn-tools-count">no account with this address</span>}
                     <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={busy === r.id} onClick={() => close(r.id, true)}>Dismiss</button>
                 </span>

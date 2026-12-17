@@ -254,14 +254,18 @@ export async function mediaUrl(path: string): Promise<string | null> {
     return remote.chatMediaUrl(path);
 }
 /* Forgotten password: files a request for the founder, sends nothing. */
-export async function requestResetLink(email: string): Promise<void> {
+export async function requestResetLink(email: string, waiter?: string): Promise<void> {
     if (!REMOTE) return;
-    await remote.requestResetLink(email);
+    await remote.requestResetLink(email, waiter);
+}
+export async function claimPasswordLink(waiter: string): Promise<string | null> {
+    if (!REMOTE) return null;
+    return remote.claimPasswordLink(waiter);
 }
 /* A one-time set-password link: made in the control room, redeemed on the site. */
-export async function makePasswordLink(uid: string): Promise<string | null> {
+export async function makePasswordLink(uid: string, waiter?: string | null): Promise<string | null> {
     if (!REMOTE) return null;
-    return remote.makePasswordLink(uid);
+    return remote.makePasswordLink(uid, 24, waiter || null);
 }
 export async function redeemPasswordLink(token: string, password: string): Promise<'ok' | 'bad' | 'short'> {
     if (!REMOTE) return 'bad';
