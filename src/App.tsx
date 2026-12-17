@@ -673,7 +673,7 @@ function BankPage() {
             {only ? <div className="fn-next fn-only"><p>Showing the questions that use <strong>{only.label}</strong>.</p><button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => upd(() => setOnly(null))}>Show all questions</button></div> : null}
             <div className="fn-tools" ref={topRef}>
                 <input className="fn-input" type="search" placeholder="Search a question, a word, or a topic" value={text} onChange={(e) => upd(() => setText(e.target.value))} aria-label="Search" />
-                <p className="fn-tools-count">It looks inside the questions, the answers and the explanations, in English and Arabic.</p>
+                <p className="fn-tools-count">It looks inside the questions, the answers, the reason for each option, and the Arabic, so a word from any of them finds the question.</p>
                 <div className="fn-topics" role="group" aria-label="Topic">
                     <button type="button" className={`fn-topic${topic === 'all' ? ' is-on' : ''}`} onClick={() => upd(() => { setTopic('all'); try { window.localStorage.setItem('fn.bank.topic', 'all'); } catch (_e) { /* private mode */ } })}>All {premium ? Q.length : FREE_COUNT}</button>
                     {TOPICS.map((t) => <button key={t.n} type="button" className={`fn-topic${topic === t.n ? ' is-on' : ''}`} onClick={() => upd(() => { setTopic(t.n); try { window.localStorage.setItem('fn.bank.topic', t.n); } catch (_e) { /* private mode */ } })}>{t.n} {premium ? countBy(t.n) : Math.min(FREE_PER_SUBJECT, countBy(t.n))}</button>)}
