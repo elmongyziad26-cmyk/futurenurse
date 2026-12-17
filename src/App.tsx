@@ -95,7 +95,7 @@ type Progress = { s: string; e: ExamRec[] };
 const toS = (m: Record<string, string>) => Q.map((q) => m[q.i] || '0').join('');
 const EMPTY: Progress = { s: '0'.repeat(Q.length), e: [] };
 
-type Ctx = { p: Progress; m: Record<string, string>; c: Record<string, number>; save: (r: { idx: number; ok: boolean; pick?: number }[], rec?: ExamRec) => void; saveIds: (r: { id: string; ok: boolean }[]) => void; clear: (id: string) => void; reset: () => void; message: string; ready: boolean; mirrored: boolean };
+type Ctx = { p: Progress; m: Record<string, string>; c: Record<string, number>; save: (r: { idx: number; ok: boolean; pick?: number }[], rec?: ExamRec) => void; saveIds: (r: { id: string; ok: boolean; pick?: number }[]) => void; clear: (id: string) => void; reset: () => void; message: string; ready: boolean; mirrored: boolean };
 const ProgressCtx = React.createContext<Ctx>({ p: EMPTY, m: {}, c: {}, save: () => undefined, saveIds: () => undefined, clear: () => undefined, reset: () => undefined, message: '', ready: true, mirrored: false });
 
 function loadProg(uid: string): db.Prog {
@@ -146,9 +146,13 @@ function ProgressProvider({ children }: { children: React.ReactNode }) {
     /* the free area records progress by question id, because its questions are not in the bank */
     const saveIds: Ctx['saveIds'] = (rows) => {
         const m = { ...prog.m };
-        rows.forEach((r) => { m[r.id] = r.ok ? '1' : '2'; });
+        const c = { ...(prog.c || {}) };
+        rows.forEach((r) => {
+            m[r.id] = r.ok ? '1' : '2';
+            if (r.pick !== undefined) c[r.id] = r.pick;
+        });
         sess.rec(rows.map((r) => ({ id: r.id, ok: r.ok })));
-        write({ m, e: prog.e });
+        write({ m, e: prog.e, c });
     };
     const reset = () => write({ m: {}, e: [] });
     const p: Progress = React.useMemo(() => ({ s: toS(prog.m), e: prog.e }), [prog]);
@@ -372,16 +376,26 @@ function FundPage() {
 function FundTopicPage() {
     const { topic } = useParams();
     const t = FTOPICS.find((x) => x.id === topic);
-    const { saveIds } = React.useContext(ProgressCtx);
+    const { saveIds, c: kept, m: marks, clear } = React.useContext(ProgressCtx);
     const [level, setLevel] = React.useState('all');
     const [picks, setPicks] = React.useState<Record<string, number>>({});
     if (!t) return <Shell><main className="fn-main"><Head eyebrow="Fundamentals" title="Topic not found" /><div className="fn-main-inner fn-narrow"><div className="fn-empty"><p>That topic is not here.</p><Link className="fn-btn" to="/fundamentals">All topics</Link></div></div></main></Shell>;
     const list = byTopic(t.id);
     const shown = list.filter((q) => level === 'all' || q.l === level);
+    /* Same rule as the bank: the answer and the option picked stay on the account, and only
+       Refresh on the card takes them away. */
+    const pickedOf = (id: string) => (picks[id] !== undefined ? picks[id] : kept[id]);
+    const answeredBefore = (id: string) => pickedOf(id) === undefined && marks[id] !== undefined;
     const pick = (q: BankQ, k: number) => {
-        if (picks[q.i] !== undefined) return;
+        if (pickedOf(q.i) !== undefined) return;
         setPicks({ ...picks, [q.i]: k });
-        saveIds([{ id: q.i, ok: k === q.k }]);
+        saveIds([{ id: q.i, ok: k === q.k, pick: k }]);
+    };
+    const refresh = (q: BankQ) => {
+        const next = { ...picks };
+        delete next[q.i];
+        setPicks(next);
+        clear(q.i);
     };
     return <Shell>
         <main className="fn-main"><Head eyebrow="Fundamentals" title={t.name} sub={`${list.length} questions, all free, each one with the reason behind every option.`} /><div className="fn-main-inner fn-narrow">
@@ -394,7 +408,7 @@ function FundTopicPage() {
                 </div>
                 <p className="fn-tools-count">{shown.length} question{shown.length === 1 ? '' : 's'}</p>
             </div>
-            <div className="fn-list">{shown.map((q) => <QCard key={q.i} q={q} picked={picks[q.i]} onPick={(k) => pick(q, k)} />)}</div>
+            <div className="fn-list">{shown.map((q) => <QCard key={q.i} q={q} picked={pickedOf(q.i)} answeredBefore={answeredBefore(q.i)} onPick={(k) => pick(q, k)} onRefresh={() => refresh(q)} />)}</div>
             <div className="fn-actions">
                 <Link className="fn-btn" to={`/fundamentals/quiz/${t.id}`}>Sit a quiz on this topic</Link>
                 <Link className="fn-btn fn-btn-line" to="/fundamentals">All topics</Link>
