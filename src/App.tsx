@@ -1131,10 +1131,9 @@ function StartPage() {
 
 /* ── the attempt sheet: a printable PDF of one quiz or exam ───── */
 function AttemptButton({ title, items }: { title: string; items: import('./attempt').AttemptItem[] }) {
-    const premium = usePremium();
+    /* Free for everyone: it is the student's own result, not our content. */
     const { user } = useAuth();
     const nav = useNavigate();
-    if (!premium) return null;
     const make = () => {
         saveAttempt({ title, when: Date.now(), name: user ? `${user.first} ${user.family}`.trim() : 'Student', items });
         nav('/attempt');
@@ -1406,7 +1405,7 @@ function Gate({ children }: { children: React.ReactNode }) {
     const loc = useLocation();
     if (recovery || linkProblem) return <SetPasswordPage />;
     /* a visitor can open the files page and the contact page without an account */
-    const open = loc.pathname.indexOf('/files') === 0 || loc.pathname.indexOf('/contact') === 0;
+    const open = loc.pathname.indexOf('/files') === 0 || loc.pathname.indexOf('/contact') === 0 || loc.pathname.indexOf('/attempt') === 0;
     if (!__ADMIN__ && !user && !open) return <Landing />;
     return <React.Fragment>{children}</React.Fragment>;
 }
