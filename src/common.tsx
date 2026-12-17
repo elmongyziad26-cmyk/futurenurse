@@ -155,8 +155,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     /* Two areas, two menus. A free student sees only what a free student can open;
        premium entries appear the moment the account is on premium. */
     const nav: [string, string][] = premium
-        ? [['/', 'Home'], ['/bank', 'Questions'], ['/flashcards', 'Flashcards'], ['/dictionary', 'Dictionary'], ['/daily', 'Daily question'], ['/exam', 'Exam'], ['/specialties', 'Specialties'], ['/videos', 'Videos'], ['/files', 'Files'], ['/mistakes', 'My mistakes'], ['/leaderboard', 'Leaderboard'], ['/saved', 'Saved'], ['/profile', 'Profile'], ['/contact', 'Contact'], user ? ['/account', 'My account'] : ['/login', 'Sign in']]
-        : [['/', 'Home'], ['/fundamentals', 'Fundamentals'], ['/daily', 'Daily question'], ['/dictionary', 'Dictionary'], ['/files', 'Files'], ['/progress', 'My progress'], ['/contact', 'Contact'], user ? ['/account', 'My account'] : ['/login', 'Sign in']];
+        ? [['/', 'Home'], ['/bank', 'Questions'], ['/flashcards', 'Flashcards'], ['/dictionary', 'Dictionary'], ['/daily', 'Daily quiz'], ['/exam', 'Exam'], ['/specialties', 'Specialties'], ['/videos', 'Videos'], ['/files', 'Files'], ['/mistakes', 'My mistakes'], ['/leaderboard', 'Leaderboard'], ['/saved', 'Saved'], ['/profile', 'Profile'], ['/contact', 'Contact'], user ? ['/account', 'My account'] : ['/login', 'Sign in']]
+        : [['/', 'Home'], ['/fundamentals', 'Fundamentals'], ['/daily', 'Daily quiz'], ['/dictionary', 'Dictionary'], ['/files', 'Files'], ['/progress', 'My progress'], ['/contact', 'Contact'], user ? ['/account', 'My account'] : ['/login', 'Sign in']];
     if (__ADMIN__ && user && user.role === ADMIN_ROLE) nav.push(['/admin', 'Control room']);
     return <React.Fragment>
         <header className="fn-bar">
@@ -239,7 +239,7 @@ export function ContactPage() {
     </Shell>;
 }
 
-const PAGE_NAME: Record<string, string> = { '/': 'Home', '/fundamentals': 'Fundamentals', '/bank': 'Questions', '/flashcards': 'Flashcards', '/dictionary': 'Dictionary', '/daily': 'Daily question', '/exam': 'Exam', '/saved': 'Saved', '/profile': 'Profile', '/subjects': 'Subjects', '/progress': 'Progress', '/specialties': 'Specialties', '/videos': 'Videos', '/account': 'My account', '/register': 'Register', '/login': 'Sign in', '/admin': 'Control room', '/contact': 'Contact' };
+const PAGE_NAME: Record<string, string> = { '/': 'Home', '/fundamentals': 'Fundamentals', '/bank': 'Questions', '/flashcards': 'Flashcards', '/dictionary': 'Dictionary', '/daily': 'Daily quiz', '/exam': 'Exam', '/saved': 'Saved', '/profile': 'Profile', '/subjects': 'Subjects', '/progress': 'Progress', '/specialties': 'Specialties', '/videos': 'Videos', '/account': 'My account', '/register': 'Register', '/login': 'Sign in', '/admin': 'Control room', '/contact': 'Contact' };
 const fmtDate = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 

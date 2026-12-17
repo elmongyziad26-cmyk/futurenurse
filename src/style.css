@@ -866,3 +866,11 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
     .fn-wa-btn { right: 22px; bottom: 22px; }
     .fn-wa-panel { left: auto; right: 22px; bottom: 92px; width: 400px; border-radius: 16px; }
 }
+
+/* ── the daily quiz ─────────────────────────────────────── */
+.fn-quiz-bar { display: grid; gap: 8px; padding: 14px 16px; margin: 0 0 14px; background: var(--fn-white); border: 1px solid var(--fn-soft); border-radius: 14px; }
+.fn-quiz-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.fn-quiz-top strong { font-size: 15px; color: var(--fn-ink); }
+.fn-quiz-top span { font-size: 13px; color: var(--fn-muted); }
+.fn-board-pct { font-weight: 700; color: var(--fn-blue-2); min-width: 42px; text-align: right; }
+.fn-board-mine { margin-top: 8px; }

@@ -530,3 +530,23 @@ export async function myPremiumDetail(): Promise<PremiumRecord | null> {
         };
     } catch (e) { warn('myPremiumDetail', e); return null; }
 }
+
+/* ── site settings ──────────────────────────────────────
+   Small founder-tuned values, such as how many questions the daily quiz has. The row is
+   readable by everyone so a visitor sees the same quiz as the founder set. */
+export async function readSetting(key: string): Promise<string | null> {
+    try {
+        const { data, error } = await (await sb()).from('settings').select('value').eq('key', key).maybeSingle();
+        if (error) { warn('readSetting', error); return null; }
+        const row = data as { value?: unknown } | null;
+        return row && typeof row.value === 'string' ? row.value : null;
+    } catch (e) { warn('readSetting', e); return null; }
+}
+
+export async function writeSetting(key: string, value: string): Promise<string | null> {
+    try {
+        const { error } = await (await sb()).from('settings').upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+        if (error) return error.message;
+        return null;
+    } catch (e) { warn('writeSetting', e); return 'Could not save. Check the connection.'; }
+}

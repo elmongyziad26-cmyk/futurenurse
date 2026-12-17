@@ -137,17 +137,34 @@ export function HandoutPage() {
 export function LeaderboardPage() {
     const week = Date.now() - 7 * 86400000;
     const me = db.session();
-    const rows = db.users().filter((u) => u.role === 'student').map((u) => {
+    /* Position first, then the two numbers behind it: the percentage right and how many
+       questions the student answered to get there. Ordered by questions answered right,
+       with the higher percentage breaking a tie. */
+    const all = db.users().filter((u) => u.role === 'student').map((u) => {
         const p = db.progress(u.id);
         const thisWeek = p.e.filter((x) => new Date(x.d).getTime() >= week);
         const correct = thisWeek.reduce((a, x) => a + x.c, 0);
         const answered = thisWeek.reduce((a, x) => a + x.n, 0);
-        return { name: `${u.first} ${u.family}`, correct, answered, me: me === u.id };
-    }).sort((a, b) => b.correct - a.correct || b.answered - a.answered).slice(0, 10);
+        return { id: u.id, name: `${u.first} ${u.family}`, correct, answered, pct: answered ? Math.round((correct / answered) * 100) : 0, me: me === u.id };
+    }).sort((a, b) => b.correct - a.correct || b.pct - a.pct || b.answered - a.answered || a.name.localeCompare(b.name));
+    const rows = all.slice(0, 10);
+    const mineAt = all.findIndex((r) => r.me);
+    const mine = mineAt >= 0 ? all[mineAt] : null;
+    const row = (r: typeof all[number], pos: number) => <li key={r.id} className={r.me ? 'is-me' : ''}>
+        <span className="fn-board-n">{pos}</span>
+        <span className="fn-board-name">{r.name}</span>
+        <span className="fn-board-pct">{r.answered ? `${r.pct}%` : '-'}</span>
+        <span className="fn-board-c">{r.answered}<small> answered</small></span>
+    </li>;
     return <Shell>
-        <main className="fn-main"><Head eyebrow="Leaderboard" title="Top 10 this week" sub="Correct answers in exams over the last seven days." /><div className="fn-main-inner fn-narrow">
+        <main className="fn-main"><Head eyebrow="Leaderboard" title="Top 10 this week" sub="Every student's position, their percentage right, and how many questions they answered in exams over the last seven days." /><div className="fn-main-inner fn-narrow">
             {rows.length === 0 ? <div className="fn-empty"><p>No exams this week yet. Sit one and you are on the board.</p><Link className="fn-btn" to="/exam">Sit an exam</Link></div>
-                : <ol className="fn-board">{rows.map((r, i) => <li key={r.name} className={r.me ? 'is-me' : ''}><span className="fn-board-n">{i + 1}</span><span className="fn-board-name">{r.name}</span><span className="fn-board-c">{r.correct}<small> / {r.answered}</small></span></li>)}</ol>}
+                : <ol className="fn-board">{rows.map((r, i) => row(r, i + 1))}</ol>}
+            {mine && mineAt >= 10 ? <React.Fragment>
+                <h2 className="fn-h3">Your position</h2>
+                <ol className="fn-board fn-board-mine" start={mineAt + 1}>{row(mine, mineAt + 1)}</ol>
+            </React.Fragment> : null}
+            {mine && mine.answered === 0 ? <p className="fn-sub">You have not sat an exam in the last seven days, so you have no position yet.</p> : null}
             <p className="fn-tools-count">{db.REMOTE ? 'The board counts every student on the site.' : 'The board counts the students on this device.'}</p>
         </div></main>
     </Shell>;

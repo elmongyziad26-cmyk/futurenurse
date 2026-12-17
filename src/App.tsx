@@ -53,16 +53,41 @@ function SessionProvider({ children }: { children: React.ReactNode }) {
     return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }
 
-/* The daily question: derived from the date alone, so everyone gets the same one with no server.
-   331 shares no factor with 560, so no question repeats within a cycle of 560 days. Day changes at midnight, Cairo time. */
+/* The date in Cairo decides which quiz everyone gets, so the site needs no server to pick it. */
 function todayKey() {
     try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()); } catch (_e) { return new Date().toISOString().slice(0, 10); }
 }
-function dailyIndex(key: string) {
+
+/* The daily quiz: ten questions, the same for everyone, drawn from the date alone so no
+   server has to hand them out. 97 shares no factor with the bank size, so the questions in
+   one quiz never repeat. The founder sets how many there are from the control room; the
+   number is stored with the site so every student gets the same length. */
+const DAILY_COUNT_KEY = 'daily_quiz_count';
+const DAILY_COUNT_DEFAULT = 10;
+const DAILY_COUNT_MAX = 30;
+function quizLength(raw: string | number) {
+    const n = Math.round(Number(raw));
+    return Number.isFinite(n) && n >= 1 ? Math.min(DAILY_COUNT_MAX, n) : DAILY_COUNT_DEFAULT;
+}
+function quizIndices(key: string, n: number) {
     const [y, m, d] = key.split('-').map(Number);
     const days = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
-    return (((days * 331 + 17) % Q.length) + Q.length) % Q.length;
+    const start = (((days * 331 + 17) % Q.length) + Q.length) % Q.length;
+    const out: number[] = [];
+    for (let i = 0; i < n; i += 1) out.push((start + i * 97) % Q.length);
+    return out;
 }
+/* Reads the quiz length once per page, falling back to ten until the stored value arrives. */
+function useDailyCount() {
+    const [n, setN] = React.useState(DAILY_COUNT_DEFAULT);
+    React.useEffect(() => {
+        let live = true;
+        db.setting(DAILY_COUNT_KEY, String(DAILY_COUNT_DEFAULT)).then((v) => { if (live) setN(quizLength(v)); }).catch(() => undefined);
+        return () => { live = false; };
+    }, []);
+    return n;
+}
+const quizKey = (day: string, i: number) => `${day}#${i}`;
 
 /* ── progress (per student when signed in, otherwise on this device) ── */
 type ExamRec = db.ExamRec;
@@ -249,7 +274,7 @@ const TILES: [string, string, string][] = [
     ['/bank', 'Question bank', `${Q.length} questions. Pick an answer, then see why it is right and why the others are not.`],
     ['/flashcards', 'Flashcards', 'The same questions as cards. Flip, mark known or not yet, and move on.'],
     ['/dictionary', 'Medical dictionary', `${DICT.length} terms from the questions, each with an Arabic meaning.`],
-    ['/daily', 'Daily question', 'One question a day, the same for every student. Answer it, then see the reason.'],
+    ['/daily', 'Daily quiz', 'Ten questions a day, the same for every student. Answer them, then see the reason for each.'],
     ['/exam', 'Practice exam', 'Mixed or by subject, timed or not, with a score and a review at the end.'],
     ['/profile', 'Your profile', 'Your answers, your weakest subject and the questions you saved.'],
 ];
@@ -275,7 +300,7 @@ function Home() {
                     <Link className="fn-tile" to="/mistakes">Mistakes</Link>
                     <Link className="fn-tile" to="/files">Files</Link>
                 </React.Fragment> : <React.Fragment>
-                    <Link className="fn-tile" to="/daily">Daily question</Link>
+                    <Link className="fn-tile" to="/daily">Daily quiz</Link>
                     <Link className="fn-tile" to="/dictionary">Dictionary</Link>
                     <Link className="fn-tile" to="/files">Files</Link>
                 </React.Fragment>}
@@ -889,13 +914,13 @@ function DictionaryPage() {
     </Shell>;
 }
 
-/* ── daily question ─────────────────────────────────────── */
+/* ── daily quiz ─────────────────────────────────────────── */
 function TelegramCard() {
     const [handle, setHandle] = React.useState(() => { try { return window.localStorage.getItem('fn.tg') || ''; } catch (_e) { return ''; } });
     const [saved, setSaved] = React.useState(false);
     const save = () => { try { window.localStorage.setItem('fn.tg', handle.trim()); } catch (_e) { /* ignore */ } setSaved(true); };
     return <div className="fn-card fn-tg">
-        <h2 className="fn-h3 fn-tight">Get the daily question on Telegram</h2>
+        <h2 className="fn-h3 fn-tight">Get the daily quiz on Telegram</h2>
         <p className="fn-sub">So you do not have to open the site to keep the streak going.</p>
         <div className="fn-redeem-row">
             <label className="fn-field"><span>Your Telegram username</span><input className="fn-input" value={handle} placeholder="@yourname" onChange={(e) => { setHandle(e.target.value); setSaved(false); }} /></label>
@@ -910,19 +935,32 @@ function DailyPage() {
     const premium = usePremium();
     const { save } = React.useContext(ProgressCtx);
     const day = todayKey();
-    const idx = dailyIndex(day);
-    const q = Q[idx];
-    const picked = sess.daily[day];
+    const count = useDailyCount();
+    const idxs = React.useMemo(() => quizIndices(day, count), [day, count]);
     const nice = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-    const pick = (k: number) => { if (picked !== undefined) return; sess.setDaily(day, k); save([{ idx, ok: k === q.k }]); };
+    const done = idxs.filter((_q, i) => sess.daily[quizKey(day, i)] !== undefined).length;
+    const right = idxs.filter((q, i) => sess.daily[quizKey(day, i)] === Q[q].k).length;
+    const finished = done === idxs.length;
+    const pick = (i: number, idx: number, k: number) => {
+        if (sess.daily[quizKey(day, i)] !== undefined) return;
+        sess.setDaily(quizKey(day, i), k);
+        save([{ idx, ok: k === Q[idx].k }]);
+    };
     return <Shell>
-        <main className="fn-main"><Head eyebrow="Daily question" title="Today's question" sub={`${nice}. Everyone gets the same one, and it changes at midnight, Cairo time.`} /><div className="fn-main-inner fn-narrow">
-            <QCard q={q} picked={picked} onPick={pick} />
-            {picked !== undefined ? (premium ? <div className="fn-actions">
-                <Link className="fn-btn" to="/bank" onClick={() => { preset.subject = q.t; }}>More {q.t}</Link>
-                <Link className="fn-btn fn-btn-line" to="/flashcards">Flashcards</Link>
-            </div> : <div className="fn-actions"><Link className="fn-btn" to="/plan">Unlock the rest</Link></div>) : null}
-            <p className="fn-note">There is no streak yet. Every answer you give is saved to your account.</p>
+        <main className="fn-main"><Head eyebrow="Daily quiz" title="Today's quiz" sub={`${idxs.length} questions, the same for everyone. ${nice}. A new quiz at midnight, Cairo time.`} /><div className="fn-main-inner fn-narrow">
+            <div className="fn-quiz-bar">
+                <div className="fn-quiz-top"><strong>{done} of {idxs.length} answered</strong><span>{done ? `${right} right` : 'Answer them in any order'}</span></div>
+                <Bar pct={idxs.length ? Math.round((done / idxs.length) * 100) : 0} />
+            </div>
+            {idxs.map((idx, i) => <QCard key={quizKey(day, i)} q={Q[idx]} num={i + 1} picked={sess.daily[quizKey(day, i)]} onPick={(k) => pick(i, idx, k)} />)}
+            {finished ? <div className="fn-next">
+                <p><strong>{right} of {idxs.length} right today.</strong> {right === idxs.length ? 'Every one correct.' : 'The reasons under each question are the part worth keeping.'}</p>
+                {premium ? <div className="fn-actions">
+                    <Link className="fn-btn fn-btn-sm" to="/bank" onClick={() => { preset.subject = Q[idxs[0]].t; }}>More {Q[idxs[0]].t}</Link>
+                    <Link className="fn-btn fn-btn-line fn-btn-sm" to="/flashcards">Flashcards</Link>
+                </div> : <div className="fn-actions"><Link className="fn-btn fn-btn-sm" to="/plan">Unlock the rest</Link></div>}
+            </div> : null}
+            <p className="fn-note">Every answer you give is saved to your account, so your score follows you to any device you sign in on.</p>
             <TelegramCard />
         </div></main>
     </Shell>;
@@ -937,7 +975,7 @@ function SavedPage() {
     return <Shell>
         <main className="fn-main"><Head eyebrow="Saved" title="Saved questions" sub="Questions you saved with the Save button. They stay for this visit. Close or reload the page and the list is empty again." /><div className="fn-main-inner fn-narrow">
             {list.length === 0 ? <div className="fn-empty">
-                <p>Nothing saved yet. Tap Save on any question, card or the daily question to keep it here.</p>
+                <p>Nothing saved yet. Tap Save on any question, card or a quiz question to keep it here.</p>
                 <Link className="fn-btn" to="/bank">Go to questions</Link>
             </div> : <div className="fn-list">
                 {list.map((n) => <QCard key={Q[n].i} q={Q[n]} picked={picks[Q[n].i]} onPick={(k) => { if (picks[Q[n].i] !== undefined) return; setPicks({ ...picks, [Q[n].i]: k }); save([{ idx: n, ok: k === Q[n].k }]); }} />)}
@@ -950,6 +988,7 @@ function SavedPage() {
 function ProfilePage() {
     const sess = React.useContext(SessionCtx);
     const { m, p } = React.useContext(ProgressCtx);
+    const dailyCount = useDailyCount();
     const ids = Object.keys(m).filter((id) => QBYID[id] !== undefined);
     const right = ids.filter((id) => m[id] === '1').length;
     const by: Record<string, [number, number]> = {};
@@ -959,8 +998,9 @@ function ProfilePage() {
     const marks = Object.keys(sess.marks);
     const known = marks.filter((id) => sess.marks[id] === 'k').length;
     const day = todayKey();
-    const dailyDone = sess.daily[day] !== undefined;
-    const dailyRight = dailyDone && sess.daily[day] === Q[dailyIndex(day)].k;
+    const quiz = quizIndices(day, dailyCount);
+    const quizDone = quiz.filter((_q, i) => sess.daily[quizKey(day, i)] !== undefined).length;
+    const quizRight = quiz.filter((q, i) => sess.daily[quizKey(day, i)] === Q[q].k).length;
     return <Shell>
         <main className="fn-main"><Head eyebrow="Profile" title="Your profile" sub="What your account has recorded so far." /><div className="fn-main-inner fn-narrow">
             <div className="fn-stats">
@@ -970,7 +1010,7 @@ function ProfilePage() {
             </div>
             <div className="fn-stats">
                 <div className="fn-stat"><span className="fn-stat-n">{known}<small> / {marks.length}</small></span><span className="fn-stat-l">flashcards known</span></div>
-                <div className="fn-stat"><span className="fn-stat-n">{dailyDone ? (dailyRight ? 'Right' : 'Missed') : 'Open'}</span><span className="fn-stat-l">today's question</span></div>
+                <div className="fn-stat"><span className="fn-stat-n">{quizDone}<small> / {quiz.length}</small></span><span className="fn-stat-l">today's quiz{quizDone ? ` (${quizRight} right)` : ''}</span></div>
                 <div className="fn-stat"><span className="fn-stat-n">{p.e.length}</span><span className="fn-stat-l">exams recorded</span></div>
             </div>
             {weakest ? <div className="fn-next"><p><strong>Weakest subject so far: {weakest.t}</strong> ({weakest.c} of {weakest.n} right).</p>
