@@ -1631,12 +1631,14 @@ function SpecialtiesPage() {
     const rail = React.useRef<HTMLDivElement>(null);
     const at = Math.min(sel, SPECS.length - 1);
     const sp = SPECS[at];
+    /* wrap around, so both arrows always do something */
     const go = (n: number) => {
-        const i = Math.max(0, Math.min(SPECS.length - 1, n));
+        const i = (n + SPECS.length) % SPECS.length;
         setSel(i);
         const box = rail.current;
         const card = box && box.children[i] as HTMLElement | undefined;
-        if (box && card) box.scrollTo({ left: card.offsetLeft - box.offsetLeft - 12, behavior: 'smooth' });
+        /* scrollIntoView follows the page's own direction, so this centres the card in Arabic too */
+        if (card) card.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
     };
     const total = sp.subjects.reduce((a, t) => a + countBy(t), 0);
     const ids = Q.filter((q) => sp.subjects.indexOf(q.t) !== -1).map((q) => q.i);
@@ -1648,7 +1650,7 @@ function SpecialtiesPage() {
                 <Link className="fn-btn fn-btn-sm" to="/plan">Unlock</Link>
             </div> : null}
             <div className="fn-rail-wrap">
-                <button type="button" className="fn-rail-nav" aria-label="Previous specialty" onClick={() => go(at - 1)} disabled={at === 0}>&#8249;</button>
+                <button type="button" className="fn-rail-nav" aria-label="Previous specialty" onClick={() => go(at - 1)}>&#8249;</button>
                 <div className="fn-rail" ref={rail} role="list">
                     {SPECS.map((x, i) => <article key={x.id} role="listitem" className={`fn-spec-card${i === at ? ' is-sel' : ''}${premium ? '' : ' is-locked'}`} onClick={() => go(i)}>
                         <div className="fn-spec-shot" style={{ background: '#0d1b2a' }}>
@@ -1661,11 +1663,12 @@ function SpecialtiesPage() {
                         </div>
                     </article>)}
                 </div>
-                <button type="button" className="fn-rail-nav" aria-label="Next specialty" onClick={() => go(at + 1)} disabled={at === SPECS.length - 1}>&#8250;</button>
+                <button type="button" className="fn-rail-nav" aria-label="Next specialty" onClick={() => go(at + 1)}>&#8250;</button>
             </div>
             <div className="fn-spec-pick">
-                <span className="fn-spec-pill">{sp.name}</span>
-                <span className="fn-spec-pill-ar" dir="rtl" lang="ar">{sp.ar}</span>
+                <h2 className="fn-spec-pick-name">{sp.name}</h2>
+                <p className="fn-spec-pick-ar" dir="rtl" lang="ar">{sp.ar}</p>
+                <Link className="fn-spec-pill" to="/bank" onClick={() => { preset.ids = ids; preset.label = sp.name; }}>{sp.name}</Link>
             </div>
             <div className={`fn-subject fn-spec fn-spec-detail${premium ? '' : ' is-locked'}`}>
                 <p className="fn-spec-desc">{sp.desc}</p>

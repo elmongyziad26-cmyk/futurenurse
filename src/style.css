@@ -1011,3 +1011,17 @@ body { top: 0 !important; }
     .fn-rail-nav:first-of-type { inset-inline-start: -14px; }
     .fn-rail-nav:last-of-type { inset-inline-end: -14px; }
 }
+
+/* the reference card is centred, so the cards either side peek in evenly */
+.fn-rail { padding-inline: 11%; scroll-padding-inline: 11%; }
+.fn-spec-card { scroll-snap-align: center; text-align: center; }
+.fn-spec-body { justify-items: center; padding: 12px 14px 16px; }
+.fn-spec-kind { color: var(--fn-blue); }
+.fn-spec-ar { margin-top: 2px; }
+.fn-spec-pick { flex-direction: column; align-items: center; gap: 4px; text-align: center; margin: 10px 0 18px; }
+.fn-spec-pick-name { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.25; color: var(--fn-ink); }
+.fn-spec-pick-ar { margin: 0; font-size: 15px; color: var(--fn-muted); }
+.fn-spec-pill { margin-top: 10px; text-decoration: none; }
+.fn-spec-pill:hover { background: var(--fn-blue); }
+[dir="rtl"] .fn-rail-nav { transform: scaleX(-1); }
+@media (min-width: 880px) { .fn-rail { padding-inline: 4%; scroll-padding-inline: 4%; } }
