@@ -498,7 +498,9 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-tg { margin-top: 18px; }
 
 /* ── the quiet pass: one idea, one action ───────────────── */
-.fn-land { background: var(--fn-navy); min-height: 100vh; padding: 0 0 40px; border-radius: 0 0 28px 28px; }
+/* no rounded bottom any more: the footer band follows this panel directly, so the two
+   navy areas meet without a white sliver at the seam */
+.fn-land { background: var(--fn-navy); min-height: 100vh; padding: 0 0 40px; border-radius: 0; }
 .fn-land-inner { max-width: 460px; margin: 0 auto; padding: 24px 22px 0; display: grid; gap: 18px; }
 .fn-land-title { margin: 8px 0 4px; color: var(--fn-white); font-size: clamp(34px, 10vw, 46px); line-height: 1.02; letter-spacing: -0.04em; font-weight: 700; }
 .fn-land-form { background: var(--fn-white); border-radius: 20px; padding: 18px; box-shadow: 0 20px 40px rgba(0,0,0,.22); max-width: none; }
