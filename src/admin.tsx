@@ -444,6 +444,14 @@ function PremiumControls({ u, codes, setCodes, onChange }: { u: db.User; codes: 
     </React.Fragment>;
 }
 
+/* A set-password link is for the student, so it must point at the public site even when
+   the founder makes it from the control room, which lives on its own path. */
+function setPasswordUrl(token: string, email?: string | null) {
+    const path = window.location.pathname.replace(/ke7651238f0\/?$/, 'demo/');
+    const keep = email ? `&e=${encodeURIComponent(email)}` : '';
+    return `${window.location.origin}${path}#/set-password?t=${encodeURIComponent(token)}${keep}`;
+}
+
 /* ── the conversation with one student ────────────────────
    The whole history between the founder and this student: their questions, his broadcasts
    and prizes, and everything he has sent. Text, a voice note recorded here, a picture or a
@@ -508,8 +516,7 @@ function FounderThread({ uid, name, onSent, onBack, focus }: { uid: string; name
         setBusy('link');
         const token = await db.makePasswordLink(uid, waiter ? waiter.token : null);
         if (!token) { setBusy(''); setMsg('The link could not be made. Try again.'); return; }
-        const keep = waiter && waiter.email ? `&e=${encodeURIComponent(waiter.email)}` : '';
-        const url = `${window.location.origin}${window.location.pathname}#/set-password?t=${encodeURIComponent(token)}${keep}`;
+        const url = setPasswordUrl(token, waiter ? waiter.email : null);
         const problem = await db.threadSend(uid, `Forgotten password link. Open this and choose a new password. It works once and lasts 24 hours: ${url}`);
         setBusy('');
         if (problem) { setMsg(`The link was made but the message did not go: ${problem}`); return; }
@@ -765,7 +772,7 @@ function StudentDesk({ u, onChange }: { u: db.User; onChange: () => void }) {
                     const token = await db.makePasswordLink(u.id);
                     setBusy('');
                     if (!token) { setPwMsg('The link could not be made. Try again.'); return; }
-                    const url = `${window.location.origin}${window.location.pathname}#/set-password?t=${encodeURIComponent(token)}&e=${encodeURIComponent(u.email)}`;
+                    const url = setPasswordUrl(token, u.email);
                     setSent(`One-time link, good for 24 hours and one use. Send it to ${u.first || u.email}: ${url}`);
                 }}>{busy === 'link' ? 'Making...' : 'Make a one-time link'}</button>
             </div>
@@ -795,7 +802,7 @@ function ResetRequests({ onChange }: { onChange: () => void }) {
         const token = await db.makePasswordLink(uid, waiter);
         setBusy(0);
         if (!token) { setMsg('The link could not be made. Try again.'); return; }
-        setLink({ id, url: `${window.location.origin}${window.location.pathname}#/set-password?t=${encodeURIComponent(token)}&e=${encodeURIComponent(email)}` });
+        setLink({ id, url: setPasswordUrl(token, email) });
         await remote.closeResetRequest(id, false);
         await load(); onChange();
     };

@@ -78,6 +78,9 @@ grant execute on function public.request_password_reset(text, text) to anon, aut
 grant execute on function public.claim_password_link(text) to anon, authenticated;
 grant execute on function public.admin_password_link(uuid, int, text) to authenticated;
 
+-- the returned columns gain the waiter, so the old signature has to go first
+drop function if exists public.admin_password_requests();
+
 create or replace function public.admin_password_requests()
 returns table (id bigint, email text, name text, user_id uuid, waiter text, created_at timestamptz, handled_at timestamptz)
 language plpgsql
