@@ -874,3 +874,9 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-quiz-top span { font-size: 13px; color: var(--fn-muted); }
 .fn-board-pct { font-weight: 700; color: var(--fn-blue-2); min-width: 42px; text-align: right; }
 .fn-board-mine { margin-top: 8px; }
+
+/* ── Refresh on an answered question ────────────────────── */
+.fn-refresh { border: 1px solid var(--fn-soft); background: transparent; color: var(--fn-muted); font: inherit; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+.fn-refresh:hover { color: var(--fn-ink); border-color: var(--fn-blue); }
+.fn-refresh-confirm { margin: 12px 0 0; padding: 12px 14px; background: var(--fn-blue-wash); border: 1px solid var(--fn-blue); border-radius: 12px; }
+.fn-refresh-confirm p { margin: 0 0 10px; font-size: 14px; color: var(--fn-ink); }

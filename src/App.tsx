@@ -95,8 +95,8 @@ type Progress = { s: string; e: ExamRec[] };
 const toS = (m: Record<string, string>) => Q.map((q) => m[q.i] || '0').join('');
 const EMPTY: Progress = { s: '0'.repeat(Q.length), e: [] };
 
-type Ctx = { p: Progress; m: Record<string, string>; save: (r: { idx: number; ok: boolean }[], rec?: ExamRec) => void; saveIds: (r: { id: string; ok: boolean }[]) => void; reset: () => void; message: string; ready: boolean; mirrored: boolean };
-const ProgressCtx = React.createContext<Ctx>({ p: EMPTY, m: {}, save: () => undefined, saveIds: () => undefined, reset: () => undefined, message: '', ready: true, mirrored: false });
+type Ctx = { p: Progress; m: Record<string, string>; c: Record<string, number>; save: (r: { idx: number; ok: boolean; pick?: number }[], rec?: ExamRec) => void; saveIds: (r: { id: string; ok: boolean }[]) => void; clear: (id: string) => void; reset: () => void; message: string; ready: boolean; mirrored: boolean };
+const ProgressCtx = React.createContext<Ctx>({ p: EMPTY, m: {}, c: {}, save: () => undefined, saveIds: () => undefined, clear: () => undefined, reset: () => undefined, message: '', ready: true, mirrored: false });
 
 function loadProg(uid: string): db.Prog {
     const cur = db.progress(uid);
@@ -122,9 +122,26 @@ function ProgressProvider({ children }: { children: React.ReactNode }) {
     const write = (next: db.Prog) => { setProg(next); db.saveProgress(uid, next); };
     const save: Ctx['save'] = (rows, rec) => {
         const m = { ...prog.m };
-        rows.forEach((r) => { m[Q[r.idx].i] = r.ok ? '1' : '2'; });
+        const c = { ...(prog.c || {}) };
+        rows.forEach((r) => {
+            m[Q[r.idx].i] = r.ok ? '1' : '2';
+            /* the option they picked is kept too, so the card can show their own answer
+               again after a reload, on this device or another one */
+            if (r.pick !== undefined) c[Q[r.idx].i] = r.pick;
+        });
         sess.rec(rows.map((r) => ({ id: Q[r.idx].i, ok: r.ok })));
-        write({ m, e: rec ? [...prog.e, rec].slice(-15) : prog.e });
+        write({ m, e: rec ? [...prog.e, rec].slice(-15) : prog.e, c });
+    };
+    /* Refresh on a question: the answer goes, here and in the database, and the card
+       becomes answerable again. Nothing else on the account is touched. */
+    const clear: Ctx['clear'] = (id) => {
+        const m = { ...prog.m };
+        const c = { ...(prog.c || {}) };
+        delete m[id];
+        delete c[id];
+        write({ m, e: prog.e, c });
+        sess.rec([{ id, ok: false }]);
+        void db.clearAnswer(uid, id);
     };
     /* the free area records progress by question id, because its questions are not in the bank */
     const saveIds: Ctx['saveIds'] = (rows) => {
@@ -135,8 +152,9 @@ function ProgressProvider({ children }: { children: React.ReactNode }) {
     };
     const reset = () => write({ m: {}, e: [] });
     const p: Progress = React.useMemo(() => ({ s: toS(prog.m), e: prog.e }), [prog]);
+    const choices = prog.c || {};
     const note = user ? 'Progress is saved to your account in this development build.' : '';
-    return <ProgressCtx.Provider value={{ p, m: prog.m, save, saveIds, reset, message: note, ready: true, mirrored }}>{children}</ProgressCtx.Provider>;
+    return <ProgressCtx.Provider value={{ p, m: prog.m, c: choices, save, saveIds, clear, reset, message: note, ready: true, mirrored }}>{children}</ProgressCtx.Provider>;
 }
 
 function subjectStats(p: Progress) {
@@ -183,7 +201,8 @@ function SpeakButton({ text }: { text: string }) {
 }
 
 /* ── question card (bank + exam review) ─────────────────── */
-function QCard({ q, num, picked, onPick, compact, cta, seed }: { q: BankQ; num?: number; picked?: number; onPick?: (k: number) => void; compact?: boolean; cta?: React.ReactNode; seed?: string }) {
+function QCard({ q, num, picked, onPick, compact, cta, seed, onRefresh }: { q: BankQ; num?: number; picked?: number; onPick?: (k: number) => void; compact?: boolean; cta?: React.ReactNode; seed?: string; onRefresh?: () => void }) {
+    const [asking, setAsking] = React.useState(false);
     const [ar, setAr] = React.useState(true);
     const [ownSeed] = React.useState(newSeed);
     const sess = React.useContext(SessionCtx);
@@ -201,6 +220,7 @@ function QCard({ q, num, picked, onPick, compact, cta, seed }: { q: BankQ; num?:
             <span className="fn-chip">{q.t} · {LEVEL_NAME[q.l]}</span>
             <span className="fn-card-tools">
                 {num ? <span className="fn-card-count">#{num}</span> : null}
+                {revealed && onRefresh ? <button type="button" className="fn-refresh" onClick={() => setAsking(true)}>Refresh</button> : null}
                 {compact ? null : <button type="button" className={`fn-save${saved ? ' is-on' : ''}`} aria-pressed={saved} onClick={() => sess.toggle(q.i)}><Mark on={saved} />{saved ? 'Saved' : 'Save'}</button>}
             </span>
         </div>
@@ -223,6 +243,13 @@ function QCard({ q, num, picked, onPick, compact, cta, seed }: { q: BankQ; num?:
                 </li>;
             })}
         </ul>
+        {revealed && onRefresh && asking ? <div className="fn-refresh-confirm" role="alertdialog" aria-label="Clear your answer">
+            <p>Your answer will be removed, and you can answer this question again.</p>
+            <div className="fn-actions">
+                <button type="button" className="fn-btn fn-btn-sm" onClick={() => { setAsking(false); onRefresh(); }}>Remove my answer</button>
+                <button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => setAsking(false)}>Keep it</button>
+            </div>
+        </div> : null}
         {revealed ? <React.Fragment>
             <p className="fn-verdict">{picked === -1 ? 'Not answered.' : gotIt ? 'Correct.' : `Not quite. The answer is ${KEYS[at(q.k)]}.`}</p>
             {compact ? <details className="fn-wrongs fn-wrongs-details fn-right-details"><summary>Why this is right</summary>
@@ -488,15 +515,23 @@ function BankPage() {
     const [only, setOnly] = React.useState<{ ids: string[]; label: string } | null>(preset.ids ? { ids: preset.ids, label: preset.label } : null);
     const [page, setPage] = React.useState(1);
     const [picks, setPicks] = React.useState<Record<string, number>>({});
-    const { save } = React.useContext(ProgressCtx);
+    const { save, c: kept, clear } = React.useContext(ProgressCtx);
     const topRef = React.useRef<HTMLDivElement>(null);
     React.useEffect(() => { preset.subject = 'all'; preset.ids = null; preset.label = ''; }, []);
-    const answeredN = Object.keys(picks).length;
-    const rightN = Q.filter((q) => picks[q.i] === q.k).length;
+    /* An answered question stays answered: the option the student picked is on their
+       account, so it is there after a reload, a sign-out or on another device. Only the
+       Refresh button on the card takes it away. */
+    const pickedOf = (id: string) => (picks[id] !== undefined ? picks[id] : kept[id]);
     const onPick = (q: BankQ, k: number) => {
-        if (picks[q.i] !== undefined) return;
+        if (pickedOf(q.i) !== undefined) return;
         setPicks({ ...picks, [q.i]: k });
-        save([{ idx: Q.indexOf(q), ok: k === q.k }]);
+        save([{ idx: Q.indexOf(q), ok: k === q.k, pick: k }]);
+    };
+    const refresh = (q: BankQ) => {
+        const next = { ...picks };
+        delete next[q.i];
+        setPicks(next);
+        clear(q.i);
     };
 
     const premium = usePremium();
@@ -512,6 +547,8 @@ function BankPage() {
         });
     }, [topic, level, text, only, premium]);
 
+    const answeredN = found.filter(({ q }) => pickedOf(q.i) !== undefined).length;
+    const rightN = found.filter(({ q }) => pickedOf(q.i) === q.k).length;
     const pages = Math.max(1, Math.ceil(found.length / PAGE));
     const cur = Math.min(page, pages);
     const shown = found.slice((cur - 1) * PAGE, cur * PAGE);
@@ -522,8 +559,7 @@ function BankPage() {
         <main className="fn-main"><Head eyebrow="Question bank" title="Test yourself" sub="Pick an answer. Then you see the right one in blue, why it is right, and why every other option is wrong." /><div className="fn-main-inner fn-narrow">
             <PlanChip />
             {answeredN > 0 ? <div className="fn-score-bar" role="status">
-                <span><strong>Score {rightN} / {answeredN}</strong> · {Math.round((rightN / answeredN) * 100)}% right this visit</span>
-                <button type="button" className="fn-ar-btn fn-score-reset" onClick={() => setPicks({})}>Reset score</button>
+                <span><strong>{rightN} of {answeredN} right</strong> · {Math.round((rightN / answeredN) * 100)}% of the questions you have answered</span>
             </div> : null}
             {only ? <div className="fn-next fn-only"><p>Showing the questions that use <strong>{only.label}</strong>.</p><button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => upd(() => setOnly(null))}>Show all questions</button></div> : null}
             <div className="fn-tools" ref={topRef}>
@@ -540,7 +576,7 @@ function BankPage() {
                 </div>
                 <p className="fn-tools-count">{found.length === 0 ? 'No questions match.' : `${(cur - 1) * PAGE + 1}-${Math.min(cur * PAGE, found.length)} of ${found.length}`}</p>
             </div>
-            <div className="fn-list">{shown.map(({ q, num }) => <QCard key={q.i} q={q} num={num} picked={picks[q.i]} onPick={(k) => onPick(q, k)} />)}</div>
+            <div className="fn-list">{shown.map(({ q, num }) => <QCard key={q.i} q={q} num={num} picked={pickedOf(q.i)} onPick={(k) => onPick(q, k)} onRefresh={() => refresh(q)} />)}</div>
             {pages > 1 && <nav className="fn-pager" aria-label="Pages">
                 <button type="button" className="fn-btn fn-btn-line fn-btn-sm" disabled={cur <= 1} onClick={() => go(cur - 1)}>Previous</button>
                 <span className="fn-pager-n">{cur} / {pages}</span>

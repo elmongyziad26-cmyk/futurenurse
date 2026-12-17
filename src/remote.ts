@@ -134,21 +134,36 @@ export async function hasSession(): Promise<boolean> {
 }
 
 /* ── progress ───────────────────────────────────────────── */
-export async function pullAnswers(uid: string): Promise<Record<string, '1' | '2'>> {
+export async function pullAnswers(uid: string): Promise<{ m: Record<string, '1' | '2'>; c: Record<string, number> }> {
     try {
-        const { data, error } = await (await sb()).from('answers').select('question_id,correct').eq('user_id', uid);
-        if (error) { warn('pullAnswers', error); return {}; }
+        const { data, error } = await (await sb()).from('answers').select('question_id,correct,choice').eq('user_id', uid);
+        if (error) { warn('pullAnswers', error); return { m: {}, c: {} }; }
         const m: Record<string, '1' | '2'> = {};
-        (data || []).forEach((r: { question_id: string; correct: boolean }) => { m[r.question_id] = r.correct ? '1' : '2'; });
-        return m;
-    } catch (e) { warn('pullAnswers', e); return {}; }
+        const c: Record<string, number> = {};
+        (data || []).forEach((r: { question_id: string; correct: boolean; choice: number | null }) => {
+            m[r.question_id] = r.correct ? '1' : '2';
+            /* the option they picked, so the card can show their own answer again */
+            if (typeof r.choice === 'number') c[r.question_id] = r.choice;
+        });
+        return { m, c };
+    } catch (e) { warn('pullAnswers', e); return { m: {}, c: {} }; }
 }
 
-export async function pushAnswer(uid: string, bank: 'fundamentals' | 'premium', questionId: string, ok: boolean): Promise<void> {
+export async function pushAnswer(uid: string, bank: 'fundamentals' | 'premium', questionId: string, ok: boolean, choice?: number): Promise<void> {
     try {
-        const { error } = await (await sb()).from('answers').upsert({ user_id: uid, bank, question_id: questionId, correct: ok, answered_at: new Date().toISOString() }, { onConflict: 'user_id,bank,question_id' });
+        const row: Record<string, unknown> = { user_id: uid, bank, question_id: questionId, correct: ok, answered_at: new Date().toISOString() };
+        if (typeof choice === 'number') row.choice = choice;
+        const { error } = await (await sb()).from('answers').upsert(row, { onConflict: 'user_id,bank,question_id' });
         if (error) warn('pushAnswer', error);
     } catch (e) { warn('pushAnswer', e); }
+}
+
+/* Refresh: the answer for one question is deleted, so it can be answered again. */
+export async function clearAnswer(uid: string, bank: 'fundamentals' | 'premium', questionId: string): Promise<void> {
+    try {
+        const { error } = await (await sb()).from('answers').delete().eq('user_id', uid).eq('bank', bank).eq('question_id', questionId);
+        if (error) warn('clearAnswer', error);
+    } catch (e) { warn('clearAnswer', e); }
 }
 
 export async function pullExams(uid: string): Promise<ExamRec[]> {

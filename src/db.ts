@@ -17,7 +17,7 @@ export type PremiumCode = { code: string; createdAt: number; usedBy?: string; us
 export type PremiumRequest = { id: string; userId: string; email: string; note: string; status: 'new' | 'done'; code: string; createdAt: number; handledAt?: number };
 export type Visit = { t: number; v: string; u?: string; p: string };
 export type ExamRec = { d: string; n: number; c: number; sec: number; mode: string };
-export type Prog = { m: Record<string, '1' | '2'>; e: ExamRec[] };
+export type Prog = { m: Record<string, '1' | '2'>; e: ExamRec[]; c?: Record<string, number> };
 export type Note = { id: string; title: string; body: string; premium: boolean; t: number };
 export type Video = { id: string; title: string; desc: string; kind: 'link' | 'file'; url?: string; fileName?: string; premium: boolean; t: number };
 export type Specialty = { id: string; name: string; ar: string; desc: string; subjects: string[] };
@@ -142,7 +142,7 @@ export async function hydrate(uid: string, admin = false): Promise<void> {
     ]);
     /* straight into the cache: a hydrate must not echo every row back to the database,
        which would duplicate the exam history on every sign-in */
-    write(`progress.${uid}`, { m: answers, e: exams });
+    write(`progress.${uid}`, { m: answers.m, e: exams, c: answers.c });
     if (certs.length) write('certs', certs);
     saveRequests(reqs);
     if (admin) {
@@ -292,7 +292,9 @@ export function saveProgress(uid: string, p: Prog) {
     write(`progress.${uid}`, p);
     if (!REMOTE || !ACCOUNT_RE.test(uid) || session() !== uid) return;
     Object.keys(p.m).forEach((id) => {
-        if (prev.m[id] !== p.m[id]) void remote.pushAnswer(uid, bankOf(id), id, p.m[id] === '1');
+        const pick = (p.c || {})[id];
+        const wasPick = (prev.c || {})[id];
+        if (prev.m[id] !== p.m[id] || pick !== wasPick) void remote.pushAnswer(uid, bankOf(id), id, p.m[id] === '1', pick);
     });
     if (p.e.length > prev.e.length) p.e.slice(prev.e.length).forEach((rec) => void remote.pushExam(uid, rec));
 }
@@ -480,4 +482,16 @@ export function onBoardChange(cb: () => void): () => void {
     let dead = false;
     void remote.watchBoard(cb).then((off) => { if (dead) off(); else stop = off; });
     return () => { dead = true; if (stop) stop(); };
+}
+
+/* Refresh on one question: the answer is removed from this browser and from the account,
+   so the question can be answered again. Nothing else is touched. */
+export async function clearAnswer(uid: string, questionId: string) {
+    const cur = progress(uid);
+    const m = { ...cur.m };
+    const c = { ...(cur.c || {}) };
+    delete m[questionId];
+    delete c[questionId];
+    write(`progress.${uid}`, { ...cur, m, c });
+    if (REMOTE && ACCOUNT_RE.test(uid) && session() === uid) await remote.clearAnswer(uid, bankOf(questionId), questionId);
 }
