@@ -204,36 +204,23 @@ export function SiteFooter() {
 
 /* ── contact: every account and number in one place, one line each ───── */
 export function ContactPage() {
+    const row = (href: string, iconName: string | null, label: string, external = true) => (
+        <li key={label}>
+            <a className="fn-contact-row" href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+                <img className={iconName && iconName.indexOf('.svg') > 0 ? 'fn-badge' : 'fn-contact-icon'} src={icon(iconName || 'phone.svg')} alt="" />{label}
+            </a>
+        </li>
+    );
     return <Shell>
         <main className="fn-main"><Head eyebrow="Contact" title="Contact" sub="Every account and number in one place." /><div className="fn-main-inner fn-narrow">
             <ul className="fn-nolist fn-contact">
-                {SOCIAL.map((s) => <li key={s.label}>
-                    <a className="fn-contact-row" href={s.href} target="_blank" rel="noopener noreferrer">
-                        <img className="fn-contact-icon" src={icon(s.icon)} alt="" />{s.label}
-                    </a>
-                </li>)}
-                <li>
-                    <a className="fn-contact-row" href={`tel:${PHONE.tel}`}>
-                        <span className="fn-contact-icon" aria-hidden="true" />Call {PHONE.local}
-                    </a>
-                </li>
-                <li>
-                    <a className="fn-contact-row" href={PHONE.whatsapp} target="_blank" rel="noopener noreferrer">
-                        <span className="fn-contact-icon" aria-hidden="true" />WhatsApp {PHONE.local}
-                    </a>
-                </li>
-                <li>
-                    <a className="fn-contact-row" href={CASH_MENU}>
-                        <img className="fn-badge" src={icon('vodafone.svg')} alt="" />Vodafone Cash {DONATE.vodafoneCash}
-                    </a>
-                </li>
-                <li>
-                    <a className="fn-contact-row" href={DONATE.paypalUrl} target="_blank" rel="noopener noreferrer">
-                        <img className="fn-badge" src={icon('paypal.svg')} alt="" />PayPal
-                    </a>
-                </li>
+                {row(`tel:${PHONE.tel}`, 'phone.svg', `Call ${PHONE.local}`, false)}
+                {row(PHONE.whatsapp, 'whatsapp.png', `WhatsApp ${PHONE.local}`)}
+                {SOCIAL.map((s) => row(s.href, s.icon, s.label))}
+                {row(CASH_MENU, 'vodafone.svg', `Vodafone Cash ${DONATE.vodafoneCash}`, false)}
+                {row(DONATE.paypalUrl, 'paypal.svg', 'PayPal')}
             </ul>
-            <p className="fn-tools-count">Tapping Vodafone Cash opens the transfer menu; the number above is the one to send to.</p>
+            <p className="fn-tools-count">Tapping Vodafone Cash opens the transfer menu; the number on that line is the one to send to.</p>
         </div></main>
     </Shell>;
 }
