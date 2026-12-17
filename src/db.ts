@@ -211,6 +211,15 @@ export async function studentRecord(uid: string) {
     };
 }
 
+/* A one-time set-password link: made in the control room, redeemed on the site. */
+export async function makePasswordLink(uid: string): Promise<string | null> {
+    if (!REMOTE) return null;
+    return remote.makePasswordLink(uid);
+}
+export async function redeemPasswordLink(token: string, password: string): Promise<'ok' | 'bad' | 'short'> {
+    if (!REMOTE) return 'bad';
+    return remote.redeemPasswordLink(token, password);
+}
 /* premium codes */
 export const codes = () => read<PremiumCode[]>('codes', []);
 /* Kill a code that has not been used. The database decides whether this caller may: the

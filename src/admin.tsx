@@ -628,6 +628,17 @@ function StudentDesk({ u, onChange }: { u: db.User; onChange: () => void }) {
                     <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => { setPwStep(''); setPw(''); setPwMsg(''); }}>Cancel</button>
                 </div>
             </React.Fragment> : null}
+            <div className="fn-actions">
+                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={busy === 'link'} onClick={async () => {
+                    setPwMsg(''); setSent(''); setBusy('link');
+                    const token = await db.makePasswordLink(u.id);
+                    setBusy('');
+                    if (!token) { setPwMsg('The link could not be made. Try again.'); return; }
+                    const url = `${window.location.origin}${window.location.pathname}#/set-password?t=${encodeURIComponent(token)}`;
+                    setSent(`One-time link, good for 24 hours and one use. Send it to ${u.first || u.email}: ${url}`);
+                }}>{busy === 'link' ? 'Making...' : 'Make a one-time link'}</button>
+            </div>
+            <p className="fn-tools-count">A link works once and dies. Send it on WhatsApp; they open it and choose their own password, so you never see it.</p>
             {pwMsg ? <p className="fn-error" role="alert">{pwMsg}</p> : null}
         </div>
         {msg ? <p className="fn-error" role="alert">{msg}</p> : null}

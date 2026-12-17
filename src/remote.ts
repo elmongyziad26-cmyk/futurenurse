@@ -752,6 +752,27 @@ export async function sendToStudent(uid: string, body: string, kind: 'founder' |
     } catch (e) { warn('sendToStudent', e); return 'Could not send.'; }
 }
 
+/* ── a one-time set-password link ─────────────────────────
+   For when mail cannot be sent: the founder makes a link for one account and sends it
+   himself. The student opens it and chooses their own password; the link works once. */
+export async function makePasswordLink(uid: string, hours = 24): Promise<string | null> {
+    try {
+        const { data, error } = await (await sb()).rpc('admin_password_link', { p_uid: uid, p_hours: hours });
+        if (error) { warn('makePasswordLink', error); return null; }
+        return data ? String(data) : null;
+    } catch (e) { warn('makePasswordLink', e); return null; }
+}
+
+/* The visitor's side, no session needed. 'ok' | 'bad' | 'short'. */
+export async function redeemPasswordLink(token: string, password: string): Promise<'ok' | 'bad' | 'short'> {
+    try {
+        const { data, error } = await (await sb()).rpc('redeem_password_link', { p_token: token, p_password: password });
+        if (error) { warn('redeemPasswordLink', error); return 'bad'; }
+        const r = String(data || 'bad');
+        return r === 'ok' ? 'ok' : r === 'short' ? 'short' : 'bad';
+    } catch (e) { warn('redeemPasswordLink', e); return 'bad'; }
+}
+
 /* ── passwords ────────────────────────────────────────────
    A forgotten password is replaced, never read: only a hash is stored and nothing in this
    app can turn it back into words. Two ways out, both from the control room.

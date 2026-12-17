@@ -1617,6 +1617,47 @@ function FirstSignInPassword() {
     </React.Fragment>;
 }
 
+/* A one-time set-password link, for when mail cannot be sent. The founder makes it, sends it
+   himself, and the person opens it and chooses their own password. It works once, then it is
+   dead; nothing here ever sees the password except the database function that hashes it. */
+function LinkPasswordPage() {
+    const [pw, setPw] = React.useState(''); const [pw2, setPw2] = React.useState('');
+    const [msg, setMsg] = React.useState(''); const [busy, setBusy] = React.useState(false);
+    const [done, setDone] = React.useState(false);
+    const token = React.useMemo(() => {
+        const m = /[?&]t=([^&]+)/.exec(window.location.hash || '');
+        return m ? decodeURIComponent(m[1]) : '';
+    }, []);
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault(); setMsg('');
+        if (pw.length < 8) { setMsg('Use at least 8 characters.'); return; }
+        if (pw !== pw2) { setMsg('The two passwords do not match.'); return; }
+        setBusy(true);
+        const r = await db.redeemPasswordLink(token, pw);
+        setBusy(false);
+        if (r === 'short') { setMsg('Use at least 8 characters.'); return; }
+        if (r === 'bad') { setMsg('This link has already been used or has expired. Ask the founder for a new one.'); return; }
+        setDone(true);
+    };
+    return <React.Fragment>
+        <header className="fn-bar"><div className="fn-bar-inner">
+            <span className="fn-brand"><span className="fn-brand-name">Future Nurse</span><span className="fn-brand-sub">Nursing exam prep</span></span>
+        </div></header>
+        <main className="fn-main"><Head eyebrow="Your account" title={done ? 'Your password is set' : 'Choose your password'} sub={done ? undefined : 'This link works once. Pick a password you will remember, at least 8 characters.'} /><div className="fn-main-inner fn-narrow">
+            {done ? <div className="fn-empty">
+                <p>Your password is saved. Sign in with it from now on.</p>
+                <Link className="fn-btn" to="/login">Go to sign in</Link>
+            </div> : <form className="fn-form" onSubmit={submit}>
+                <label className="fn-field"><span>New password (8 or more characters)</span><input className="fn-input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required /></label>
+                <label className="fn-field"><span>Repeat it</span><input className="fn-input" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required /></label>
+                {msg ? <p className="fn-error" role="alert">{msg}</p> : null}
+                <button type="submit" className="fn-btn" disabled={busy || !token}>{busy ? 'Saving...' : 'Save my password'}</button>
+                {!token ? <p className="fn-error" role="alert">This link is missing its code. Ask the founder for a new one.</p> : null}
+            </form>}
+        </div></main>
+    </React.Fragment>;
+}
+
 /* Shown while the saved session is being picked back up, which happens on every reload
    and after every deploy. Nothing is drawn as "signed out" before that answer is in. */
 function Booting({ what }: { what: string }) {
@@ -1631,7 +1672,7 @@ function Gate({ children }: { children: React.ReactNode }) {
     /* a temporary password has to be replaced before the site opens */
     if (user && user.mustChangePw) return <FirstSignInPassword />;
     /* a visitor can open the files page and the contact page without an account */
-    const open = loc.pathname.indexOf('/files') === 0 || loc.pathname.indexOf('/contact') === 0 || loc.pathname.indexOf('/attempt') === 0;
+    const open = loc.pathname.indexOf('/files') === 0 || loc.pathname.indexOf('/contact') === 0 || loc.pathname.indexOf('/attempt') === 0 || loc.pathname.indexOf('/set-password') === 0;
     if (!__ADMIN__ && !user && !open) return <Landing />;
     return <React.Fragment>{children}</React.Fragment>;
 }
@@ -1703,6 +1744,7 @@ export function App() {
                 <Route path="/profile" element={<AreaProfile />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/set-password" element={<LinkPasswordPage />} />
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/certificate/:id" element={<NeedPremium><CertificatePage /></NeedPremium>} />
                 <Route path="/fundamentals" element={<FundPage />} />
