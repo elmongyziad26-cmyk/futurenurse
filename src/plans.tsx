@@ -78,7 +78,7 @@ export function Landing() {
                     {err ? <p className="fn-error" role="alert">{err}</p> : null}
                     <button type="submit" className="fn-btn fn-land-cta" disabled={busy}>{busy ? 'One moment...' : mode === 'up' ? 'Create account' : mode === 'forgot' ? 'Ask my teacher for the link' : 'Sign in'}</button>
                     {mode === 'up' ? <p className="fn-land-note">Your account is saved. Sign in with your email and password on any device.</p> : null}
-                    {mode === 'in' ? <button type="button" className="fn-land-alt" onClick={() => { setErr(''); setSent(false); setMode('forgot'); }}>Forgotten your password?</button> : null}
+                    {mode === 'in' ? <button type="button" className="fn-land-forgot" onClick={() => { setErr(''); setSent(false); setMode('forgot'); }}>Forgotten your password?</button> : null}
                 </form>}
                 {mode === 'forgot' ? null : <button type="button" className="fn-land-alt" onClick={() => { setMode(mode === 'up' ? 'in' : 'up'); setErr(''); }}>{mode === 'up' ? 'I already have an account' : 'Create an account instead'}</button>}
                 <p className="fn-land-files"><Link to="/files">Files from the videos</Link></p>
