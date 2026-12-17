@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Future Nurse | Nursing exam prep</title>
 <meta name="description" content="Nursing exam prep with the reason behind every option, a medical dictionary and a daily question." />
-<meta name="theme-color" content="#172B43" />
+<meta name="theme-color" content="#0A0F1C" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Future Nurse" />
 <meta property="og:title" content="Future Nurse | Nursing exam prep" />
@@ -17,9 +17,9 @@
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:image" content="https://elmongyziad26-cmyk.github.io/futurenurse/og.png" />
-<style>html,body{margin:0;background:#172B43;color:#FFFFFF}</style>
+<style>html,body{margin:0;background:#0A0F1C;color:#FFFFFF}</style>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <script type="module" crossorigin src="/futurenurse/ke7651238f0/assets/index-v4eMc6cs.js"></script>
+  <script type="module" crossorigin src="/futurenurse/ke7651238f0/assets/index-BadePps5.js"></script>
   <link rel="stylesheet" crossorigin href="/futurenurse/ke7651238f0/assets/index-BMODCZ9c.css">
 </head>
 <body>
@@ -38,10 +38,13 @@
     html, body { margin: 0; background: #0A0F1C; }
     /* the app's stylesheet paints body white; until the app is up, nothing behind the splash may be white */
     html:not(.fn-done) body { background: #0A0F1C !important; }
-    #root { opacity: 0; transition: opacity .3s ease; }
+    /* a hard cut, not a fade: the moment the app is ready the photo is gone and the app is
+       there in the same frame, so the screen never lingers half-visible over the splash */
+    #root { opacity: 0; }
     html.fn-app-in #root { opacity: 1; }
-    #fn-boot { position: fixed; inset: 0; z-index: 2147483000; background: #0A0F1C; box-shadow: 0 0 0 1px #0A0F1C inset; color: #fff; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; transition: transform .3s ease, opacity .3s ease; transform-origin: 50% 45%; }
-    #fn-boot.is-out { transform: scale(1.04); opacity: 0; }
+    #fn-boot { position: fixed; inset: 0; z-index: 2147483000; background: #0A0F1C; box-shadow: 0 0 0 1px #0A0F1C inset; color: #fff; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    /* one frame: the splash stops existing, no scale and no crossfade */
+    #fn-boot.is-out { display: none; }
     .fn-boot-photo { position: absolute; left: 0; right: 0; top: 0; height: 78%; overflow: hidden; background: #0A0F1C; }
     .fn-boot-photo picture { display: block; width: 100%; height: calc(100% + 2px); }
     .fn-boot-photo img { display: block; width: 100%; height: 100%; }
@@ -67,7 +70,7 @@
         .fn-boot-label { position: static; transform: none; margin-top: 12px; }
         .fn-boot-bar { position: static; transform: none; margin-top: 24px; width: 190px; }
     }
-    @media (prefers-reduced-motion: reduce) { .fn-boot-photo img { animation: none; } #fn-boot { transition: opacity .2s linear; } #fn-boot.is-out { transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .fn-boot-photo img { animation: none; } }
 </style>
 <script>
     /* Everything about the splash lives here: the rolling count, the bar, and the exit.
@@ -108,7 +111,7 @@
             document.documentElement.classList.add('fn-app-in');
             if (!boot) return;
             boot.classList.add('is-out');
-            window.setTimeout(function () { if (boot && boot.parentNode) boot.parentNode.removeChild(boot); document.documentElement.classList.add('fn-done'); }, 320);
+            window.setTimeout(function () { if (boot && boot.parentNode) boot.parentNode.removeChild(boot); document.documentElement.classList.add('fn-done'); }, 40);
         }
         function ready2go() {
             ready = true;
@@ -128,3 +131,5 @@
 <!-- fn-bank-after -->
 
 <!-- fn-bank-lazy -->
+
+<!-- fn-noblue -->
