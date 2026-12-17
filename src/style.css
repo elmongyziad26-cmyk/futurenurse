@@ -932,10 +932,10 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-tick { margin-left: 6px; font-size: 12px; letter-spacing: -2px; color: var(--fn-muted); }
 .fn-tick.is-seen { color: #2E7DF7; }
 /* the founder's messenger, floating in the control room */
-.fn-msg-btn { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--fn-navy); color: var(--fn-white); font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 10px 24px rgba(0,0,0,.28); }
+.fn-msg-btn { position: fixed; right: 16px; bottom: 16px; z-index: 80; width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--fn-navy); color: var(--fn-white); font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 10px 24px rgba(0,0,0,.28); }
 .fn-msg-btn.is-open { background: var(--fn-blue-2); }
 .fn-msg-badge { position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #B3261E; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
-.fn-msg-panel { position: fixed; z-index: 61; right: 12px; bottom: 80px; width: min(420px, calc(100vw - 24px)); max-height: min(70vh, 620px); display: flex; flex-direction: column; background: var(--fn-white); border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,.3); overflow: hidden; }
+.fn-msg-panel { position: fixed; z-index: 81; right: 12px; bottom: 80px; width: min(420px, calc(100vw - 24px)); max-height: min(70vh, 620px); display: flex; flex-direction: column; background: var(--fn-white); border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,.3); overflow: hidden; }
 .fn-msg-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: var(--fn-navy); color: var(--fn-white); }
 .fn-msg-title { flex: 1 1 auto; font-weight: 700; font-size: 15px; }
 .fn-msg-back, .fn-msg-close { border: 0; background: none; color: var(--fn-on-navy-2); font: inherit; font-size: 13px; cursor: pointer; padding: 4px 6px; }
