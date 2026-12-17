@@ -203,9 +203,9 @@ export async function allProgress() {
    the browser-only build has nothing to read, so it answers empty. */
 export async function studentRecord(uid: string) {
     if (REMOTE) return remote.studentRecord(uid);
-    const p = read<{ m: Record<string, '1' | '2'>; e: ExamRec[] }>(`progress.${uid}`, { m: {}, e: [] });
+    const p = read<{ m: Record<string, '1' | '2'>; c: Record<string, number>; e: ExamRec[] }>(`progress.${uid}`, { m: {}, c: {}, e: [] });
     return {
-        answers: Object.keys(p.m || {}).map((k) => ({ bank: 'premium', questionId: k, correct: p.m[k] === '2', at: 0 })),
+        answers: Object.keys(p.m || {}).map((k) => ({ bank: 'premium', questionId: k, correct: p.m[k] === '2', choice: typeof (p.c || {})[k] === 'number' ? (p.c || {})[k] : null, at: 0 })),
         exams: (p.e || []).map((x) => ({ takenAt: Date.parse(x.d), mode: x.mode, questions: x.n, correct: x.c, seconds: x.sec, timed: false })),
         certs: [], visits: [], code: null,
     };

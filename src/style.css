@@ -889,3 +889,17 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 
 /* unread badge on the round help button */
 .fn-wa-badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #E53935; color: #fff; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; border: 2px solid #fff; }
+
+/* the desk under a student in the control room: what they got wrong, a message, a prize */
+.fn-desk { display: grid; gap: 14px; margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--fn-soft); }
+.fn-desk-head { margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--fn-blue-2); }
+.fn-desk-box { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--fn-soft); border-radius: 12px; background: var(--fn-white); }
+.fn-ans { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.fn-ans li { display: grid; gap: 3px; padding: 0 0 10px; border-bottom: 1px solid var(--fn-soft); }
+.fn-ans li:last-child { padding-bottom: 0; border-bottom: 0; }
+.fn-ans-q { font-size: 14px; line-height: 1.4; color: var(--fn-ink); font-weight: 600; }
+.fn-ans-pick { font-size: 13px; line-height: 1.4; color: #9E2B25; }
+.fn-ans-right { font-size: 13px; line-height: 1.4; color: var(--fn-blue-2); }
+/* the label on a message that came from the control room */
+.fn-wa-tag { display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 999px; background: var(--fn-blue-wash); color: var(--fn-blue-2); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.fn-wa-tag.is-prize { background: #FDF3D7; color: #8A5B00; }

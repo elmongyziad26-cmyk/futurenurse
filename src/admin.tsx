@@ -443,6 +443,155 @@ function PremiumControls({ u, codes, setCodes, onChange }: { u: db.User; codes: 
     </React.Fragment>;
 }
 
+/* ── the desk under one student ───────────────────────────
+   What this student got wrong next to what they got right, a message the founder writes and
+   sends into their chat, and a prize: days of premium with the last day written out, which
+   also lands in the chat as a badge. Everything here reads the student's own rows; nothing
+   is guessed from this browser's copy. */
+function StudentDesk({ u, onChange }: { u: db.User; onChange: () => void }) {
+    const [rec, setRec] = React.useState<Awaited<ReturnType<typeof db.studentRecord>> | null>(null);
+    const [daily, setDaily] = React.useState<{ questionId: string; ok: boolean; day: string }[]>([]);
+    const [draft, setDraft] = React.useState('');
+    const [touched, setTouched] = React.useState(false);
+    const [note, setNote] = React.useState('');
+    const [days, setDays] = React.useState(0);
+    const [busy, setBusy] = React.useState('');
+    const [msg, setMsg] = React.useState('');
+    const [sent, setSent] = React.useState('');
+
+    /* a question's words come from the bank the site ships, matched by the id the answer was
+       saved under; the free area keeps its own bank, so both are looked in */
+    const findQ = React.useCallback((id: string) => {
+        const idx = QBYID[id];
+        if (idx !== undefined && Q[idx]) return Q[idx];
+        return FQ.find((x) => x.i === id);
+    }, []);
+
+    React.useEffect(() => {
+        let gone = false;
+        (async () => {
+            const [r, d] = await Promise.all([db.studentRecord(u.id), remote.studentDailyAnswers(u.id)]);
+            if (gone) return;
+            setRec(r); setDaily(d);
+        })();
+        return () => { gone = true; };
+    }, [u.id]);
+
+    const answers = rec ? rec.answers : [];
+    const right = answers.filter((a) => a.correct);
+    const wrong = answers.filter((a) => !a.correct).sort((a, b) => b.at - a.at);
+    const dailyWrong = daily.filter((d) => !d.ok);
+    const name = u.first || 'there';
+
+    const buildDraft = () => {
+        const total = answers.length;
+        const pct = total ? Math.round((right.length / total) * 100) : 0;
+        const lines = [total
+            ? `Hi ${name}. Here is where you stand in the question bank: ${total} answered, ${right.length} right (${pct}%).`
+            : `Hi ${name}. You have not answered a question yet. Start with the daily quiz: ten answers put you on the board.`];
+        if (wrong.length) {
+            lines.push(`${wrong.length} to fix:`);
+            wrong.slice(0, 5).forEach((w) => { const q = findQ(w.questionId); if (q) lines.push(`- ${q.s}`); });
+            lines.push('Open the question bank and practise those, then try the daily quiz again.');
+        } else if (total) {
+            lines.push('Nothing wrong so far. Keep the daily quiz going.');
+        }
+        return lines.join('\n');
+    };
+
+    const send = async () => {
+        setMsg(''); setSent('');
+        if (!draft.trim()) { setMsg('Write the message first.'); return; }
+        setBusy('send');
+        const problem = await remote.sendToStudent(u.id, draft);
+        setBusy('');
+        if (problem) { setMsg(`The message did not go: ${problem}`); return; }
+        setSent(`Sent to ${u.first || 'the student'}'s chat.`);
+        setTouched(false);
+    };
+
+    const prize = async () => {
+        setMsg(''); setSent('');
+        setBusy('prize');
+        const r = await remote.givePrize(u.id, days, note);
+        setBusy('');
+        if (r.problem || !r.until) { setMsg(`The prize did not go: ${r.problem || 'no answer from the database'}`); return; }
+        db.patchUser(u.id, { premium: true, premiumUntil: Date.parse(r.until) });
+        setDays(0); setNote('');
+        setSent(`Prize given. Premium runs to ${fmtDate(Date.parse(r.until))}, and the student has the badge in their chat.`);
+        onChange();
+    };
+
+    const endFor = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getTime(); };
+
+    return <div className="fn-desk">
+        {!rec ? <p className="fn-tools-count">Reading their answers...</p> : <React.Fragment>
+            <p className="fn-subject-meta">{answers.length === 0 ? 'No question-bank answers yet.' : `${answers.length} answered · ${right.length} right · ${wrong.length} wrong`}{daily.length ? ` · daily quiz: ${daily.filter((d) => d.ok).length} of ${daily.length} right` : ''}</p>
+            {wrong.length ? <div>
+                <p className="fn-desk-head">To fix</p>
+                <ul className="fn-ans">
+                    {wrong.slice(0, 6).map((w, i) => {
+                        const q = findQ(w.questionId);
+                        return <li key={`${w.questionId}-${i}`}>
+                            <span className="fn-ans-q">{q ? q.s : w.questionId}</span>
+                            {q ? <span className="fn-ans-pick">They picked {KEYS[w.choice === null || w.choice === undefined ? q.k : w.choice]}{w.choice !== null && w.choice !== undefined && q.o[w.choice] ? `: ${q.o[w.choice]}` : ''}</span> : null}
+                            {q ? <span className="fn-ans-right">Right: {KEYS[q.k]}: {q.o[q.k]}</span> : null}
+                        </li>;
+                    })}
+                </ul>
+                {wrong.length > 6 ? <p className="fn-tools-count">{wrong.length - 6} more wrong, newest first.</p> : null}
+            </div> : null}
+            {dailyWrong.length ? <div>
+                <p className="fn-desk-head">Wrong in the daily quiz</p>
+                <ul className="fn-ans">
+                    {dailyWrong.slice(0, 4).map((d, i) => {
+                        const q = findQ(d.questionId);
+                        return <li key={`${d.questionId}-${i}`}>
+                            <span className="fn-ans-q">{q ? q.s : d.questionId}</span>
+                            {q ? <span className="fn-ans-right">Right: {KEYS[q.k]}: {q.o[q.k]}</span> : null}
+                        </li>;
+                    })}
+                </ul>
+            </div> : null}
+            {right.length ? <div>
+                <p className="fn-desk-head">Right</p>
+                <ul className="fn-ans">
+                    {right.slice(0, 4).map((r0, i) => { const q = findQ(r0.questionId); return <li key={`${r0.questionId}-${i}`}><span className="fn-ans-q">{q ? q.s : r0.questionId}</span></li>; })}
+                </ul>
+                {right.length > 4 ? <p className="fn-tools-count">{right.length - 4} more right.</p> : null}
+            </div> : null}
+        </React.Fragment>}
+
+        <div className="fn-desk-box">
+            <p className="fn-desk-head">Message {u.first || 'this student'}</p>
+            <p className="fn-tools-count">It arrives in their chat, the same panel as the daily quiz announcement.</p>
+            <textarea className="fn-input fn-ta" rows={7} value={draft} placeholder="Write the message, or fill it from their numbers" aria-label={`Message to ${u.first || 'the student'}`} onChange={(e) => { setDraft(e.target.value); setTouched(true); }} />
+            <div className="fn-actions">
+                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={!rec} onClick={() => { setDraft(buildDraft()); setTouched(true); setSent(''); setMsg(''); }}>Fill from their progress</button>
+                <button type="button" className="fn-btn fn-btn-sm" disabled={busy === 'send' || !touched} onClick={send}>{busy === 'send' ? 'Sending...' : 'Send to their chat'}</button>
+            </div>
+        </div>
+
+        <div className="fn-desk-box">
+            <p className="fn-desk-head">Prize</p>
+            <p className="fn-tools-count">Days of premium, added on top of what they have, with the last day on their card and a badge in their chat.</p>
+            <div className="fn-actions">
+                {[7, 30, 90].map((n) => <button key={n} type="button" className={days === n ? 'fn-btn fn-btn-sm' : 'fn-btn fn-btn-sm fn-btn-line'} onClick={() => setDays(days === n ? 0 : n)}>{n} days</button>)}
+            </div>
+            {days ? <React.Fragment>
+                <label className="fn-field"><span>What it is for (optional, shown in their chat)</span><input className="fn-input" value={note} placeholder="Ten correct in a row" onChange={(e) => setNote(e.target.value)} /></label>
+                <p className="fn-tools-count">Give {u.first || 'this student'} {days} days? Premium runs to {fmtDate(endFor(days))}.</p>
+                <div className="fn-actions">
+                    <button type="button" className="fn-btn fn-btn-sm" disabled={busy === 'prize'} onClick={prize}>{busy === 'prize' ? 'Giving...' : `Yes, give ${days} days`}</button>
+                    <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setDays(0)}>Cancel</button>
+                </div>
+            </React.Fragment> : null}
+        </div>
+        {msg ? <p className="fn-error" role="alert">{msg}</p> : null}
+        {sent ? <p className="fn-made" role="status">{sent}</p> : null}
+    </div>;
+}
+
 function AdminStudents({ onChange }: { onChange: () => void }) {
     const [text, setText] = React.useState(''); const [open, setOpen] = React.useState<string | null>(null);
     const [record, setRecord] = React.useState<string | null>(null);
@@ -603,6 +752,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                     {open === u.id ? <div className="fn-invite-more">
                         {st.rows.length ? <ul className="fn-sw">{st.rows.map((r) => <li key={r.t}><div className="fn-sw-top"><span className="fn-sw-name">{r.t}</span><span className="fn-sw-n">{r.c} of {r.n}</span></div><Bar pct={r.pct} /></li>)}</ul> : <p className="fn-tools-count">No answers yet.</p>}
                         {st.p.e.length ? <ul className="fn-recent">{st.p.e.slice().reverse().map((e, i) => <li key={i}><span>{e.d} · {e.mode}</span><span>{e.c}/{e.n}</span></li>)}</ul> : null}
+                        <StudentDesk u={u} onChange={onChange} />
                     </div> : null}
                 </div>;
             })}

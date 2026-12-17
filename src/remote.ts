@@ -233,7 +233,7 @@ export async function allProgress(): Promise<AllProgress> {
 
 /* ── one student's record, for the control room ─────────── */
 export type StudentRecord = {
-    answers: { bank: string; questionId: string; correct: boolean; at: number }[];
+    answers: { bank: string; questionId: string; correct: boolean; choice: number | null; at: number }[];
     exams: { takenAt: number; mode: string; questions: number; correct: number; seconds: number; timed: boolean }[];
     certs: { id: string; name: string; mode: string; questions: number; correct: number; issuedAt: number }[];
     visits: { at: number; path: string }[];
@@ -245,7 +245,7 @@ export async function studentRecord(uid: string): Promise<StudentRecord> {
     try {
         const client = await sb();
         const [a, e, c, v, k] = await Promise.all([
-            client.from('answers').select('bank,question_id,correct,answered_at').eq('user_id', uid),
+            client.from('answers').select('bank,question_id,correct,choice,answered_at').eq('user_id', uid),
             client.from('exams').select('taken_at,mode,questions,correct,seconds,timed').eq('user_id', uid).order('taken_at'),
             client.from('certificates').select('id,name,mode,questions,correct,issued_at').eq('user_id', uid).order('issued_at'),
             client.from('visits').select('at,path').eq('user_id', uid).order('at'),
@@ -258,7 +258,7 @@ export async function studentRecord(uid: string): Promise<StudentRecord> {
         if (k.error) warn('studentRecord code', k.error);
         const row = (k.data || [])[0] as { code: string; used_at: string | null } | undefined;
         return {
-            answers: (a.data || []).map((r: { bank: string; question_id: string; correct: boolean; answered_at: string }) => ({ bank: r.bank, questionId: r.question_id, correct: r.correct, at: Date.parse(r.answered_at) })),
+            answers: (a.data || []).map((r: { bank: string; question_id: string; correct: boolean; choice: number | null; answered_at: string }) => ({ bank: r.bank, questionId: r.question_id, correct: r.correct, choice: typeof r.choice === 'number' ? r.choice : null, at: Date.parse(r.answered_at) })),
             exams: (e.data || []).map((r: { taken_at: string; mode: string; questions: number; correct: number; seconds: number; timed: boolean }) => ({ takenAt: Date.parse(r.taken_at), mode: r.mode, questions: r.questions, correct: r.correct, seconds: r.seconds, timed: r.timed })),
             certs: (c.data || []).map((r: { id: string; name: string; mode: string; questions: number; correct: number; issued_at: string }) => ({ id: r.id, name: r.name, mode: r.mode, questions: r.questions, correct: r.correct, issuedAt: Date.parse(r.issued_at) })),
             visits: (v.data || []).map((r: { at: string; path: string }) => ({ at: Date.parse(r.at), path: r.path })),
@@ -731,6 +731,40 @@ export async function removePushSubscription(uid: string): Promise<void> {
    control room reads this one call instead: names, emails and the week's numbers together,
    in the same order as the board. Admin only, checked in the database. */
 export type AdminStudent = { id: string; firstName: string; familyName: string; email: string; premium: boolean; premiumUntil: number | null; createdAt: number; answered7: number; correct7: number; lastActive: number };
+
+/* ── the founder's desk: one message, and a prize ─────────
+   A message from the control room lands in that student's own chat, the same panel as the
+   broadcasts and the daily quiz announcement. The database lets an admin write a row for
+   someone else, and the insert is what the push sender listens to. */
+export async function sendToStudent(uid: string, body: string, kind: 'founder' | 'prize' = 'founder'): Promise<string | null> {
+    try {
+        const text = body.trim();
+        if (!text) return 'Write something first.';
+        const { error } = await (await sb()).from('chat_messages').insert({ user_id: uid, direction: 'in', kind, body: text });
+        if (error) return error.message;
+        return null;
+    } catch (e) { warn('sendToStudent', e); return 'Could not send.'; }
+}
+
+/* A prize is days of premium plus the same news in the chat as a badge, in one call in the
+   database, so the days and the message can never come apart. Returns the last day. */
+export async function givePrize(uid: string, days: number, note: string): Promise<{ until: string | null; problem: string | null }> {
+    try {
+        const { data, error } = await (await sb()).rpc('admin_give_prize', { p_uid: uid, p_days: days, p_note: note });
+        if (error) return { until: null, problem: error.message };
+        return { until: data ? String(data) : null, problem: null };
+    } catch (e) { warn('givePrize', e); return { until: null, problem: 'Could not give the prize.' }; }
+}
+
+/* The daily quiz answers of one student, so the founder sees what they got wrong there too.
+   Admin only, checked in the database. */
+export async function studentDailyAnswers(uid: string): Promise<{ questionId: string; ok: boolean; day: string }[]> {
+    try {
+        const { data, error } = await (await sb()).from('daily_answers').select('question_id,ok,day').eq('user_id', uid).order('answered_at', { ascending: false }).limit(200);
+        if (error) { warn('studentDailyAnswers', error); return []; }
+        return (data || []).map((r: { question_id: string; ok: boolean; day: string }) => ({ questionId: r.question_id, ok: r.ok, day: r.day }));
+    } catch (e) { warn('studentDailyAnswers', e); return []; }
+}
 
 export async function pullStudents(): Promise<AdminStudent[] | null> {
     try {

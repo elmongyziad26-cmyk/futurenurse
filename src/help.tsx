@@ -11,7 +11,7 @@ import * as db from './db';
    sends the student to the row on the plans page where the number lives. */
 
 type Help = { id: string; q: string; short: string; a: React.ReactNode };
-type Turn = { id: string; me: boolean; body: React.ReactNode; at?: number };
+type Turn = { id: string; me: boolean; body: React.ReactNode; at?: number; kind?: string; label?: string };
 
 const ANSWERS: Help[] = [
     {
@@ -107,9 +107,13 @@ export function HelpDock() {
        were gone shows as unread on the button. */
     const load = React.useCallback(async (mark: boolean) => {
         const { turns: rows, lastRead } = await db.chatLoad();
+        /* A message from the control room carries its own label, and a prize carries a badge,
+           so a student can tell the founder's words from the site's own answers. */
         const shown = rows.map((r) => {
             const help = r.helpId ? ANSWERS.find((h) => h.id === r.helpId) : undefined;
-            return { id: r.id, me: r.me, at: r.at, body: help ? help.a : <p>{r.body}</p> } as Turn;
+            const label = r.kind === 'prize' ? 'Prize' : r.kind === 'founder' ? 'From your teacher' : '';
+            const lines = String(r.body || '').split('\n');
+            return { id: r.id, me: r.me, at: r.at, kind: r.kind, label, body: help ? help.a : <React.Fragment>{lines.map((ln, i) => <p key={i}>{ln}</p>)}</React.Fragment> } as Turn;
         });
         setTurns(shown);
         setUnread(rows.filter((r) => !r.me && r.at > lastRead).length);
@@ -163,7 +167,10 @@ export function HelpDock() {
                 <div className="fn-wa-body" ref={bodyRef}>
                     <div className="fn-wa-msg is-in"><div className="fn-wa-bubble">{HELLO}</div></div>
                     {turns.map((t) => <div key={t.id} className={`fn-wa-msg ${t.me ? 'is-me' : 'is-in'}`}>
-                        <div className="fn-wa-bubble">{t.me ? <p>{t.body}</p> : t.body}</div>
+                        <div className="fn-wa-bubble">{t.me ? <p>{t.body}</p> : <React.Fragment>
+                            {t.label ? <span className={`fn-wa-tag${t.kind === 'prize' ? ' is-prize' : ''}`}>{t.label}</span> : null}
+                            {t.body}
+                        </React.Fragment>}</div>
                     </div>)}
                 </div>
                 <div className="fn-wa-chips" role="group" aria-label="Questions">
