@@ -107,7 +107,9 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-subject-ar { margin: 0; color: var(--fn-muted); font-size: 14px; }
 .fn-subject-meta { margin: 6px 0 0; color: var(--fn-muted); font-size: 13px; }
 .fn-subject-prog { display: grid; gap: 6px; margin-top: 8px; font-size: 12.5px; color: var(--fn-muted); }
-.fn-subject-actions { display: flex; gap: 8px; margin-top: 14px; }
+.fn-subject-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+/* the premium confirmation names the student, so its sentence takes a row of its own on a phone */
+.fn-subject-actions > .fn-tools-count { flex: 1 0 100%; margin: 0; }
 
 .fn-meter { height: 8px; background: var(--fn-soft); border-radius: 999px; overflow: hidden; }
 .fn-meter span { display: block; height: 100%; background: var(--fn-blue); border-radius: 999px; }
@@ -480,8 +482,9 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 
 /* premium codes: the code that was just made, and a way to get it out */
 .fn-made { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; margin: 12px 0 4px; padding: 12px 14px; border-radius: 12px; background: var(--fn-blue-wash); border: 1px solid var(--fn-blue); font-size: 14px; }
-.fn-codes li { align-items: center; gap: 8px; }
-.fn-codeside { display: inline-flex; align-items: center; gap: 8px; }
+.fn-codes li { align-items: center; gap: 8px; flex-wrap: wrap; }
+.fn-codeside { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.fn-codeside .fn-linkbtn { overflow-wrap: anywhere; text-align: left; }
 .fn-copy { flex: none; }
 .fn-invitecard { flex-wrap: wrap; }
 
