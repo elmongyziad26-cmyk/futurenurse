@@ -233,17 +233,32 @@ function StudentRecordView({ uid, onBack }: { uid: string; onBack: () => void })
     const [rec, setRec] = React.useState<Rec | null>(null);
     React.useEffect(() => { let gone = false; db.studentRecord(uid).then((r) => { if (!gone) setRec(r); }); return () => { gone = true; }; }, [uid]);
 
-    const topicOf = (bank: string, qid: string) => {
-        if (bank === 'fundamentals') { const q = FQ.find((x) => x.i === qid); return q ? q.t : 'Fundamentals'; }
-        const i = QBYID[qid];
-        return i === undefined ? 'Other' : Q[i].t;
+    /* The database stores question_id as text; the free bank's ids are numbers in the app,
+       so both sides are compared as text. A question that cannot be placed is left out
+       rather than guessed into another subject: a topic appears only when a question in
+       that topic was really answered. */
+    const topicOf = (bank: string, qid: string): string => {
+        const id = String(qid);
+        if (bank === 'fundamentals') {
+            const q = FQ.find((x) => String(x.i) === id);
+            return q ? q.t : '';
+        }
+        const i = QBYID[id];
+        return i === undefined ? '' : Q[i].t;
     };
     const answers = rec ? rec.answers : [];
     const right = answers.filter((a) => a.correct).length;
     const wrong = answers.length - right;
     const acc = answers.length ? Math.round((right / answers.length) * 100) : 0;
     const byTopic: Record<string, { n: number; r: number }> = {};
-    answers.forEach((a) => { const t = topicOf(a.bank, a.questionId); byTopic[t] = byTopic[t] || { n: 0, r: 0 }; byTopic[t].n += 1; if (a.correct) byTopic[t].r += 1; });
+    let unplaced = 0;
+    answers.forEach((a) => {
+        const t = topicOf(a.bank, a.questionId);
+        if (!t) { unplaced += 1; return; }
+        byTopic[t] = byTopic[t] || { n: 0, r: 0 };
+        byTopic[t].n += 1;
+        if (a.correct) byTopic[t].r += 1;
+    });
     const topics = Object.keys(byTopic).map((t) => ({ t, n: byTopic[t].n, r: byTopic[t].r, acc: Math.round((byTopic[t].r / byTopic[t].n) * 100) })).sort((a, b) => a.acc - b.acc || b.n - a.n);
     const lastVisit = rec && rec.visits.length ? rec.visits[rec.visits.length - 1].at : 0;
     const examAvg = rec && rec.exams.length ? Math.round((rec.exams.reduce((s, e) => s + (e.questions ? e.correct / e.questions : 0), 0) / rec.exams.length) * 100) : 0;
@@ -273,6 +288,7 @@ function StudentRecordView({ uid, onBack }: { uid: string; onBack: () => void })
             {topics.length === 0 ? <p className="fn-tools-count">No answers yet, so nothing to split.</p> : <ul className="fn-recent fn-record">
                 {topics.map((t) => <li key={t.t}><span>{t.t}</span><span>{t.r} of {t.n} right · {t.acc}%</span></li>)}
             </ul>}
+            {unplaced ? <p className="fn-tools-count">{unplaced} answer{unplaced === 1 ? '' : 's'} could not be placed in a topic and {unplaced === 1 ? 'is' : 'are'} not shown above.</p> : null}
 
             <h3 className="fn-h3 fn-tight">Exams</h3>
             {rec.exams.length === 0 ? <p className="fn-tools-count">No exams taken.</p> : <ul className="fn-recent fn-record">
