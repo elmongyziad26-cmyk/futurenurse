@@ -808,6 +808,7 @@ function ExamPage() {
                     <button type="button" className="fn-btn" onClick={() => { setDone(null); }}>New exam</button>
                     <Link className="fn-btn fn-btn-line" to="/progress">See progress</Link>
                 </div>
+                <AttemptButton title={r.label} items={r.idxs.map((idx, k) => itemOf(Q[idx], r.answers[k] === undefined ? -1 : r.answers[k]))} />
                 <CertButton mode={r.label} c={correct} n={total} />
                 <h2 className="fn-h3">Review</h2>
                 <label className="fn-check"><input type="checkbox" checked={wrongOnly} onChange={(e) => setWrongOnly(e.target.checked)} /> Show only the ones I got wrong or skipped</label>
@@ -1327,7 +1328,7 @@ function AttemptButton({ title, items }: { title: string; items: import('./attem
         saveAttempt({ title, when: Date.now(), name: user ? `${user.first} ${user.family}`.trim() : 'Student', items });
         nav('/attempt');
     };
-    return <div className="fn-actions"><button type="button" className="fn-btn" onClick={make}>Save this attempt as a PDF</button></div>;
+    return <div className="fn-actions"><button type="button" className="fn-btn" onClick={make}>Download the PDF of this attempt</button></div>;
 }
 
 function AttemptPage() {
@@ -1340,7 +1341,7 @@ function AttemptPage() {
     const mistakes = a.items.filter((i) => i.chosen !== i.correct);
     return <div className="fn-sheet">
         <div className="fn-sheet-actions">
-            <button type="button" className="fn-btn fn-btn-sm" onClick={() => window.print()}>Print or save as PDF</button>
+            <button type="button" className="fn-btn fn-btn-sm" onClick={() => window.print()}>Download the PDF</button>
             <Link className="fn-filerow-a" to="/fundamentals">Back to the topics</Link>
         </div>
         <header className="fn-sheet-head">
@@ -1350,6 +1351,7 @@ function AttemptPage() {
         </header>
         <section className="fn-sheet-sum">
             <p><strong>{pct}%</strong> · {right} right · {wrong} wrong · {a.items.length} questions</p>
+            <p className="fn-tools-count">Free for everyone, with or without an account. On a phone the print sheet offers Save to Files, which keeps it as a PDF.</p>
         </section>
         <ol className="fn-sheet-list">
             {a.items.map((it, n) => <li key={n} className="fn-sheet-q">

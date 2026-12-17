@@ -954,3 +954,25 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-msg-row { padding-right: 76px; }
 .fn-wait { display: grid; gap: 10px; }
 .fn-wait-line { margin: 0; font-size: 15px; color: var(--fn-ink); }
+/* ── the language picker, above the translate button, on every student screen ── */
+.fn-langbar { background: var(--fn-white); border-bottom: 1px solid var(--fn-soft); }
+.fn-langbar-in { max-width: var(--fn-max); margin: 0 auto; padding: 8px 16px; display: flex; align-items: center; gap: 8px; }
+.fn-lang-pick { display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border: 1px solid var(--fn-soft); border-radius: 999px; background: var(--fn-white); font: inherit; font-size: 13.5px; color: var(--fn-ink); cursor: pointer; }
+.fn-lang-globe { display: inline-flex; color: var(--fn-muted); }
+.fn-lang-now { font-weight: 600; }
+.fn-lang-chev { color: var(--fn-muted); font-size: 10px; }
+.fn-lang-go { margin-left: auto; padding: 8px 13px; border-radius: 999px; border: 1px solid var(--fn-blue); background: var(--fn-blue); color: var(--fn-white); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.fn-lang-go[disabled] { opacity: .45; cursor: default; }
+.fn-lang-sheet { position: fixed; inset: 0; z-index: 90; background: rgba(23,43,67,.45); display: flex; align-items: flex-end; }
+.fn-lang-sheet-in { width: 100%; max-width: 520px; margin: 0 auto; padding: 16px 16px 20px; background: var(--fn-white); border-radius: 16px 16px 0 0; max-height: 82vh; overflow: auto; }
+.fn-lang-head { margin: 0; font-size: 17px; font-weight: 700; color: var(--fn-ink); }
+.fn-lang-sub { margin: 4px 0 10px; font-size: 13px; color: var(--fn-muted); }
+.fn-lang-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 4px; border: 0; border-bottom: 1px solid #EDF1F5; background: none; font: inherit; text-align: left; cursor: pointer; }
+.fn-lang-native { font-size: 15px; font-weight: 600; color: var(--fn-ink); }
+.fn-lang-row.is-on .fn-lang-native { color: var(--fn-blue-2); }
+.fn-lang-tag { padding: 2px 9px; border-radius: 999px; background: #E8F0F7; color: var(--fn-blue-2); font-size: 11px; font-weight: 700; }
+.fn-lang-eng { margin-left: auto; font-size: 12.5px; color: var(--fn-muted); }
+.fn-lang-close { width: 100%; margin-top: 12px; }
+/* Google's own banner sits above the page once it translates; the picker is the control. */
+.goog-te-banner-frame, .skiptranslate iframe { display: none !important; }
+body { top: 0 !important; }

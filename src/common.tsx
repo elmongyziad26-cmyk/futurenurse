@@ -1,4 +1,5 @@
 import React from 'react';
+import { LangBar } from './lang';
 import { Link, NavLink } from './files';
 import * as db from './db';
 import { loadFundamentals, seedFundamentalsIfEmpty } from './seed';
@@ -173,6 +174,8 @@ function Shell({ children }: { children: React.ReactNode }) {
                 </nav>
             </div>
         </header>
+        {/* the language picker above the translate button, on every student screen */}
+        {__ADMIN__ ? null : <LangBar />}
         {children}
         {/* The student help sheet belongs to the site students use. The founder build leaves it out. */}
         {__ADMIN__ ? null : <HelpDock />}
