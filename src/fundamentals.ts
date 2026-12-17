@@ -86,19 +86,23 @@ export let FTOPICS: FTopic[] = [];
 let order: FTopic[] = [];
 let byId: Record<string, FTopic> = {};
 let byName: Record<string, FTopic> = {};
+/* The topic id exactly as the questions spell it (asepsis_infection_control), before it is
+   turned into a url-safe slug. A question carries the id, not the label, so this is how it
+   finds its topic and keeps the readable name instead of showing the raw key. */
+let byRaw: Record<string, FTopic> = {};
 let source: 'bundled' | 'remote' = 'bundled';
 
 function topicFor(v: any, label?: any): FTopic {
     const s = String(v || '').trim();
     const named = String(label || '').trim();
     if (named) {
-        const hit = byId[s.toLowerCase()] || byName[named.toLowerCase()];
+        const hit = byRaw[s.toLowerCase()] || byId[s.toLowerCase()] || byName[named.toLowerCase()];
         if (hit) { if (!hit.name || hit.name === hit.id) hit.name = named; return hit; }
         const made: FTopic = { id: s.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: named, ar: '', n: 0, easy: 0, medium: 0, hard: 0 };
         byId[made.id] = made; byName[made.name.toLowerCase()] = made; order.push(made);
         return made;
     }
-    const hit = byId[s.toLowerCase()] || byName[s.toLowerCase()];
+    const hit = byRaw[s.toLowerCase()] || byId[s.toLowerCase()] || byName[s.toLowerCase()];
     if (hit) return hit;
     const made: FTopic = { id: s.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: s || 'Fundamentals', ar: '', n: 0, easy: 0, medium: 0, hard: 0 };
     byId[made.id] = made; byName[made.name.toLowerCase()] = made; order.push(made);
@@ -116,8 +120,12 @@ function build(raw: unknown): void {
         ar: String(t.ar || t.label_ar || ''),
         n: 0, easy: 0, medium: 0, hard: 0,
     }));
-    byId = {}; byName = {};
-    order.forEach((t) => { byId[t.id] = t; byName[t.name.toLowerCase()] = t; });
+    byId = {}; byName = {}; byRaw = {};
+    order.forEach((t, i) => {
+        byId[t.id] = t; byName[t.name.toLowerCase()] = t;
+        const raw = String(rawTopics[i] && (rawTopics[i].key || rawTopics[i].id) || '').toLowerCase();
+        if (raw) byRaw[raw] = t;
+    });
 
     const list: BankQ[] = [];
     rawQs.forEach((q, idx) => {
