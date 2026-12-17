@@ -183,10 +183,10 @@ export async function pushCert(cert: Cert): Promise<void> {
 /* ── premium codes ──────────────────────────────────────── */
 export async function pullCodes(): Promise<PremiumCode[]> {
     try {
-        const { data, error } = await (await sb()).from('premium_codes').select('code,created_at,used_by,used_at');
+        const { data, error } = await (await sb()).from('premium_codes').select('code,created_at,used_by,used_at,revoked');
         if (error) { warn('pullCodes', error); return []; }
-        return (data || []).map((r: { code: string; created_at: string; used_by: string | null; used_at: string | null }) => ({
-            code: r.code, createdAt: Date.parse(r.created_at), usedBy: r.used_by || undefined, usedAt: r.used_at ? Date.parse(r.used_at) : undefined,
+        return (data || []).map((r: { code: string; created_at: string; used_by: string | null; used_at: string | null; revoked: boolean | null }) => ({
+            code: r.code, createdAt: Date.parse(r.created_at), usedBy: r.used_by || undefined, usedAt: r.used_at ? Date.parse(r.used_at) : undefined, revoked: !!r.revoked,
         }));
     } catch (e) { warn('pullCodes', e); return []; }
 }
@@ -198,6 +198,16 @@ export async function redeem(code: string): Promise<'ok' | 'invalid' | 'used'> {
         const r = String(data || 'invalid');
         return r === 'ok' ? 'ok' : r === 'used' ? 'used' : 'invalid';
     } catch (e) { warn('redeem', e); return 'invalid'; }
+}
+
+/* Mark a code dead. The row stays, so the founder can see what happened. Only the founder
+   can do this: the database policy on premium_codes allows the update for an admin alone. */
+export async function revokeCode(code: string): Promise<boolean> {
+    try {
+        const { error } = await (await sb()).from('premium_codes').update({ revoked: true }).eq('code', code.trim().toUpperCase());
+        if (error) { warn('revokeCode', error); return false; }
+        return true;
+    } catch (e) { warn('revokeCode', e); return false; }
 }
 
 export async function makeCode(note = ''): Promise<string | null> {

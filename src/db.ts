@@ -13,7 +13,7 @@ export { REMOTE };
    Every call goes through this one file, so the real backend (see supabase/schema.sql) replaces this file only. */
 export type Role = 'student' | 'admin';
 export type User = { id: string; first: string; family: string; email: string; salt: string; hash: string; role: Role; premium: boolean; code: string; createdAt: number; premiumAt?: number; demo?: boolean };
-export type PremiumCode = { code: string; createdAt: number; usedBy?: string; usedAt?: number };
+export type PremiumCode = { code: string; createdAt: number; usedBy?: string; usedAt?: number; revoked?: boolean };
 export type PremiumRequest = { id: string; userId: string; email: string; note: string; status: 'new' | 'done'; code: string; createdAt: number; handledAt?: number };
 export type Visit = { t: number; v: string; u?: string; p: string };
 export type ExamRec = { d: string; n: number; c: number; sec: number; mode: string };
@@ -173,6 +173,19 @@ export function patchUser(id: string, patch: Partial<User>) {
 
 /* premium codes */
 export const codes = () => read<PremiumCode[]>('codes', []);
+/* Kill a code that has not been used. The database decides whether this caller may: the
+   admin policy on premium_codes is the founder's, so a student's browser cannot do it. */
+export async function revokeCode(code: string): Promise<boolean> {
+    if (REMOTE) {
+        const done = await remote.revokeCode(code);
+        if (done) saveCodes(codes().map((c) => (c.code === code ? { ...c, revoked: true } : c)));
+        return done;
+    }
+    const list = codes(); const c = list.find((x) => x.code === code);
+    if (!c || c.usedBy) return false;
+    saveCodes(list.map((x) => (x === c ? { ...x, revoked: true } : x)));
+    return true;
+}
 export const saveCodes = (c: PremiumCode[]) => write('codes', c);
 export async function redeemCode(userId: string, code: string): Promise<'ok' | 'invalid' | 'used'> {
     if (REMOTE) {

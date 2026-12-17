@@ -205,12 +205,14 @@ function PremiumRequestsCard({ onChange }: { onChange: () => void }) {
 
 function AdminStudents({ onChange }: { onChange: () => void }) {
     const [text, setText] = React.useState(''); const [open, setOpen] = React.useState<string | null>(null);
+    const [confirm, setConfirm] = React.useState('');
     const us = db.users().filter((u) => u.role === 'student').sort((a, b) => b.createdAt - a.createdAt);
     const term = text.trim().toLowerCase();
     const list = us.filter((u) => !term || `${u.first} ${u.family} ${u.email}`.toLowerCase().indexOf(term) !== -1);
     const [codes, setCodes] = React.useState(db.codes());
     const [made, setMade] = React.useState('');
     const [busy, setBusy] = React.useState(false);
+    const [revoking, setRevoking] = React.useState('');
     const [msg, setMsg] = React.useState('');
     /* The code has to live in the database, or a student on another phone cannot redeem it:
        the database is what their account checks. Only the browser-only build keeps it local. */
@@ -242,7 +244,16 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                 <CopyButton text={made} label="Copy code" />
             </div> : null}
             {codes.length === 0 ? <p className="fn-tools-count">No codes yet. Tap "Make a new code" and one appears here.</p> : null}
-            {codes.length ? <ul className="fn-recent fn-codes">{codes.slice(0, 8).map((c) => <li key={c.code}><span className="fn-code">{c.code}</span><span className="fn-codeside"><span>{c.usedBy ? `used ${fmtDate(c.usedAt || 0)}` : 'not used'}</span><CopyButton text={c.code} /></span></li>)}</ul> : null}
+            {codes.length ? <ul className="fn-recent fn-codes">{codes.slice(0, 8).map((c) => <li key={c.code}>
+                <span className="fn-code">{c.code}</span>
+                <span className="fn-codeside">
+                    <span>{c.revoked ? 'revoked' : c.usedBy ? `used ${fmtDate(c.usedAt || 0)}` : 'not used'}</span>
+                    {c.usedBy ? <span className="fn-tools-count">A used code cannot be revoked.</span>
+                        : c.revoked ? null
+                            : <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={revoking === c.code} onClick={async () => { setRevoking(c.code); const done = await db.revokeCode(c.code); setRevoking(''); if (!done) setMsg('That code could not be revoked. Try again.'); else setCodes(db.codes()); }}>{revoking === c.code ? 'Revoking...' : 'Revoke'}</button>}
+                    <CopyButton text={c.code} />
+                </span>
+            </li>)}</ul> : null}
             <p className="fn-tools-count">{db.REMOTE ? 'The code is saved in the database, so the student can redeem it on their own phone.' : 'In this demo a code only works in the same browser it was made in. The database makes codes work on any phone.'}</p>
         </div>
         <div className="fn-tools"><input className="fn-input" type="search" placeholder="Search students by name or email" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search students" /><p className="fn-tools-count">{list.length} student{list.length === 1 ? '' : 's'}</p></div>
@@ -258,7 +269,13 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                     <div className="fn-invitecard"><span className="fn-invitecard-l">Invitation card</span><span className="fn-code">{u.code}</span><CopyButton text={u.code} /></div>
                     <p className="fn-subject-meta">{st.answered} answered · {st.acc}% right · {st.p.e.length} exam{st.p.e.length === 1 ? '' : 's'}{st.weakest ? ` · weakest: ${st.weakest.t}` : ''}</p>
                     <div className="fn-subject-actions">
-                        {u.premium ? <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => { db.patchUser(u.id, { premium: false }); onChange(); }}>Revoke premium</button>
+                        {u.premium ? (confirm === u.id
+                            ? <React.Fragment>
+                                <span className="fn-tools-count">Remove premium from {u.first}? Their progress stays.</span>
+                                <button type="button" className="fn-btn fn-btn-sm" onClick={() => { setConfirm(''); db.patchUser(u.id, { premium: false }); onChange(); }}>Yes, remove it</button>
+                                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setConfirm('')}>Keep premium</button>
+                            </React.Fragment>
+                            : <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setConfirm(u.id)}>Remove premium</button>)
                             : <button type="button" className="fn-btn fn-btn-sm" onClick={() => { db.patchUser(u.id, { premium: true, premiumAt: Date.now() }); onChange(); }}>Grant premium</button>}
                         <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setOpen(open === u.id ? null : u.id)}>{open === u.id ? 'Hide progress' : 'Progress'}</button>
                     </div>
