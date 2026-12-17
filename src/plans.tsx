@@ -4,6 +4,7 @@ import * as db from './db';
 import { Q, TOPICS } from './data';
 import { FCOUNT } from './fundamentals';
 import { useAuth, usePremium, EMAIL_RE, Shell, SiteFooter } from './common';
+import { HelpDock } from './help';
 import { ADMIN_ROLE } from './flags';
 import { PRICE, PAY, WAYS, TIER_FREE, TIER_FREE_LOCKED, TIER_PREMIUM } from './offer';
 
@@ -82,6 +83,7 @@ export function Landing() {
             </div>
         </main>
         <SiteFooter />
+        {__ADMIN__ ? null : <HelpDock />}
     </React.Fragment>;
 }
 
