@@ -23,7 +23,9 @@ const previewRoute = () => window.location.hash.indexOf('#/preview') === 0;
 
 function mounted() {
     const el = document.getElementById('fn-boot');
-    if (el) el.classList.add('is-done');
+    if (!el) return;
+    el.classList.add('is-out');
+    window.setTimeout(() => el.classList.add('is-done'), 220);
 }
 
 async function start() {
