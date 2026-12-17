@@ -419,3 +419,32 @@ revoke all on function public.leaderboard() from anon;
 
 -- ── make yourself the admin, once, after you sign up normally ──
 -- update public.profiles set role = 'admin' where id = (select id from auth.users where email = 'YOUR-EMAIL');
+
+/* ── premium requests ──────────────────────────────────────
+   A student asks for premium from the premium page; the founder answers in the control
+   room. A student can create their own request and read their own. Only the founder can
+   read every request or change one. Making a code stores it on the row and leaves the
+   request open; the founder closes it with status 'done' after sending the code. */
+create table if not exists public.premium_requests (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users (id) on delete cascade,
+    email text not null,
+    note text,
+    status text not null default 'new' check (status in ('new', 'done')),
+    code text,
+    created_at timestamptz not null default now(),
+    handled_at timestamptz
+);
+create index if not exists premium_requests_created on public.premium_requests (created_at desc);
+alter table public.premium_requests enable row level security;
+drop policy if exists "own premium request insert" on public.premium_requests;
+create policy "own premium request insert" on public.premium_requests
+    for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists "premium request read" on public.premium_requests;
+create policy "premium request read" on public.premium_requests
+    for select to authenticated using (user_id = auth.uid() or public.is_admin());
+drop policy if exists "founder handles premium requests" on public.premium_requests;
+create policy "founder handles premium requests" on public.premium_requests
+    for update to authenticated using (public.is_admin()) with check (public.is_admin());
+revoke all on public.premium_requests from anon;
+grant select, insert, update on public.premium_requests to authenticated;

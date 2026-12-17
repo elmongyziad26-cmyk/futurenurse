@@ -115,8 +115,21 @@ export function PlanPage() {
     const auth = useAuth(); const nav = useNavigate();
     const { user } = auth;
     const [code, setCode] = React.useState(''); const [msg, setMsg] = React.useState(''); const [bad, setBad] = React.useState(false);
+    const [ask, setAsk] = React.useState({ email: user ? user.email : '', note: '' });
+    const [askErr, setAskErr] = React.useState(''); const [asking, setAsking] = React.useState(false);
     const premium = usePremium();
     if (!user) return <Landing />;
+    /* A request already sent: the page says where it stands and nothing more. */
+    const asked = db.myRequest(user.id);
+    const askForPremium = async () => {
+        setAskErr('');
+        if (!EMAIL_RE.test(ask.email.trim())) { setAskErr('Enter the email address the code should go to.'); return; }
+        setAsking(true);
+        const err = await db.askForPremium(user.id, ask.email, ask.note);
+        setAsking(false);
+        if (err) setAskErr(err);
+        else setAsk({ ...ask, note: '' });
+    };
     const redeem = async () => {
         const r = await auth.redeem(code);
         if (r === 'ok') { setBad(false); setMsg('Premium is on.'); window.setTimeout(() => nav('/'), 700); }
@@ -143,6 +156,17 @@ export function PlanPage() {
             <div className="fn-card fn-pricecard">
                 <p className="fn-price-line"><strong>{PREMIUM_PRICE.month} {PREMIUM_PRICE.currency} a month</strong>, or {PREMIUM_PRICE.year} {PREMIUM_PRICE.currency} a year.</p>
                 <p className="fn-sub">Nothing to buy yet. When it opens, an invitation code unlocks it.</p>
+            </div>
+            <div className="fn-card">
+                <h2 className="fn-h3 fn-tight">Ask for premium</h2>
+                {asked ? <p className="fn-sub">Your request is with the founder. You will get a code by email.</p>
+                    : <React.Fragment>
+                        <p className="fn-sub">Send a request and the founder will email you a code.</p>
+                        <label className="fn-field"><span>Email</span><input className="fn-input" type="email" autoComplete="email" value={ask.email} onChange={(e) => setAsk({ ...ask, email: e.target.value })} /></label>
+                        <label className="fn-field"><span>A note (optional)</span><input className="fn-input" maxLength={120} placeholder="One line, if it helps" value={ask.note} onChange={(e) => setAsk({ ...ask, note: e.target.value })} /></label>
+                        {askErr ? <p className="fn-error" role="alert">{askErr}</p> : null}
+                        <button type="button" className="fn-btn fn-btn-line" disabled={asking} onClick={askForPremium}>{asking ? 'Sending...' : 'Ask for premium'}</button>
+                    </React.Fragment>}
             </div>
             <div className="fn-card">
                 <h2 className="fn-h3 fn-tight">Have an invitation code?</h2>

@@ -12,7 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config';
 import { plainAuthError } from './errors';
 import { ADMIN_ROLE } from './flags';
-import type { Cert, ExamRec, Note, Pdf, PremiumCode, Specialty, User, Video, Visit } from './db';
+import type { Cert, ExamRec, Note, Pdf, PremiumCode, PremiumRequest, Specialty, User, Video, Visit } from './db';
 
 /* The client library is loaded only when the database is actually used, so the free site
    that runs on the browser store does not carry it. */
@@ -206,6 +206,55 @@ export async function makeCode(note = ''): Promise<string | null> {
         if (error) { warn('makeCode', error); return null; }
         return typeof data === 'string' ? data : null;
     } catch (e) { warn('makeCode', e); return null; }
+}
+
+/* ── premium requests ───────────────────────────────────── */
+/* A student asks from the premium page; the founder answers in the control room. The row
+   carries the email to reply to and one optional line. Making a code does not close the
+   request: the founder closes it after sending, so nothing is lost if he is interrupted. */
+type RequestRow = { id: string; user_id: string; email: string; note: string | null; status: string; code: string | null; created_at: string; handled_at: string | null };
+
+const toRequest = (r: RequestRow): PremiumRequest => ({
+    id: r.id, userId: r.user_id, email: r.email, note: r.note || '',
+    status: r.status === 'done' ? 'done' : 'new', code: r.code || '',
+    createdAt: Date.parse(r.created_at), handledAt: r.handled_at ? Date.parse(r.handled_at) : undefined,
+});
+
+export async function requestPremium(uid: string, email: string, note: string): Promise<string | null> {
+    try {
+        const { error } = await (await sb()).from('premium_requests').insert({ user_id: uid, email: email.trim(), note: note.trim() || null });
+        if (error) { warn('requestPremium', error); return plainAuthError(error, 'generic'); }
+        return null;
+    } catch (e) { warn('requestPremium', e); return 'Could not reach the server. Try again.'; }
+}
+
+/* The founder's session sees every request; a student's session sees only their own, which
+   is what the database policy allows. */
+export async function pullPremiumRequests(): Promise<PremiumRequest[]> {
+    try {
+        const { data, error } = await (await sb()).from('premium_requests').select('id,user_id,email,note,status,code,created_at,handled_at').order('created_at', { ascending: false });
+        if (error) { warn('pullPremiumRequests', error); return []; }
+        return (data || []).map((r) => toRequest(r as RequestRow));
+    } catch (e) { warn('pullPremiumRequests', e); return []; }
+}
+
+export async function codeForRequest(id: string): Promise<string | null> {
+    try {
+        const client = await sb();
+        const { data, error } = await client.rpc('make_premium_code', { p_note: 'asked from the premium page' });
+        if (error || typeof data !== 'string') { warn('codeForRequest', error); return null; }
+        const up = await client.from('premium_requests').update({ code: data }).eq('id', id);
+        if (up.error) warn('codeForRequest update', up.error);
+        return data;
+    } catch (e) { warn('codeForRequest', e); return null; }
+}
+
+export async function markRequestDone(id: string): Promise<boolean> {
+    try {
+        const { error } = await (await sb()).from('premium_requests').update({ status: 'done', handled_at: new Date().toISOString() }).eq('id', id);
+        if (error) { warn('markRequestDone', error); return false; }
+        return true;
+    } catch (e) { warn('markRequestDone', e); return false; }
 }
 
 /* ── the founder's student list ─────────────────────────── */

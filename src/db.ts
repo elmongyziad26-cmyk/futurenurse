@@ -14,6 +14,7 @@ export { REMOTE };
 export type Role = 'student' | 'admin';
 export type User = { id: string; first: string; family: string; email: string; salt: string; hash: string; role: Role; premium: boolean; code: string; createdAt: number; premiumAt?: number; demo?: boolean };
 export type PremiumCode = { code: string; createdAt: number; usedBy?: string; usedAt?: number };
+export type PremiumRequest = { id: string; userId: string; email: string; note: string; status: 'new' | 'done'; code: string; createdAt: number; handledAt?: number };
 export type Visit = { t: number; v: string; u?: string; p: string };
 export type ExamRec = { d: string; n: number; c: number; sec: number; mode: string };
 export type Prog = { m: Record<string, '1' | '2'>; e: ExamRec[] };
@@ -132,16 +133,18 @@ export async function signOutRemote(): Promise<void> {
    control room shows. Everything a screen reads afterwards is unchanged. */
 export async function hydrate(uid: string, admin = false): Promise<void> {
     if (!REMOTE) return;
-    const [answers, exams, certs, codes] = await Promise.all([
+    const [answers, exams, certs, codes, reqs] = await Promise.all([
         remote.pullAnswers(uid),
         remote.pullExams(uid),
         remote.pullCerts(uid),
         admin ? remote.pullCodes() : Promise.resolve([] as PremiumCode[]),
+        remote.pullPremiumRequests(),
     ]);
     /* straight into the cache: a hydrate must not echo every row back to the database,
        which would duplicate the exam history on every sign-in */
     write(`progress.${uid}`, { m: answers, e: exams });
     if (certs.length) write('certs', certs);
+    saveRequests(reqs);
     if (admin) {
         saveCodes(codes);
         const [profiles, visits, videos, pdfs, notes, specialties] = await Promise.all([
@@ -183,6 +186,42 @@ export async function redeemCode(userId: string, code: string): Promise<'ok' | '
     saveCodes(list.map((x) => (x === c ? { ...x, usedBy: userId, usedAt: Date.now() } : x)));
     patchUser(userId, { premium: true, premiumAt: Date.now() });
     return 'ok';
+}
+
+/* premium requests: a student asks from the premium page, the founder answers in the
+   control room. In remote mode the database is the list; this file mirrors it. */
+export const requests = () => read<PremiumRequest[]>('premium_requests', []);
+export const saveRequests = (r: PremiumRequest[]) => write('premium_requests', r);
+export function myRequest(uid: string): PremiumRequest | null {
+    const mine = requests().filter((r) => r.userId === uid).sort((a, b) => b.createdAt - a.createdAt);
+    return mine.length ? mine[0] : null;
+}
+export async function askForPremium(uid: string, email: string, note: string): Promise<string | null> {
+    if (REMOTE) {
+        const err = await remote.requestPremium(uid, email, note);
+        if (err) return err;
+    }
+    const row: PremiumRequest = { id: rid('rq'), userId: uid, email: email.trim(), note: note.trim(), status: 'new', code: '', createdAt: Date.now() };
+    saveRequests([row, ...requests()]);
+    return null;
+}
+/* The founder's "check for new requests" button, and what a fresh sign-in does anyway. */
+export async function refreshRequests(): Promise<void> {
+    if (!REMOTE) return;
+    saveRequests(await remote.pullPremiumRequests());
+}
+/* Making a code does not close the request: the founder closes it after sending. */
+export async function codeForRequest(requestId: string): Promise<string | null> {
+    let code: string | null = null;
+    if (REMOTE) code = await remote.codeForRequest(requestId);
+    else { code = makeCode(); saveCodes([{ code, createdAt: Date.now() }, ...codes()]); }
+    if (!code) return null;
+    saveRequests(requests().map((r) => (r.id === requestId ? { ...r, code } : r)));
+    return code;
+}
+export async function finishRequest(requestId: string): Promise<void> {
+    if (REMOTE) await remote.markRequestDone(requestId);
+    saveRequests(requests().map((r) => (r.id === requestId ? { ...r, status: 'done' as const, handledAt: Date.now() } : r)));
 }
 
 /* progress */

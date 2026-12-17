@@ -55,7 +55,9 @@ function AdminPage() {
     const [, bump] = React.useState(0); const again = () => bump((n) => n + 1);
     return <Shell>
         <main className="fn-main"><Head wide eyebrow="Admin" title="Control room" sub={`Signed in as ${auth.user!.email}.`} /><div className="fn-main-inner">
-            <div className="fn-devbanner" role="note"><strong>Development build.</strong> Everything here is stored in this browser only, so it shows this browser's visitors and students, not the whole world. The online database makes it real for every device.</div>
+            <div className="fn-devbanner" role="note">{db.REMOTE
+                ? 'Accounts, progress, codes and requests are saved in the database. The free bank still ships with the site until it is loaded.'
+                : 'Development build. Everything here is stored in this browser only.'}</div>
             <div className="fn-admin-actions">
                 <button type="button" className="fn-btn fn-btn-sm" onClick={() => { setTab('questions'); setQNew((n) => n + 1); }}>+ Add a question</button>
             </div>
@@ -130,6 +132,7 @@ function AdminOverview({ onChange }: { onChange: () => void }) {
             <div className="fn-stat"><span className="fn-stat-n">{vs.length}</span><span className="fn-stat-l">page visits</span></div>
             <div className="fn-stat"><span className="fn-stat-n">{uniq}</span><span className="fn-stat-l">different visitors</span></div>
         </div>
+        <PremiumRequestsCard onChange={onChange} />
         <FundamentalsCard />
         {us.length === 0 ? sample : null}
         <h2 className="fn-h3">Visits, last 14 days</h2>
@@ -160,6 +163,44 @@ function CopyButton({ text, label }: { text: string; label?: string }) {
         window.setTimeout(() => setDone(false), 1800);
     };
     return <button type="button" className="fn-btn fn-btn-sm fn-btn-line fn-copy" onClick={copy} aria-label={`Copy ${text}`}>{done ? 'Copied' : (label || 'Copy')}</button>;
+}
+
+/* Students who asked for premium from the premium page. A code is made here and copied
+   straight to the clipboard; the request is closed only when the founder says it is sent. */
+function PremiumRequestsCard({ onChange }: { onChange: () => void }) {
+    const [busy, setBusy] = React.useState('');
+    const [msg, setMsg] = React.useState('');
+    const all = db.requests();
+    const open = all.filter((r) => r.status === 'new').sort((a, b) => b.createdAt - a.createdAt);
+    const done = all.filter((r) => r.status === 'done').sort((a, b) => (b.handledAt || 0) - (a.handledAt || 0)).slice(0, 4);
+    const who = (uid: string, email: string) => { const u = db.users().find((x) => x.id === uid); const n = u ? `${u.first} ${u.family}`.trim() : ''; return n || email; };
+    const check = async () => { setBusy('check'); setMsg(''); await db.refreshRequests(); setBusy(''); onChange(); };
+    const make = async (id: string) => { setBusy(id); setMsg(''); const code = await db.codeForRequest(id); setBusy(''); if (!code) setMsg('The code could not be made. Try again.'); onChange(); };
+    const finish = async (id: string) => { setBusy(id); await db.finishRequest(id); setBusy(''); onChange(); };
+    return <div className="fn-card fn-codebox">
+        <h2 className="fn-h3 fn-tight">Premium requests</h2>
+        <p className="fn-sub">Students who asked for premium from the premium page. Make a code, send it to their email, then mark the request done.</p>
+        <div className="fn-actions"><button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={busy === 'check'} onClick={check}>{busy === 'check' ? 'Checking...' : 'Check for new requests'}</button></div>
+        {msg ? <p className="fn-error" role="alert">{msg}</p> : null}
+        {open.length === 0 ? <p className="fn-tools-count">No open requests right now.</p> : null}
+        {open.length ? <ul className="fn-requests">{open.map((r) => <li key={r.id} className="fn-request">
+            <div className="fn-request-top"><strong>{who(r.userId, r.email)}</strong><span className="fn-tools-count">{fmtDate(r.createdAt)}</span></div>
+            <p className="fn-sub fn-wrapword">{r.email}</p>
+            {r.note ? <p className="fn-request-note">{r.note}</p> : null}
+            {r.code ? <div className="fn-made" role="status">
+                <span>Code <strong className="fn-code">{r.code}</strong> is ready. Send it to {r.email}.</span>
+                <CopyButton text={r.code} label="Copy code" />
+            </div> : null}
+            <div className="fn-actions">
+                <button type="button" className="fn-btn fn-btn-sm" disabled={busy === r.id} onClick={() => make(r.id)}>{busy === r.id ? 'Working...' : r.code ? 'Make another code' : 'Make a code'}</button>
+                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={busy === r.id} onClick={() => finish(r.id)}>Mark done</button>
+            </div>
+        </li>)}</ul> : null}
+        {done.length ? <React.Fragment>
+            <h3 className="fn-h3">Answered</h3>
+            <ul className="fn-recent">{done.map((r) => <li key={r.id}><span>{who(r.userId, r.email)}{r.code ? ` · ${r.code}` : ''}</span><span>{fmtDate(r.handledAt || r.createdAt)}</span></li>)}</ul>
+        </React.Fragment> : null}
+    </div>;
 }
 
 function AdminStudents({ onChange }: { onChange: () => void }) {
