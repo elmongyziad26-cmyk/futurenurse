@@ -105,6 +105,7 @@ function AdminPage() {
             <div className="fn-tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
             {tab === 'overview' ? <AdminOverview onChange={again} /> : null}
             {tab === 'students' ? <AdminStudents onChange={again} /> : null}
+            <FounderMessenger />
             {tab === 'questions' ? <AdminQuestions startNew={qNew} /> : null}
             {tab === 'specialties' ? <AdminSpecialties /> : null}
             {tab === 'notes' ? <AdminNotes onChange={again} /> : null}
@@ -448,7 +449,7 @@ function PremiumControls({ u, codes, setCodes, onChange }: { u: db.User; codes: 
    and prizes, and everything he has sent. Text, a voice note recorded here, a picture or a
    file all land in that student's own chat with the bot. Nothing here is visible to any
    other student. */
-function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
+function FounderThread({ uid, name, onSent, onBack }: { uid: string; name: string; onSent: () => void; onBack?: () => void }) {
     const [turns, setTurns] = React.useState<Awaited<ReturnType<typeof db.thread>>>([]);
     const [urls, setUrls] = React.useState<Record<string, string>>({});
     const [draft, setDraft] = React.useState('');
@@ -460,7 +461,7 @@ function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
     const fileRef = React.useRef<HTMLInputElement | null>(null);
 
     const load = React.useCallback(async () => {
-        const rows = await db.thread(u.id);
+        const rows = await db.thread(uid);
         setTurns(rows);
         /* a picture or a voice note is fetched through a short-lived signed link */
         const need = rows.filter((r) => r.mediaPath && !urls[r.mediaPath]);
@@ -469,12 +470,12 @@ function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
             for (const r of need) { const url = await db.mediaUrl(r.mediaPath!); if (url) found[r.mediaPath!] = url; }
             if (Object.keys(found).length) setUrls((old) => ({ ...old, ...found }));
         }
-        void db.threadRead(u.id);
+        void db.threadRead(uid);
         const open = await remote.adminResetRequests();
-        setAsk(open.some((r) => !r.handledAt && r.uid === u.id));
-    }, [u.id, urls]);
+        setAsk(open.some((r) => !r.handledAt && r.uid === uid));
+    }, [uid, urls]);
 
-    React.useEffect(() => { void load(); }, [u.id]);
+    React.useEffect(() => { void load(); }, [uid]);
     React.useEffect(() => {
         const t = window.setInterval(() => { void load(); }, 6000);
         return () => window.clearInterval(t);
@@ -487,7 +488,7 @@ function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
         if (!text) { setMsg('Write something first, then tap Send.'); return; }
         setBusy('text');
         let problem: string | null = null;
-        try { problem = await db.threadSend(u.id, text); } catch (e) { problem = 'Could not send that.'; }
+        try { problem = await db.threadSend(uid, text); } catch (e) { problem = 'Could not send that.'; }
         setBusy('');
         if (problem) { setMsg(`The message did not go: ${problem}`); return; }
         setDraft(''); await load(); onSent();
@@ -498,10 +499,10 @@ function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
     const sendResetLink = async () => {
         setMsg('');
         setBusy('link');
-        const token = await db.makePasswordLink(u.id);
+        const token = await db.makePasswordLink(uid);
         if (!token) { setBusy(''); setMsg('The link could not be made. Try again.'); return; }
         const url = `${window.location.origin}${window.location.pathname}#/set-password?t=${encodeURIComponent(token)}`;
-        const problem = await db.threadSend(u.id, `Forgotten password link. Open this and choose a new password. It works once and lasts 24 hours: ${url}`);
+        const problem = await db.threadSend(uid, `Forgotten password link. Open this and choose a new password. It works once and lasts 24 hours: ${url}`);
         setBusy('');
         if (problem) { setMsg(`The link was made but the message did not go: ${problem}`); return; }
         setAsk(false); await load(); onSent();
@@ -509,7 +510,7 @@ function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
 
     const sendFile = async (file: File) => {
         setMsg(''); setBusy('file');
-        const r = await db.threadSendMedia(u.id, 'founder', draft.trim(), file);
+        const r = await db.threadSendMedia(uid, 'founder', draft.trim(), file);
         setBusy('');
         if (r.problem) { setMsg(r.problem); return; }
         setDraft(''); await load(); onSent();
@@ -536,7 +537,7 @@ function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
     const stopRec = () => { if (rec) { rec.stop(); setRec(null); } };
 
     return <div className="fn-thr">
-        <p className="fn-desk-head">Conversation with {u.first || u.email}</p>
+        <p className="fn-desk-head">Conversation with {name}</p>
         <div className="fn-thr-body" ref={boxRef}>
             {turns.length === 0 ? <p className="fn-tools-count">Nothing yet. Whatever you send lands in their chat with the bot, and their answers show here.</p>
                 : turns.map((t) => <div key={t.id} className={`fn-thr-msg ${t.me ? 'is-me' : 'is-them'}`}>
@@ -551,7 +552,7 @@ function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
                     </div>
                 </div>)}
         </div>
-        <textarea className="fn-input fn-ta" rows={3} value={draft} placeholder={`Message ${u.first || 'this student'}`} aria-label={`Message ${u.first || 'this student'}`} onChange={(e) => setDraft(e.target.value)} />
+        <textarea className="fn-input fn-ta" rows={3} value={draft} placeholder={`Message ${name}`} aria-label={`Message ${name}`} onChange={(e) => setDraft(e.target.value)} />
         {ask ? <div className="fn-askbox">
             <p className="fn-tools-count">This student asked for a new password. Send them a one-time link here, and it lands in their chat.</p>
             <button type="button" className="fn-btn fn-btn-sm" disabled={busy === 'link'} onClick={sendResetLink}>{busy === 'link' ? 'Making...' : 'Send the one-time link'}</button>
@@ -717,7 +718,7 @@ function StudentDesk({ u, onChange }: { u: db.User; onChange: () => void }) {
         </React.Fragment>}
 
         <div className="fn-desk-box">
-            <FounderThread u={u} onSent={onChange} />
+            <FounderThread uid={u.id} name={[u.first, u.family].filter(Boolean).join(' ') || u.email || 'this student'} onSent={onChange} />
         </div>
 
         <div className="fn-desk-box">
@@ -819,6 +820,68 @@ function ResetRequests({ onChange }: { onChange: () => void }) {
         {msg ? <p className="fn-error" role="alert">{msg}</p> : null}
         {done.length ? <p className="fn-tools-count">{done.length} handled, newest {fmtDate(done[0].at)}.</p> : null}
     </div>;
+}
+
+/* ── the founder's messenger ──────────────────────────────
+   A round button in the corner of the control room, with the number of students waiting.
+   Tapping it lists every registered student, newest message first, with the last line, the
+   time and their unread count. Tapping a row opens that conversation with the same composer
+   as the row view: text, picture, voice note. This is only ever drawn for the founder. */
+function FounderMessenger() {
+    const [open, setOpen] = React.useState(false);
+    const [rows, setRows] = React.useState<Awaited<ReturnType<typeof db.threads>>>([]);
+    const [sel, setSel] = React.useState<{ uid: string; name: string } | null>(null);
+    const load = React.useCallback(async () => { setRows(await db.threads()); }, []);
+    React.useEffect(() => { void load(); }, [load]);
+    React.useEffect(() => {
+        const t = window.setInterval(() => { void load(); }, 10000);
+        return () => window.clearInterval(t);
+    }, [load]);
+    React.useEffect(() => {
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); setSel(null); } };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
+    const waiting = rows.reduce((n, r) => n + (r.unread || 0), 0);
+    const when = (at: number | null) => {
+        if (!at) return '';
+        const d = new Date(at); const now = new Date();
+        return d.toDateString() === now.toDateString()
+            ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : `${d.getDate()}/${d.getMonth() + 1}`;
+    };
+    return <React.Fragment>
+        <button type="button" className={`fn-msg-btn${open ? ' is-open' : ''}`} aria-expanded={open} aria-label={waiting ? `Messages, ${waiting} waiting` : 'Messages'} onClick={() => { setOpen(!open); setSel(null); if (!open) void load(); }}>
+            <span aria-hidden="true">{open ? '\u00d7' : '\u2709'}</span>
+            {!open && waiting > 0 ? <span className="fn-msg-badge" aria-hidden="true">{waiting > 9 ? '9+' : waiting}</span> : null}
+        </button>
+        {!open ? null : <React.Fragment>
+            <div className="fn-help-scrim" onClick={() => { setOpen(false); setSel(null); }} />
+            <section className="fn-msg-panel" role="dialog" aria-label="Messages">
+                <header className="fn-msg-head">
+                    {sel ? <button type="button" className="fn-msg-back" onClick={() => { setSel(null); void load(); }}>Back</button> : null}
+                    <span className="fn-msg-title">{sel ? sel.name : 'Messages'}</span>
+                    <button type="button" className="fn-msg-close" onClick={() => { setOpen(false); setSel(null); }}>Close</button>
+                </header>
+                {sel ? <div className="fn-msg-body">
+                    <FounderThread uid={sel.uid} name={sel.name} onSent={load} />
+                </div> : <div className="fn-msg-body">
+                    {rows.length === 0 ? <p className="fn-tools-count">No students yet.</p> : <ul className="fn-msg-list">
+                        {rows.map((r) => <li key={r.uid}>
+                            <button type="button" className="fn-msg-row" onClick={() => setSel({ uid: r.uid, name: r.name })}>
+                                <span className="fn-msg-avatar" aria-hidden="true">{(r.name || '?').trim().charAt(0).toUpperCase()}</span>
+                                <span className="fn-msg-mid">
+                                    <span className="fn-msg-name">{r.name}{r.unread ? <span className="fn-unread">{r.unread > 9 ? '9+' : r.unread}</span> : null}</span>
+                                    <span className="fn-msg-last">{r.lastBody ? `${r.lastDir === 'out' ? '' : 'You: '}${r.lastBody.slice(0, 60)}` : 'No messages yet'}</span>
+                                </span>
+                                <span className="fn-msg-time">{when(r.lastAt)}</span>
+                            </button>
+                        </li>)}
+                    </ul>}
+                </div>}
+            </section>
+        </React.Fragment>}
+    </React.Fragment>;
 }
 
 function AdminStudents({ onChange }: { onChange: () => void }) {

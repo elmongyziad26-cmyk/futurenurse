@@ -211,6 +211,11 @@ export async function studentRecord(uid: string) {
     };
 }
 
+/* the founder's conversation list */
+export async function threads() {
+    if (!REMOTE) return [];
+    return remote.adminThreads();
+}
 /* read receipts: the student's chat loaded it, and the student had it open */
 export async function chatDelivered(): Promise<void> {
     if (!REMOTE) return;

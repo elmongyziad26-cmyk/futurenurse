@@ -931,3 +931,20 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-askbox .fn-tools-count { color: #6B4A00; }
 .fn-tick { margin-left: 6px; font-size: 12px; letter-spacing: -2px; color: var(--fn-muted); }
 .fn-tick.is-seen { color: #2E7DF7; }
+/* the founder's messenger, floating in the control room */
+.fn-msg-btn { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--fn-navy); color: var(--fn-white); font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 10px 24px rgba(0,0,0,.28); }
+.fn-msg-btn.is-open { background: var(--fn-blue-2); }
+.fn-msg-badge { position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #B3261E; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.fn-msg-panel { position: fixed; z-index: 61; right: 12px; bottom: 80px; width: min(420px, calc(100vw - 24px)); max-height: min(70vh, 620px); display: flex; flex-direction: column; background: var(--fn-white); border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,.3); overflow: hidden; }
+.fn-msg-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: var(--fn-navy); color: var(--fn-white); }
+.fn-msg-title { flex: 1 1 auto; font-weight: 700; font-size: 15px; }
+.fn-msg-back, .fn-msg-close { border: 0; background: none; color: var(--fn-on-navy-2); font: inherit; font-size: 13px; cursor: pointer; padding: 4px 6px; }
+.fn-msg-body { flex: 1 1 auto; overflow-y: auto; padding: 10px; }
+.fn-msg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.fn-msg-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 8px; border: 0; border-radius: 10px; background: none; text-align: left; font: inherit; cursor: pointer; }
+.fn-msg-row:hover { background: var(--fn-blue-wash); }
+.fn-msg-avatar { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; background: var(--fn-soft); color: var(--fn-navy); display: grid; place-items: center; font-weight: 700; }
+.fn-msg-mid { flex: 1 1 auto; min-width: 0; display: grid; }
+.fn-msg-name { font-weight: 600; font-size: 14px; color: var(--fn-ink); }
+.fn-msg-last { font-size: 12.5px; color: var(--fn-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-msg-time { flex: 0 0 auto; font-size: 11px; color: var(--fn-muted); }

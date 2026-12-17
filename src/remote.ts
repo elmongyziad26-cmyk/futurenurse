@@ -837,6 +837,21 @@ export async function markSeen(): Promise<void> {
     try { await (await sb()).rpc('chat_mark_seen'); } catch (e) { warn('markSeen', e); }
 }
 
+/* The founder's conversation list: every registered student, newest message first. */
+export type AdminThread = { uid: string; name: string; email: string; lastBody: string; lastAt: number | null; lastDir: string; unread: number };
+
+export async function adminThreads(): Promise<AdminThread[]> {
+    try {
+        const { data, error } = await (await sb()).rpc('admin_threads');
+        if (error) { warn('adminThreads', error); return []; }
+        return ((data || []) as { user_id: string; name: string; email: string; last_body: string; last_at: string | null; last_dir: string; unread: number }[]).map((r) => ({
+            uid: r.user_id, name: r.name || r.email || 'Student', email: r.email || '',
+            lastBody: r.last_body || '', lastAt: r.last_at ? Date.parse(r.last_at) : null,
+            lastDir: r.last_dir || '', unread: r.unread || 0,
+        }));
+    } catch (e) { warn('adminThreads', e); return []; }
+}
+
 /* The founder's side of one conversation: the same rows, read the other way round, so a
    message he sent shows on the right and the student's answer on the left. Broadcasts are
    left out: this is the private thread with one person. */
