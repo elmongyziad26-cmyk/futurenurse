@@ -471,6 +471,42 @@ function FundQuizRoute() {
 }
 
 /* Progress inside the free material only. */
+/* The daily quiz numbers, shared by the free and the premium progress pages so every
+   account sees the same thing: today out of the count, then the week and the position. */
+function QuizBlock() {
+    const sess = React.useContext(SessionCtx);
+    const count = useDailyCount();
+    const day = todayKey();
+    const idxs = quizIndices(day, count);
+    const answered = idxs.filter((_q, i) => sess.daily[quizKey(day, i)] !== undefined).length;
+    const right = idxs.filter((q, i) => sess.daily[quizKey(day, i)] === Q[q].k).length;
+    const wrong = answered - right;
+    const [week, setWeek] = React.useState<db.MyWeek | null>(null);
+    React.useEffect(() => {
+        let live = true;
+        db.myWeek().then((w) => { if (live) setWeek(w); }).catch(() => undefined);
+        return () => { live = false; };
+    }, [answered]);
+    return <React.Fragment>
+        <div className="fn-quiz-bar">
+            <div className="fn-quiz-top"><strong>Today: {answered} of {idxs.length} answered</strong><span>{answered ? `${right} right \u00b7 ${wrong} wrong` : 'Not started'}</span></div>
+            <Bar pct={idxs.length ? Math.round((answered / idxs.length) * 100) : 0} />
+            <div className="fn-actions"><Link className="fn-btn fn-btn-sm" to="/daily">{answered ? "Back to today's quiz" : "Start today's quiz"}</Link></div>
+        </div>
+        <h2 className="fn-h3">Last seven days</h2>
+        {week === null ? <p className="fn-sub">Reading your week...</p>
+            : week.answered === 0 ? <div className="fn-empty"><p>No quiz answers in the last seven days yet. Today's quiz is ten questions and counts straight away.</p></div>
+            : <React.Fragment>
+                <div className="fn-stats">
+                    <div className="fn-stat"><span className="fn-stat-n">{week.pct}%</span><span className="fn-stat-l">right this week</span></div>
+                    <div className="fn-stat"><span className="fn-stat-n">{week.answered}</span><span className="fn-stat-l">questions answered</span></div>
+                    <div className="fn-stat"><span className="fn-stat-n">{week.ranked ? `#${week.pos}` : '-'}</span><span className="fn-stat-l">{week.ranked ? 'on the board' : 'needs ten answers'}</span></div>
+                </div>
+                <div className="fn-actions"><Link className="fn-btn fn-btn-sm fn-btn-line" to="/leaderboard">Open the leaderboard</Link></div>
+            </React.Fragment>}
+    </React.Fragment>;
+}
+
 function LockedCard({ title, line }: { title: string; line: string }) {
     return <div className="fn-locked">
         <span className="fn-locked-tag">Premium</span>
@@ -836,7 +872,8 @@ function ProgressPage() {
     const acc = seen ? Math.round((right / seen) * 100) : 0;
     const weakest = stats.filter((s) => s.seen >= 2)[0];
     return <Shell>
-        <main className="fn-main"><Head eyebrow="Progress" title="Your progress" sub="Built from the exams you have taken. Each question counts its latest result." /><div className="fn-main-inner fn-narrow">
+        <main className="fn-main"><Head eyebrow="Progress" title="Your progress" sub="Your daily quiz and where you stand on the board, then the exams you have taken." /><div className="fn-main-inner fn-narrow">
+            <QuizBlock />
             {p.e.length === 0 ? <div className="fn-empty">
                 <p>No exams yet. Take one and your strengths and gaps show up here.</p>
                 <Link className="fn-btn" to="/exam">Sit an exam</Link>
