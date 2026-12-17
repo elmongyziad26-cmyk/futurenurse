@@ -19,7 +19,7 @@
 <meta name="twitter:image" content="https://elmongyziad26-cmyk.github.io/futurenurse/og.png" />
 <style>html,body{margin:0;background:#172B43;color:#FFFFFF}</style>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <script type="module" crossorigin src="/futurenurse/ke7651238f0/assets/index-BbX-XXoF.js"></script>
+  <script type="module" crossorigin src="/futurenurse/ke7651238f0/assets/index-BH-9GurN.js"></script>
   <link rel="stylesheet" crossorigin href="/futurenurse/ke7651238f0/assets/index-BMODCZ9c.css">
 </head>
 <body>
@@ -36,11 +36,13 @@
 </div>
 <style>
     html, body { margin: 0; background: #0A0F1C; }
+    /* the app's stylesheet paints body white; until the app is up, nothing behind the splash may be white */
+    html:not(.fn-app-in) body { background: #0A0F1C !important; }
     #root { opacity: 0; transition: opacity .3s ease; }
     html.fn-app-in #root { opacity: 1; }
-    #fn-boot { position: fixed; inset: 0; z-index: 2147483000; background: #0A0F1C; color: #fff; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; transition: transform .3s ease, opacity .3s ease; transform-origin: 50% 45%; }
+    #fn-boot { position: fixed; inset: 0; z-index: 2147483000; background: #0A0F1C; box-shadow: 0 0 0 1px #0A0F1C inset; color: #fff; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; transition: transform .3s ease, opacity .3s ease; transform-origin: 50% 45%; }
     #fn-boot.is-out { transform: scale(1.04); opacity: 0; }
-    .fn-boot-photo { position: absolute; left: 0; right: 0; top: 0; height: 73%; }
+    .fn-boot-photo { position: absolute; left: 0; right: 0; top: 0; height: 73.4%; background: #0A0F1C; }
     .fn-boot-photo picture, .fn-boot-photo img { display: block; width: 100%; height: 100%; }
     .fn-boot-photo img { object-fit: cover; object-position: 50% 28%; animation: fn-zoom 1.4s ease-out forwards; will-change: transform; }
     .fn-boot-photo::after { content: ""; position: absolute; inset: 31.4% 0 0 0; background: linear-gradient(to bottom, rgba(10,15,28,0) 0%, rgba(10,15,28,.55) 55%, #0A0F1C 100%); }
