@@ -12,7 +12,7 @@ export { REMOTE };
 /* Development database: everything is kept in this browser (localStorage, and IndexedDB for video files).
    Every call goes through this one file, so the real backend (see supabase/schema.sql) replaces this file only. */
 export type Role = 'student' | 'admin';
-export type User = { id: string; first: string; family: string; email: string; salt: string; hash: string; role: Role; premium: boolean; code: string; createdAt: number; premiumAt?: number; demo?: boolean };
+export type User = { id: string; first: string; family: string; email: string; salt: string; hash: string; role: Role; premium: boolean; code: string; createdAt: number; premiumAt?: number; premiumUntil?: number; premiumSource?: 'code' | 'admin'; demo?: boolean };
 export type PremiumCode = { code: string; createdAt: number; usedBy?: string; usedAt?: number; revoked?: boolean };
 export type PremiumRequest = { id: string; userId: string; email: string; note: string; status: 'new' | 'done'; code: string; createdAt: number; handledAt?: number };
 export type Visit = { t: number; v: string; u?: string; p: string };
@@ -166,9 +166,18 @@ export async function hydrate(uid: string, admin = false): Promise<void> {
         if (specialties.length) saveSpecialties(specialties);
     }
 }
+/* Grant premium for a period, in months. The database sets the end date; this browser keeps
+   the same dates so the control room shows them without waiting for a reload. */
+export async function grantPremium(uid: string, months: number): Promise<void> {
+    const end = new Date();
+    end.setMonth(end.getMonth() + Math.max(1, months));
+    patchUser(uid, { premium: true, premiumAt: Date.now(), premiumUntil: end.getTime(), premiumSource: 'admin' });
+    if (REMOTE) await remote.grantPremium(uid, months);
+}
+
 export function patchUser(id: string, patch: Partial<User>) {
     saveUsers(users().map((u) => (u.id === id ? { ...u, ...patch } : u)));
-    if (REMOTE && typeof patch.premium === 'boolean') void (patch.premium ? remote.grantPremium(id) : remote.revokePremium(id));
+    if (REMOTE && patch.premium === false) void remote.revokePremium(id);
 }
 
 /* Delete a student. The database removes the account and everything hanging off it; the
@@ -398,5 +407,8 @@ export const BUILT_IN_VIDEOS: ChannelVideo[] = [
    null and the pages fall back to the account on this browser. */
 export async function myPremiumDetail() {
     if (REMOTE) return remote.myPremiumDetail();
-    return null;
+    const uid = session();
+    const u = uid ? users().find((x) => x.id === uid) || null : null;
+    if (!u) return null;
+    return { premium: !!u.premium, since: u.premiumAt || null, until: u.premiumUntil || null, source: u.premiumSource || null, codes: [] as { code: string; usedAt: number }[] };
 }

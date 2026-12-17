@@ -7,10 +7,12 @@ import { useAuth, usePremium, EMAIL_RE, Shell, SiteFooter } from './common';
 import { ADMIN_ROLE } from './flags';
 
 /* ── the price ──────────────────────────────────────────
-   Ziad's numbers, agreed on 17 December 2026: 100 Egyptian pounds a month, 800 a year.
-   This is the only place the site states a price. Change the numbers here and the cards,
-   the yearly saving and the wording all follow. */
-export const PRICE = { currency: 'EGP', free: '0', month: '100', year: '800' };
+   Ziad's numbers, agreed on 17 December 2026, with the dollar as the base price: 2 USD a
+   month, 15 USD a year. Anyone paying locally by Vodafone Cash or InstaPay pays the
+   Egyptian equivalent, 100 and 800 pounds. This is the only place the site states a
+   price: change the numbers here and the cards, the yearly saving and the payment rows
+   all follow. */
+export const PRICE = { currency: 'USD', free: '0', month: '2', year: '15', egpMonth: '100', egpYear: '800' };
 
 /* ── what the two plans actually are ────────────────────── */
 export const FREE_PER_SUBJECT = 6;
@@ -135,11 +137,12 @@ function Cross() {
     </svg>;
 }
 
-function Price({ amount, period, note }: { amount: string; period: string; note?: string }) {
+function Price({ amount, period, note, local, cur }: { amount: string; period: string; note?: string; local?: string; cur?: string }) {
     return <React.Fragment>
-        <p className="fn-plan-price"><span className="fn-plan-amount">{amount}</span><span className="fn-plan-cur">{PRICE.currency}</span></p>
+        <p className="fn-plan-price"><span className="fn-plan-amount">{amount}</span>{cur ? <span className="fn-plan-cur">{cur}</span> : null}</p>
         <p className="fn-plan-per">{period}</p>
         {note ? <p className="fn-plan-save">{note}</p> : null}
+        {local ? <p className="fn-plan-local">{local}</p> : null}
     </React.Fragment>;
 }
 
@@ -148,8 +151,7 @@ function yearlySaving() {
     const month = Number(PRICE.month); const year = Number(PRICE.year);
     if (!month || !year) return '';
     const pct = Math.round((1 - year / (month * 12)) * 100);
-    const months = Math.round(year / month);
-    return `Saves ${pct}%: ${months} months' price for twelve`;
+    return `Saves ${pct}%: twelve months would be ${month * 12} ${PRICE.currency}`;
 }
 
 export function PlanPage() {
@@ -204,7 +206,7 @@ export function PlanPage() {
                         <p className="fn-plan-flag">POPULAR</p>
                         <h2 className="fn-plan-name">Premium</h2>
                         <p className="fn-plan-tag">The whole site, paid monthly.</p>
-                        <Price amount={PRICE.month} period="a month" />
+                        <Price amount={PRICE.month} cur={PRICE.currency} period="a month" local={`or ${PRICE.egpMonth} EGP a month by Vodafone Cash or InstaPay`} />
                         <ul className="fn-plan-feats">
                             {TIER_PREMIUM.map((f) => <li key={f}><Tick />{f}</li>)}
                         </ul>
@@ -214,7 +216,7 @@ export function PlanPage() {
                     <article className="fn-plan-card">
                         <h2 className="fn-plan-name">Premium yearly</h2>
                         <p className="fn-plan-tag">The same, paid once a year.</p>
-                        <Price amount={PRICE.year} period="a year" note={yearlySaving()} />
+                        <Price amount={PRICE.year} cur={PRICE.currency} period="a year" note={yearlySaving()} local={`or ${PRICE.egpYear} EGP a year by Vodafone Cash or InstaPay`} />
                         <ul className="fn-plan-feats">
                             {TIER_PREMIUM.map((f) => <li key={f}><Tick />{f}</li>)}
                         </ul>
@@ -222,7 +224,9 @@ export function PlanPage() {
                     </article>
                 </div>
 
-                <p className="fn-plan-note-line">Prices are the platform's own, in Egyptian pounds, and payment is not live yet: a code from the founder turns premium on.</p>
+                <p className="fn-plan-note-line">Prices are the platform's own, in Egyptian pounds.</p>
+
+                <PaymentBlock />
 
                 <div className="fn-plan-extra">
                     <section className="fn-plan-panel" id="fn-unlock">
@@ -248,6 +252,69 @@ export function PlanPage() {
             </div>
         </main>
     </Shell>;
+}
+
+/* ── paying by hand, until a card route exists ───────────
+   Two currencies: Egyptian students pay in pounds on the wallet or InstaPay, anyone
+   outside Egypt pays in dollars by PayPal. The addresses stay folded away until the row
+   is tapped, so nothing is printed openly on the page, and each row carries the receipt
+   buttons for its own currency so nobody sends the wrong amount. Nothing here charges
+   anybody. */
+const PAY = {
+    wallet: '01010847593',
+    instapay: '01010847593',
+    paypal: 'https://paypal.me/ziadelmongy',
+    whatsapp: '201010847593',
+    egp: { month: '100', year: '800' },
+    usd: { month: '2', year: '15' },
+};
+
+const WAYS: { id: string; name: string; value: string; cur: 'EGP' | 'USD'; month: string; year: string; hint: string }[] = [
+    { id: 'cash', name: 'Vodafone Cash', value: PAY.wallet, cur: 'EGP', month: PAY.egp.month, year: PAY.egp.year, hint: 'Send the amount from your Vodafone Cash wallet to this number.' },
+    { id: 'insta', name: 'InstaPay', value: PAY.instapay, cur: 'EGP', month: PAY.egp.month, year: PAY.egp.year, hint: 'Send the amount through InstaPay to this number.' },
+    { id: 'paypal', name: 'PayPal', value: PAY.paypal, cur: 'USD', month: PAY.usd.month, year: PAY.usd.year, hint: 'Paying from outside Egypt: open the link and send the dollar amount for the plan you want.' },
+];
+
+function PaymentBlock() {
+    const [open, setOpen] = React.useState('');
+    const [copied, setCopied] = React.useState('');
+    const copy = async (id: string, value: string) => {
+        try { await navigator.clipboard.writeText(value); setCopied(id); window.setTimeout(() => setCopied(''), 2000); }
+        catch (_e) { setCopied(''); }
+    };
+    const wa = (what: string, amount: string, cur: string, how: string) =>
+        `https://wa.me/${PAY.whatsapp}?text=${encodeURIComponent(`Hello, I paid ${amount} ${cur} for ${what} of Premium, by ${how}. My account email is: `)}`;
+    return <section className="fn-pay">
+        <h2 className="fn-plan-h2">Paying by hand, for now</h2>
+        <p className="fn-plan-line">Card payment is not connected yet. Tap a method to see where the money goes, pay the price beside it, send the receipt, and the account is switched on.</p>
+        <ul className="fn-pay-ways">
+            {WAYS.map((w) => <li key={w.id} className={open === w.id ? 'is-open' : ''}>
+                <button type="button" className="fn-pay-head" aria-expanded={open === w.id} onClick={() => setOpen(open === w.id ? '' : w.id)}>
+                    <span className="fn-pay-name">{w.name}</span>
+                    <span className="fn-pay-price">{w.month} {w.cur} a month · {w.year} {w.cur} a year</span>
+                    <span className="fn-pay-chev" aria-hidden="true">{open === w.id ? '\u2212' : '+'}</span>
+                </button>
+                {open === w.id ? <div className="fn-pay-body">
+                    <div className="fn-pay-addr">
+                        <span className="fn-pay-value">{w.value}</span>
+                        <button type="button" className="fn-pay-copy" onClick={() => copy(w.id, w.value)}>{copied === w.id ? 'Copied' : 'Copy'}</button>
+                    </div>
+                    <p className="fn-pay-hint">{w.hint}</p>
+                    {w.id === 'paypal' ? <p className="fn-pay-hint"><a className="fn-plan-link" href={w.value} target="_blank" rel="noopener noreferrer">Open {w.value.replace('https://', '')}</a></p> : null}
+                    <div className="fn-pay-receipt">
+                        <a className="fn-plan-btn fn-plan-btn-gold fn-plan-btn-sm" href={wa('one month', w.month, w.cur, w.name)} target="_blank" rel="noopener noreferrer">Receipt: one month · {w.month} {w.cur}</a>
+                        <a className="fn-plan-btn fn-plan-btn-line fn-plan-btn-sm" href={wa('a year', w.year, w.cur, w.name)} target="_blank" rel="noopener noreferrer">Receipt: one year · {w.year} {w.cur}</a>
+                    </div>
+                </div> : null}
+            </li>)}
+        </ul>
+        <ol className="fn-pay-steps">
+            <li><span>1</span><p>Pay {PAY.egp.month} {PRICE.currency} for one month or {PAY.egp.year} {PRICE.currency} for a year on the wallet or InstaPay, or {PAY.usd.month} USD or {PAY.usd.year} USD by PayPal from outside Egypt.</p></li>
+            <li><span>2</span><p>Send the receipt on WhatsApp, with the email on your account.</p></li>
+            <li><span>3</span><p>The account is switched on after the payment is checked.</p></li>
+        </ol>
+        <p className="fn-pay-hint">The receipt button inside each method opens WhatsApp with the plan and the amount already written in the message.</p>
+    </section>;
 }
 
 /* ── a date the way the site writes dates ──────────────── */
@@ -292,6 +359,7 @@ export function UpgradePage() {
                 <p className="fn-plan-flag">POPULAR</p>
                 <p className="fn-plan-price"><span className="fn-plan-amount">{PRICE.month}</span><span className="fn-plan-cur">{PRICE.currency}</span><span className="fn-plan-per">a month</span></p>
                 <p className="fn-plan-save">or {PRICE.year} {PRICE.currency} a year, {yearlySaving().toLowerCase()}</p>
+                <p className="fn-plan-local">Paying locally: {PRICE.egpMonth} EGP a month or {PRICE.egpYear} EGP a year by Vodafone Cash or InstaPay.</p>
                 <h2 className="fn-plan-h2">What premium unlocks</h2>
                 <ul className="fn-plan-feats">
                     {TIER_PREMIUM.map((f) => <li key={f}><Tick />{f}</li>)}
@@ -304,6 +372,7 @@ export function UpgradePage() {
                     {msg ? <p className={bad ? 'fn-plan-err' : 'fn-plan-ok'} role="status">{msg}</p> : null}
                 </React.Fragment>}
             </div>
+            <PaymentBlock />
             <p className="fn-plan-note-line">Prices are the platform's own, in Egyptian pounds. There is no checkout and no card on this site.</p>
             <p className="fn-plan-line"><Link className="fn-plan-link" to="/pricing">See all three plans</Link></p>
         </div></main>
@@ -349,17 +418,27 @@ export function SubscriptionPage() {
     </Shell>;
 }
 
+/* How long a grant runs, from the two dates the record holds. */
+function spanText(since: number | null, until: number | null) {
+    if (!since || !until) return '';
+    const days = Math.round((until - since) / 86400000);
+    const months = Math.round(days / 30);
+    const label = months === 1 ? 'One month' : months === 12 ? 'One year' : `${months} months`;
+    return `${label}, ends ${longDate(until)}`;
+}
+
 /* ── payment history: every unlock or grant on this account ── */
 export function PaymentHistoryPage() {
     const { user } = useAuth();
     const premium = usePremium();
     const rec = usePremiumRecord(user ? user.id : '');
     if (!user) return <Landing />;
-    const rows: { t: number; what: string; detail: string }[] = [];
+    const rows: { t: number; what: string; detail: string; span: string }[] = [];
     if (rec !== 'loading' && rec) {
-        rec.codes.forEach((c) => rows.push({ t: c.usedAt, what: 'Invitation code redeemed', detail: c.code }));
-        if (rec.source === 'admin' && rec.since) rows.push({ t: rec.since, what: 'Granted by the founder', detail: 'Premium switched on for this account' });
-        if (rec.source === 'code' && rec.since && rec.codes.length === 0) rows.push({ t: rec.since, what: 'Invitation code redeemed', detail: 'The code is no longer on record' });
+        const span = spanText(rec.since, rec.until);
+        rec.codes.forEach((c) => rows.push({ t: c.usedAt, what: 'Invitation code redeemed', detail: c.code, span }));
+        if (rec.source === 'admin' && rec.since) rows.push({ t: rec.since, what: 'Granted by the founder', detail: 'Premium switched on for this account', span });
+        if (rec.source === 'code' && rec.since && rec.codes.length === 0) rows.push({ t: rec.since, what: 'Invitation code redeemed', detail: 'The code is no longer on record', span });
     }
     rows.sort((a, b) => b.t - a.t);
     return <Shell>
@@ -373,6 +452,7 @@ export function PaymentHistoryPage() {
                         <span className="fn-plan-row-date">{r.t ? longDate(r.t) : 'Date not recorded'}</span>
                         <span className="fn-plan-row-what">{r.what}</span>
                         <span className="fn-plan-row-detail">{r.detail}</span>
+                        {r.span ? <span className="fn-plan-row-span">{r.span}</span> : null}
                     </li>)}
                 </ul>}
             <p className="fn-plan-note-line">Real payment is not connected yet, so there are no card payments to show. Premium is switched on by an invitation code from the founder, or granted by the founder directly.</p>

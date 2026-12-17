@@ -21,10 +21,14 @@ type Auth = {
 const AuthCtx = React.createContext<Auth>({ user: null, ready: true, register: async () => null, login: async () => null, founderLogin: async () => null, founderSetup: async () => null, logout: () => undefined, redeem: async () => 'invalid', refresh: () => undefined,
     recovery: false, linkProblem: '', requestReset: async () => null, setNewPassword: async () => null, cancelRecovery: () => undefined });
 const useAuth = () => React.useContext(AuthCtx);
-/* Premium is the whole paid side of the site. A founder always has it. */
+/* Premium is the whole paid side of the site. A founder always has it. A grant carries an
+   end date, and an account past that date is free again without anyone removing it. */
 const usePremium = () => {
     const { user } = useAuth();
-    return !!user && (user.premium || user.role === ADMIN_ROLE);
+    if (!user) return false;
+    if (user.role === ADMIN_ROLE) return true;
+    if (!user.premium) return false;
+    return !user.premiumUntil || user.premiumUntil > Date.now();
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

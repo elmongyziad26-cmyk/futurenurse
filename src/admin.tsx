@@ -483,7 +483,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                 const live = real.per[u.id] || { answered: 0, right: 0, exams: 0, last: 0 };
                 const liveAcc = live.answered ? Math.round((live.right / live.answered) * 100) : 0;
                 return <div key={u.id} className="fn-subject fn-invite">
-                    <div className="fn-card-meta"><span className="fn-chip">{u.premium ? 'Premium' : 'Free'}</span>{u.demo ? <span className="fn-chip fn-chip-demo">Demo</span> : null}</div>
+                    <div className="fn-card-meta"><span className="fn-chip">{u.premium ? 'Premium' : 'Free'}</span>{u.premium && u.premiumUntil ? <span className="fn-chip">until {fmtDate(u.premiumUntil)}</span> : null}{u.demo ? <span className="fn-chip fn-chip-demo">Demo</span> : null}</div>
                     <button type="button" className="fn-linkbtn fn-subject-name" onClick={() => setRecord(u.id)}>{u.first} {u.family}</button>
                     <p className="fn-subject-ar fn-wrapword">{u.email}</p>
                     <p className="fn-subject-meta">Joined {fmtDate(u.createdAt)} · last active {live.last ? fmtDate(live.last) : 'never'}</p>
@@ -506,7 +506,10 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                                 <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setConfirm('')}>Keep premium</button>
                             </React.Fragment>
                             : <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setConfirm(u.id)}>Remove premium</button>)
-                            : <button type="button" className="fn-btn fn-btn-sm" onClick={() => { db.patchUser(u.id, { premium: true, premiumAt: Date.now() }); onChange(); }}>Grant premium</button>}
+                            : <React.Fragment>
+                                <button type="button" className="fn-btn fn-btn-sm" onClick={async () => { await db.grantPremium(u.id, 1); onChange(); }}>Grant one month</button>
+                                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={async () => { await db.grantPremium(u.id, 12); onChange(); }}>Grant one year</button>
+                            </React.Fragment>}
                         <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setOpen(open === u.id ? null : u.id)}>{open === u.id ? 'Hide progress' : 'Progress'}</button>
                         <button type="button" className="fn-btn fn-btn-sm fn-btn-danger" aria-label={`Delete ${u.first} ${u.family}`} onClick={() => { setDelId(delId === u.id ? '' : u.id); setConfirm(''); }}>{delId === u.id ? 'Cancel delete' : 'Delete'}</button>
                     </div>

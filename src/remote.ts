@@ -39,6 +39,7 @@ const warn = (what: string, err: unknown) => { try { console.warn(`[remote] ${wh
 type ProfileRow = {
     id: string; first_name: string; family_name: string; role: string;
     premium: boolean; premium_at: string | null; invite_code: string; created_at: string;
+    premium_until?: string | null; premium_source?: string | null;
 };
 
 export function toUser(row: ProfileRow, email = ''): User {
@@ -49,10 +50,14 @@ export function toUser(row: ProfileRow, email = ''): User {
         email,
         salt: '', hash: '',                       // the password lives in Supabase auth, not here
         role: row.role === 'admin' ? ADMIN_ROLE : 'student',
-        premium: !!row.premium || row.role === 'admin',
+        /* premium stops by itself when the granted period runs out: the flag stays true in
+           the row, the end date is what decides. A founder always has it. */
+        premium: (!!row.premium && (!row.premium_until || Date.parse(row.premium_until) > Date.now())) || row.role === 'admin',
         code: row.invite_code || '',
         createdAt: row.created_at ? Date.parse(row.created_at) : Date.now(),
         premiumAt: row.premium_at ? Date.parse(row.premium_at) : undefined,
+        premiumUntil: row.premium_until ? Date.parse(row.premium_until) : undefined,
+        premiumSource: row.premium_source === 'admin' ? 'admin' : row.premium_source === 'code' ? 'code' : undefined,
     };
 }
 
@@ -343,9 +348,13 @@ export async function pullProfiles(): Promise<User[]> {
     } catch (e) { warn('pullProfiles', e); return []; }
 }
 
-export async function grantPremium(uid: string): Promise<boolean> {
+/* Grant premium for a fixed period. The end date is worked out on a calendar month, so one
+   month from today is the same day next month, not thirty days later. */
+export async function grantPremium(uid: string, months = 1): Promise<boolean> {
     try {
-        const { error } = await (await sb()).rpc('grant_premium', { p_user: uid, p_until: null });
+        const end = new Date();
+        end.setMonth(end.getMonth() + Math.max(1, months));
+        const { error } = await (await sb()).rpc('grant_premium', { p_user: uid, p_until: end.toISOString() });
         if (error) { warn('grantPremium', error); return false; }
         return true;
     } catch (e) { warn('grantPremium', e); return false; }

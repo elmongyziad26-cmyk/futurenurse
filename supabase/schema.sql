@@ -52,6 +52,18 @@ create table public.premium_codes (
     revoked boolean not null default false
 );
 
+-- premium that stops by itself: the flag stays true, the end date decides. One rule for the
+-- app and for every row level policy below, so an expired grant cannot read premium content.
+create or replace function public.has_premium() returns boolean
+language sql stable security definer set search_path = public as $$
+    select exists (
+        select 1 from public.profiles p
+        where p.id = auth.uid() and p.premium
+          and (p.premium_until is null or p.premium_until > now())
+    );
+$$;
+grant execute on function public.has_premium() to anon, authenticated;
+
 create or replace function public.redeem_premium(p_code text) returns text
 language plpgsql security definer set search_path = public as $$
 declare c public.premium_codes;
@@ -61,7 +73,9 @@ begin
     if not found or c.revoked then return 'invalid'; end if;
     if c.used_by is not null then return 'used'; end if;
     update public.premium_codes set used_by = auth.uid(), used_at = now() where code = c.code;
-    update public.profiles set premium = true, premium_at = now(), premium_source = 'code' where id = auth.uid();
+    /* a code has no end date of its own: it clears any old end date so an expired grant
+       cannot keep a redeemed code from opening the site */
+    update public.profiles set premium = true, premium_at = now(), premium_source = 'code', premium_until = null where id = auth.uid();
     return 'ok';
 end;
 $$;
@@ -334,16 +348,16 @@ create policy "admin pdfs" on public.pdfs for all using (public.is_admin()) with
 
 -- the premium bank: only premium students (and the founder) may read a published question
 create policy "published questions" on public.questions for select using (
-    public.is_admin() or (status = 'published' and exists (select 1 from public.profiles p where p.id = auth.uid() and p.premium))
+    public.is_admin() or (status = 'published' and public.has_premium())
 );
 create policy "admin questions" on public.questions for all using (public.is_admin()) with check (public.is_admin());
 create policy "subjects read" on public.subjects for select using (true);
 create policy "admin subjects" on public.subjects for all using (public.is_admin()) with check (public.is_admin());
-create policy "specialties read" on public.specialties for select using (public.is_admin() or exists (select 1 from public.profiles p where p.id = auth.uid() and p.premium));
+create policy "specialties read" on public.specialties for select using (public.is_admin() or public.has_premium());
 create policy "admin specialties" on public.specialties for all using (public.is_admin()) with check (public.is_admin());
-create policy "announcements read" on public.announcements for select using (not premium_only or public.is_admin() or exists (select 1 from public.profiles p where p.id = auth.uid() and p.premium));
+create policy "announcements read" on public.announcements for select using (not premium_only or public.is_admin() or public.has_premium());
 create policy "admin announcements" on public.announcements for all using (public.is_admin()) with check (public.is_admin());
-create policy "videos read" on public.videos for select using (not premium_only or public.is_admin() or exists (select 1 from public.profiles p where p.id = auth.uid() and p.premium));
+create policy "videos read" on public.videos for select using (not premium_only or public.is_admin() or public.has_premium());
 create policy "admin videos" on public.videos for all using (public.is_admin()) with check (public.is_admin());
 
 -- ── the two progress screens, read straight from the database ──
