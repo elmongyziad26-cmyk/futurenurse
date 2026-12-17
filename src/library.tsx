@@ -18,7 +18,7 @@ function DownloadButton({ f }: { f: db.Pdf }) {
     }, [f.id, f.path]);
     const href = f.path || url;
     if (!href) return <span className="fn-tools-count">Stored in another browser</span>;
-    return <a className="fn-btn fn-btn-sm" href={href} download={f.path ? f.path.split('/').pop() : f.fileName}>Download PDF</a>;
+    return <a className="fn-filerow-a" href={href} download={f.path ? f.path.split('/').pop() : f.fileName}>Download the PDF</a>;
 }
 
 export function FilesPage() {
@@ -45,13 +45,13 @@ export function FilesPage() {
             {subjects.map((s) => <section key={s} className="fn-filesub">
                 {groups[s].length > 1 ? <h2 className="fn-h3">{s}</h2> : null}
                 <ul className="fn-nolist fn-filelist">
-                    {groups[s].map((f) => <li key={f.id} className="fn-card fn-filecard">
-                        <h3 className="fn-video-t">{f.title}</h3>
-                        <p className="fn-video-d">{f.desc}</p>
+                    {groups[s].map((f) => <li key={f.id} className="fn-filecard fn-filerow">
+                        <p className="fn-filerow-t">{f.title}</p>
+                        <p className="fn-filerow-d">{f.desc}</p>
                         {f.video ? <p className="fn-card-count">From the video: {f.videoUrl
                             ? <a className="fn-card-link" href={f.videoUrl} target="_blank" rel="noopener noreferrer">{f.video}</a>
                             : f.video}</p> : null}
-                        <div className="fn-actions"><DownloadButton f={f} /></div>
+                        <DownloadButton f={f} />
                     </li>)}
                 </ul>
             </section>)}

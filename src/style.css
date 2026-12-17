@@ -495,7 +495,13 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 
 /* files page */
 .fn-filesub { margin-bottom: 22px; }
-.fn-filelist { display: grid; gap: 12px; }
+.fn-filelist { display: grid; gap: 0; }
+/* files: one plain line per PDF, no cards */
+.fn-filerow { padding: 18px 2px; border-bottom: 1px solid rgba(23, 43, 67, 0.1); }
+.fn-filerow-t { margin: 0 0 4px; font-size: 17px; font-weight: 600; color: var(--fn-ink); letter-spacing: -0.01em; }
+.fn-filerow-d { margin: 0 0 6px; color: var(--fn-body); }
+.fn-filerow-a { color: var(--fn-blue-2); font-weight: 500; text-decoration: none; }
+.fn-filerow-a:hover, .fn-filerow-a:focus-visible { text-decoration: underline; }
 .fn-filecard { padding: 16px; }
 .fn-handout { padding-left: 20px; display: grid; gap: 18px; }
 .fn-handout-q { margin: 0 0 6px; font-weight: 600; color: var(--fn-ink); }
