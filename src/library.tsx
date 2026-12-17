@@ -3,7 +3,7 @@ import { Link, useParams } from './files';
 import * as db from './db';
 import { HANDOUTS, isLive } from './handouts';
 import { Q, TOPICS } from './data';
-import { Head, Shell, fmtDate, useAuth, SOCIAL } from './common';
+import { Head, Shell, fmtDate, SOCIAL } from './common';
 import { PdfStack } from './pdfview';
 import { usePremium, FREE_IDS } from './plans';
 import { orderFor, newSeed } from './shuffle';
@@ -66,7 +66,7 @@ export function FilesPage() {
 /* ── one PDF, read inside the site, download for signed-in students ───── */
 export function FileViewPage() {
     const { id } = useParams();
-    const { user } = useAuth();
+    const premium = usePremium();
     const h = HANDOUTS.find((x) => `handout-${x.id}` === id);
     const [pages, setPages] = React.useState(0);
     const [problem, setProblem] = React.useState('');
@@ -93,9 +93,9 @@ export function FileViewPage() {
                     <img src={`${import.meta.env.BASE_URL}badges/${s.icon}`} alt="" />{s.label}
                 </a></li>)}
             </ul>
-            {user
-                ? <p className="fn-pdfdl"><a className="fn-filerow-a" href={url} download={h.file}>Download the PDF</a></p>
-                : <p className="fn-pdfdl">Reading is free for everyone. <Link className="fn-filerow-a" to="/register">Create a free account</Link> to download it.</p>}
+            {/* reading is open to everyone; the download belongs to a premium account only, and
+                the flag comes from the account record, the same one the premium menus read */}
+            {premium ? <p className="fn-pdfdl"><a className="fn-filerow-a" href={url} download={h.file}>Download the PDF</a></p> : null}
             <p className="fn-tools-count"><Link className="fn-filerow-a" to="/files">Back to Files</Link></p>
         </div></main>
     </Shell>;
