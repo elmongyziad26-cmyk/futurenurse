@@ -34,14 +34,17 @@ const DICT = (dictionary as Entry[]).map((d) => ({ ...d, q: d.q.filter((id) => Q
 type Session = {
     ans: Record<string, boolean>; marks: Record<string, 'k' | 'u'>; bm: string[]; daily: Record<string, number>;
     rec: (rows: { id: string; ok: boolean }[]) => void; mark: (id: string, v: 'k' | 'u') => void; clearMarks: () => void;
-    toggle: (id: string) => void; setDaily: (day: string, k: number) => void;
+    toggle: (id: string) => void; setDaily: (day: string, k: number) => void; setBm: (ids: string[]) => void;
 };
-const SessionCtx = React.createContext<Session>({ ans: {}, marks: {}, bm: [], daily: {}, rec: () => undefined, mark: () => undefined, clearMarks: () => undefined, toggle: () => undefined, setDaily: () => undefined });
+const SessionCtx = React.createContext<Session>({ ans: {}, marks: {}, bm: [], daily: {}, rec: () => undefined, mark: () => undefined, clearMarks: () => undefined, toggle: () => undefined, setDaily: () => undefined, setBm: () => undefined });
 
 function SessionProvider({ children }: { children: React.ReactNode }) {
     const [ans, setAns] = React.useState<Record<string, boolean>>({});
     const [marks, setMarks] = React.useState<Record<string, 'k' | 'u'>>({});
-    const [bm, setBm] = React.useState<string[]>([]);
+    /* Saved questions are kept on the account. The device copy below is only what keeps the
+       list on screen when the connection drops; SavedSync reconciles it with the account. */
+    const [bm, setBm] = React.useState<string[]>(() => { try { const raw = window.localStorage.getItem('fn.saved'); const v = raw ? JSON.parse(raw) as string[] : []; return Array.isArray(v) ? v : []; } catch (_e) { return []; } });
+    React.useEffect(() => { try { window.localStorage.setItem('fn.saved', JSON.stringify(bm)); } catch (_e) { /* ignore */ } }, [bm]);
     const [daily, setDailyState] = React.useState<Record<string, number>>({});
     const value: Session = {
         ans, marks, bm, daily,
@@ -50,8 +53,45 @@ function SessionProvider({ children }: { children: React.ReactNode }) {
         clearMarks: () => setMarks({}),
         toggle: (id) => setBm((b) => (b.indexOf(id) === -1 ? [...b, id] : b.filter((x) => x !== id))),
         setDaily: (day, k) => setDailyState((d) => (d[day] !== undefined ? d : { ...d, [day]: k })),
+        setBm: (ids) => setBm(ids),
     };
     return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
+}
+
+/* Saved questions belong to the account: the list is read from it when someone signs in, and
+   every tap on Save is written to it straight away, so the same questions open on the next
+   phone. The device copy in SessionProvider stays as the fallback for a dropped connection. */
+function SavedSync() {
+    const sess = React.useContext(SessionCtx);
+    const { user } = useAuth();
+    const uid = user ? user.id : '';
+    const known = React.useRef<string[] | null>(null);
+    const [ready, setReady] = React.useState(false);
+    const setBm = sess.setBm;
+    React.useEffect(() => {
+        if (!uid) { known.current = null; setReady(false); return undefined; }
+        let live = true;
+        setReady(false);
+        void db.savedIds().then((ids) => {
+            if (!live) return;
+            if (ids === null) { setReady(false); return; }
+            known.current = ids;
+            setBm(ids);
+            setReady(true);
+        });
+        return () => { live = false; };
+    }, [uid, setBm]);
+    React.useEffect(() => {
+        if (!ready || !uid || !known.current) return;
+        const before = known.current;
+        const added = sess.bm.filter((id) => before.indexOf(id) === -1);
+        const removed = before.filter((id) => sess.bm.indexOf(id) === -1);
+        if (!added.length && !removed.length) return;
+        known.current = sess.bm;
+        added.forEach((id) => db.setSaved(uid, id, true));
+        removed.forEach((id) => db.setSaved(uid, id, false));
+    }, [sess.bm, ready, uid]);
+    return null;
 }
 
 /* The date in Cairo decides which quiz everyone gets, so the site needs no server to pick it. */
@@ -522,6 +562,16 @@ function FundQuizRoute() {
 /* Progress inside the free material only. */
 /* The daily quiz numbers, shared by the free and the premium progress pages so every
    account sees the same thing: today out of the count, then the week and the position. */
+/* The streak line, shared by the free and the premium progress pages. The number is counted
+   from the account's own answer dates, so it is the same on every device. */
+function StreakLine() {
+    const [days, setDays] = React.useState<string[]>([]);
+    React.useEffect(() => { let live = true; void db.answerDays().then((d) => { if (live) setDays(d); }).catch(() => undefined); return () => { live = false; }; }, []);
+    const streak = db.streakOf(days);
+    if (streak <= 0) return null;
+    return <div className="fn-score-bar" role="status"><span><strong>{streak} day{streak === 1 ? '' : 's'} in a row.</strong> Answer one question today and the run goes on. It is saved on your account, so it follows you to any phone.</span></div>;
+}
+
 function QuizBlock() {
     const sess = React.useContext(SessionCtx);
     const count = useDailyCount();
@@ -537,6 +587,7 @@ function QuizBlock() {
         return () => { live = false; };
     }, [answered]);
     return <React.Fragment>
+        <StreakLine />
         <div className="fn-quiz-bar">
             <div className="fn-quiz-top"><strong>Today: {answered} of {idxs.length} answered</strong><span>{answered ? `${right} right \u00b7 ${wrong} wrong` : 'Not started'}</span></div>
             <Bar pct={idxs.length ? Math.round((answered / idxs.length) * 100) : 0} />
@@ -584,6 +635,7 @@ function FreeProgressPage() {
     }, [answered]);
     return <Shell>
         <main className="fn-main"><Head eyebrow="My progress" title="Your progress" sub="Your daily quiz, and where you stand on the board. The rest of the progress area opens with premium." /><div className="fn-main-inner fn-narrow">
+            <StreakLine />
             <div className="fn-quiz-bar">
                 <div className="fn-quiz-top"><strong>Today: {answered} of {idxs.length} answered</strong><span>{answered ? `${right} right · ${wrong} wrong` : 'Not started'}</span></div>
                 <Bar pct={idxs.length ? Math.round((answered / idxs.length) * 100) : 0} />
@@ -739,6 +791,7 @@ function shuffle<T>(a: T[]): T[] {
 
 function ExamPage() {
     const { p: prog, save } = React.useContext(ProgressCtx);
+    const sess = React.useContext(SessionCtx);
     const premium = usePremium();
     const today = new Date().toISOString().slice(0, 10);
     const freeUsed = prog.e.some((x) => x.d === today);
@@ -795,11 +848,19 @@ function ExamPage() {
         setLeft(r.limit); setCur(0); setDone(null); setWrongOnly(false); setRun(r);
         window.scrollTo(0, 0);
     };
-    const pick = (k: number) => { if (!run) return; const a = run.answers.slice(); a[cur] = k; setRun({ ...run, answers: a }); };
+    /* The answer counts the moment it is tapped: it goes to the account here, not when the
+       exam ends, so a phone that dies mid-exam has not lost what was already answered. */
+    const pick = (k: number) => {
+        if (!run) return;
+        const idx = run.idxs[cur];
+        const a = run.answers.slice(); a[cur] = k; setRun({ ...run, answers: a });
+        save([{ idx, ok: k === Q[idx].k, pick: k }]);
+    };
 
     /* running */
     if (run) {
         const q = Q[run.idxs[cur]];
+        const savedHere = sess.bm.indexOf(q.i) !== -1;
         const answered = run.answers.filter((a) => a >= 0).length;
         return <Shell>
             <main className="fn-main"><div className="fn-main-inner fn-narrow">
@@ -809,7 +870,8 @@ function ExamPage() {
                 </div>
                 <Bar pct={(answered / run.idxs.length) * 100} />
                 <article className="fn-card fn-exam-card">
-                    <div className="fn-card-meta"><span className="fn-chip">{q.t}</span></div>
+                    <div className="fn-card-meta"><span className="fn-chip">{q.t}</span>
+                        <span className="fn-card-tools"><button type="button" className={`fn-save${savedHere ? ' is-on' : ''}`} aria-pressed={savedHere} onClick={() => sess.toggle(q.i)}><Mark on={savedHere} />{savedHere ? 'Saved' : 'Save'}</button></span></div>
                     <p className="fn-question">{q.s}</p>
                     <ul className="fn-options">
                         {orderFor(q.i, run.seed, q.o.length).map((idx, pos) => <li key={idx}>
@@ -1156,7 +1218,7 @@ function SavedPage() {
     const [picks, setPicks] = React.useState<Record<string, number>>({});
     const list = sess.bm.map((id) => QBYID[id]).filter((n) => n !== undefined);
     return <Shell>
-        <main className="fn-main"><Head eyebrow="Saved" title="Saved questions" sub="Questions you saved with the Save button. They stay for this visit. Close or reload the page and the list is empty again." /><div className="fn-main-inner fn-narrow">
+        <main className="fn-main"><Head eyebrow="Saved" title="Saved questions" sub="Questions you saved with the Save button. They are kept on your account, so the same list is here on any phone you sign in on." /><div className="fn-main-inner fn-narrow">
             {list.length === 0 ? <div className="fn-empty">
                 <p>Nothing saved yet. Tap Save on any question, card or a quiz question to keep it here.</p>
                 <Link className="fn-btn" to="/bank">Go to questions</Link>
@@ -1218,7 +1280,7 @@ function ProfilePage() {
                 <Link className="fn-btn fn-btn-line fn-btn-sm" to="/subjects">Subjects</Link>
                 <Link className="fn-btn fn-btn-line fn-btn-sm" to="/account">My account</Link>
             </div>
-            <p className="fn-note">Answers and exam scores are saved to your account, so they follow you to any device you sign in on. Saved questions and flashcard marks last for this visit.</p>
+            <p className="fn-note">Answers, exam scores and saved questions are kept on your account, so they follow you to any device you sign in on. Flashcard marks last for this visit.</p>
         </div></main>
     </Shell>;
 }
@@ -1836,6 +1898,7 @@ function PremiumDashboardPage() {
 export function App() {
     return <FileCard dir="ltr" lang="en">
         <SessionProvider><AuthProvider><ProgressProvider>
+            <SavedSync />
             <VisitTracker />
             <Gate>
             <Routes>

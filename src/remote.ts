@@ -998,3 +998,27 @@ export async function pullStudents(): Promise<AdminStudent[] | null> {
         }));
     } catch (e) { warn('pullStudents', e); return null; }
 }
+
+/* ── saved questions ──────────────────────────────────────
+   One row per student and question, read back newest first so the list opens in the order it
+   was built. A failed write is reported and the device copy keeps the tap from being lost. */
+export async function pullSaved(): Promise<string[] | null> {
+    try {
+        const { data, error } = await (await sb()).from('saved_questions').select('question_id').order('saved_at', { ascending: false });
+        if (error || !data) { if (error) warn('pullSaved', error); return null; }
+        return (data as { question_id: string }[]).map((r) => r.question_id).filter((id) => typeof id === 'string');
+    } catch (e) { warn('pullSaved', e); return null; }
+}
+
+export async function pushSaved(uid: string, id: string, on: boolean): Promise<void> {
+    try {
+        const s = await sb();
+        if (on) {
+            const { error } = await s.from('saved_questions').upsert({ user_id: uid, question_id: id }, { onConflict: 'user_id,question_id' });
+            if (error) warn('pushSaved', error);
+        } else {
+            const { error } = await s.from('saved_questions').delete().eq('user_id', uid).eq('question_id', id);
+            if (error) warn('pushSaved', error);
+        }
+    } catch (e) { warn('pushSaved', e); }
+}

@@ -663,3 +663,17 @@ export function streakOf(days: string[]): number {
     while (set.has(day(walk))) { n += 1; walk.setDate(walk.getDate() - 1); }
     return n;
 }
+
+/* ── saved questions ──────────────────────────────────────
+   Kept against the account so the list is the same on any phone. The device copy in the
+   session is only the fallback when the connection drops. */
+export async function savedIds(): Promise<string[] | null> {
+    if (!REMOTE) return null;
+    const uid = session();
+    if (!uid || !ACCOUNT_RE.test(uid)) return null;
+    return remote.pullSaved();
+}
+export function setSaved(uid: string, id: string, on: boolean) {
+    if (!REMOTE || !uid || !ACCOUNT_RE.test(uid)) return;
+    void remote.pushSaved(uid, id, on);
+}
