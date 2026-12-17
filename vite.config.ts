@@ -7,5 +7,6 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
     plugins: [react()],
     base: './',
-    define: { __ADMIN__: JSON.stringify(process.env.ADMIN_BUILD === '1') },
+    /* a stamp that changes on every build, so the founder can read which one he is on */
+    define: { __ADMIN__: JSON.stringify(process.env.ADMIN_BUILD === '1'), __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC') },
 });

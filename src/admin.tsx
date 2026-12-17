@@ -60,7 +60,7 @@ function AdminPage() {
     return <Shell>
         <main className="fn-main"><Head wide eyebrow="Admin" title="Control room" sub={`Signed in as ${auth.user!.email}.`} /><div className="fn-main-inner">
             <div className="fn-devbanner" role="note">{db.REMOTE
-                ? 'Accounts, progress, codes and requests are saved in the database. The free bank still ships with the site until it is loaded.'
+                ? `Accounts, progress, codes and requests are saved in the database. The free bank still ships with the site until it is loaded. Build ${__BUILD__}.`
                 : 'Development build. Everything here is stored in this browser only.'}</div>
             <div className="fn-admin-actions">
                 <button type="button" className="fn-btn fn-btn-sm" onClick={() => { setTab('questions'); setQNew((n) => n + 1); }}>+ Add a question</button>
