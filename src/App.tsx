@@ -2049,6 +2049,14 @@ function PremiumDashboardPage() {
 }
 
 export function App() {
+    /* the bank arrives after the first paint on the preview route; this re-renders the
+       tree once it lands so a navigation away from the preview has its questions */
+    const [, setBankTick] = React.useState(0);
+    React.useEffect(() => {
+        const bump = () => setBankTick((n) => n + 1);
+        window.addEventListener('fn:bank', bump);
+        return () => window.removeEventListener('fn:bank', bump);
+    }, []);
     return <FileCard dir="ltr" lang="en">
         <SessionProvider><AuthProvider><ProgressProvider>
             <SavedSync />

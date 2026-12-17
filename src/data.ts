@@ -1,4 +1,3 @@
-import bank from './data/bank.json';
 import * as db from './db';
 
 export type BankQ = {
@@ -7,7 +6,12 @@ export type BankQ = {
 };
 export type Topic = { n: string; a: string };
 
-export const BASE = bank.q as unknown as BankQ[];
+/* The premium bank is fetched as JSON rather than compiled into the script.
+   It is 844 KB, and it used to arrive inside the one blocking file every visitor
+   had to download and parse before anything appeared. Now it is a separate request,
+   fetched in parallel and parsed as data, and the question preview page does not
+   wait for it at all. */
+export let BASE: BankQ[] = [];
 
 function build(): BankQ[] {
     const ed = db.edits(); const hid = db.hidden();
@@ -15,10 +19,29 @@ function build(): BankQ[] {
     const extra = db.customQ().filter((q) => q.status === 'published').map((q) => ({ ...q, as: q.as || '', ao: q.ao || [], ar: q.ar || '', an: q.an || [], custom: true } as BankQ));
     return [...base, ...extra];
 }
-export const Q: BankQ[] = build();
-export const TOPICS: Topic[] = [...(bank.topics as Topic[]), ...db.customSubjects().filter((s) => (bank.topics as Topic[]).every((t) => t.n !== s.n))];
+export let Q: BankQ[] = [];
+export let TOPICS: Topic[] = [];
 export const topicAr: Record<string, string> = {};
-TOPICS.forEach((t) => { topicAr[t.n] = t.a; });
+
+let bankLoaded = false;
+export const bankReady = () => bankLoaded;
+
+/* Reads the bank once and fills the live bindings above. Anything that imports Q,
+   TOPICS or QBYID sees the filled values afterwards. */
+export async function loadBank(): Promise<void> {
+    if (bankLoaded) return;
+    const url = new URL('data/bank.json', document.baseURI).href;
+    const res = await fetch(url, { cache: 'force-cache' });
+    if (!res.ok) throw new Error('bank ' + res.status);
+    const bank = await res.json() as { q: BankQ[]; topics: Topic[] };
+    BASE = bank.q;
+    Q = build();
+    const own = bank.topics || [];
+    TOPICS = [...own, ...db.customSubjects().filter((s) => own.every((t) => t.n !== s.n))];
+    TOPICS.forEach((t) => { topicAr[t.n] = t.a; });
+    Q.forEach((q, i) => { QBYID[q.i] = i; });
+    bankLoaded = true;
+}
 
 export type Spec = { id: string; name: string; ar: string; desc: string; subjects: string[]; kind?: string; custom?: boolean };
 const DEFAULT_SPECS: Spec[] = [
@@ -34,6 +57,5 @@ const DEFAULT_SPECS: Spec[] = [
 export const SPECS: Spec[] = [...DEFAULT_SPECS, ...db.specialties().map((s) => ({ ...s, custom: true }))];
 
 export const QBYID: Record<string, number> = {};
-Q.forEach((q, i) => { QBYID[q.i] = i; });
 
 export const countBy = (t: string) => Q.filter((q) => q.t === t).length;
