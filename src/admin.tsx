@@ -314,6 +314,29 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
     const [confirm, setConfirm] = React.useState('');
     const [record, setRecord] = React.useState<string | null>(null);
     const real = useAllProgress();
+    /* The premium flag and the code list are read again when this tab opens: a student can
+       redeem a code from their own phone after the founder signed in, and a stale copy here
+       would show "Grant premium" on someone who is already premium, with no Remove button. */
+    React.useEffect(() => {
+        if (!db.REMOTE) return;
+        let gone = false;
+        (async () => {
+            const [profiles, fresh] = await Promise.all([remote.pullProfiles(), remote.pullCodes()]);
+            if (gone) return;
+            if (profiles.length) {
+                const mine = db.users();
+                const merged = profiles.map((u) => {
+                    const old = mine.find((x) => x.id === u.id);
+                    return old && !u.email ? { ...u, email: old.email } : u;
+                });
+                mine.forEach((u) => { if (!merged.some((m) => m.id === u.id)) merged.push(u); });
+                db.saveUsers(merged);
+            }
+            if (fresh.length) { db.saveCodes(fresh); setCodes(fresh); }
+            onChange();
+        })();
+        return () => { gone = true; };
+    }, []);
     const us = db.users().filter((u) => u.role === 'student').sort((a, b) => b.createdAt - a.createdAt);
     const term = text.trim().toLowerCase();
     const list = us.filter((u) => !term || `${u.first} ${u.family} ${u.email}`.toLowerCase().indexOf(term) !== -1);
