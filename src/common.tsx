@@ -140,8 +140,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     /* Two areas, two menus. A free student sees only what a free student can open;
        premium entries appear the moment the account is on premium. */
     const nav: [string, string][] = premium
-        ? [['/', 'Home'], ['/bank', 'Questions'], ['/flashcards', 'Flashcards'], ['/dictionary', 'Dictionary'], ['/daily', 'Daily question'], ['/exam', 'Exam'], ['/specialties', 'Specialties'], ['/videos', 'Videos'], ['/files', 'Files'], ['/mistakes', 'My mistakes'], ['/leaderboard', 'Leaderboard'], ['/saved', 'Saved'], ['/profile', 'Profile'], user ? ['/account', 'My account'] : ['/login', 'Sign in']]
-        : [['/', 'Home'], ['/fundamentals', 'Fundamentals'], ['/daily', 'Daily question'], ['/dictionary', 'Dictionary'], ['/files', 'Files'], ['/progress', 'My progress'], user ? ['/account', 'My account'] : ['/login', 'Sign in']];
+        ? [['/', 'Home'], ['/bank', 'Questions'], ['/flashcards', 'Flashcards'], ['/dictionary', 'Dictionary'], ['/daily', 'Daily question'], ['/exam', 'Exam'], ['/specialties', 'Specialties'], ['/videos', 'Videos'], ['/files', 'Files'], ['/mistakes', 'My mistakes'], ['/leaderboard', 'Leaderboard'], ['/saved', 'Saved'], ['/profile', 'Profile'], ['/contact', 'Contact'], user ? ['/account', 'My account'] : ['/login', 'Sign in']]
+        : [['/', 'Home'], ['/fundamentals', 'Fundamentals'], ['/daily', 'Daily question'], ['/dictionary', 'Dictionary'], ['/files', 'Files'], ['/progress', 'My progress'], ['/contact', 'Contact'], user ? ['/account', 'My account'] : ['/login', 'Sign in']];
     if (__ADMIN__ && user && user.role === ADMIN_ROLE) nav.push(['/admin', 'Control room']);
     return <React.Fragment>
         <header className="fn-bar">
@@ -151,8 +151,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                     <span className={`fn-burger${open ? ' is-open' : ''}`} aria-hidden="true"><i /><i /></span>{open ? 'Close' : 'Menu'}
                 </button>
                 <nav id="fn-menu" className={`fn-nav${open ? ' is-open' : ''}`} aria-label="Main">
-                    {nav.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className="fn-nav-link" onClick={() => setOpen(false)}>{label}</NavLink>)}
-                    {premium ? null : <div className="fn-nav-premium">
+                    {nav.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} className="fn-nav-link" onClick={() => setOpen(false)}>{label}</NavLink>)}                    {premium ? null : <div className="fn-nav-premium">
                         <p>Premium opens every specialty.</p>
                         <Link className="fn-nav-unlock" to="/plan" onClick={() => setOpen(false)}>Unlock with a code</Link>
                     </div>}
@@ -166,11 +165,15 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 /* Where to follow the site. The public build shows these in the footer; the founder build
    does not. Adding the YouTube channel later is one more line here. */
-const SOCIAL: { label: string; href: string }[] = [
-    { label: 'Facebook', href: 'https://www.facebook.com/share/14y4Po8FxGA/' },
-    { label: 'YouTube', href: 'https://youtube.com/@ziadfuture_nurse' },
-    { label: 'Instagram', href: 'https://instagram.com/ziadfuture' },
+const SOCIAL: { label: string; href: string; icon: string }[] = [
+    { label: 'Facebook', href: 'https://www.facebook.com/share/14y4Po8FxGA/', icon: 'facebook.png' },
+    { label: 'YouTube', href: 'https://youtube.com/@ziadfuture_nurse', icon: 'youtube.png' },
+    { label: 'Instagram', href: 'https://instagram.com/ziadfuture', icon: 'instagram.png' },
 ];
+
+/* The founder's number, public by his own choice: one line to call, one to write on WhatsApp. */
+export const PHONE = { local: '01010847593', tel: '+201010847593', whatsapp: 'https://wa.me/201010847593' };
+const icon = (name: string) => `${import.meta.env.BASE_URL}badges/${name}`;
 
 /* The donation line in the footer: the founder's Vodafone Cash number and his PayPal.Me page,
    below the three social links. The founder build carries neither. */
@@ -184,17 +187,46 @@ export function SiteFooter() {
             <p className="fn-foot-brand">Future Nurse</p>
             <p className="fn-foot-line fn-foot-line-sm">Questions with Arabic explanations.</p>
             {__ADMIN__ ? null : <ul className="fn-foot-links">
-                {SOCIAL.map((s) => <li key={s.label}><a className="fn-foot-link" href={s.href} target="_blank" rel="noopener noreferrer">{s.label}</a></li>)}
+                {SOCIAL.map((s) => <li key={s.label}><a className="fn-foot-link" href={s.href} target="_blank" rel="noopener noreferrer"><img className="fn-foot-icon" src={icon(s.icon)} alt="" />{s.label}</a></li>)}
             </ul>}
             {__ADMIN__ || !DONATE.paypalUrl ? null : <ul className="fn-foot-links fn-foot-donate">
-                <li><img className="fn-badge" src={`${import.meta.env.BASE_URL}badges/vodafone.svg`} alt="" />Vodafone Cash {DONATE.vodafoneCash}</li>
-                <li><img className="fn-badge" src={`${import.meta.env.BASE_URL}badges/paypal.svg`} alt="" /><a className="fn-foot-link" href={DONATE.paypalUrl} target="_blank" rel="noopener noreferrer">PayPal</a></li>
+                <li><img className="fn-badge" src={icon('vodafone.svg')} alt="" />Vodafone Cash {DONATE.vodafoneCash}</li>
+                <li><img className="fn-badge" src={icon('paypal.svg')} alt="" /><a className="fn-foot-link" href={DONATE.paypalUrl} target="_blank" rel="noopener noreferrer">PayPal</a></li>
             </ul>}
+            {__ADMIN__ ? null : <p className="fn-foot-line fn-foot-line-sm fn-foot-contact"><Link className="fn-foot-link" to="/contact">Contact</Link></p>}
         </div>
     </footer>;
 }
 
-const PAGE_NAME: Record<string, string> = { '/': 'Home', '/fundamentals': 'Fundamentals', '/bank': 'Questions', '/flashcards': 'Flashcards', '/dictionary': 'Dictionary', '/daily': 'Daily question', '/exam': 'Exam', '/saved': 'Saved', '/profile': 'Profile', '/subjects': 'Subjects', '/progress': 'Progress', '/specialties': 'Specialties', '/videos': 'Videos', '/account': 'My account', '/register': 'Register', '/login': 'Sign in', '/admin': 'Control room' };
+/* ── contact: every account and number in one place, one line each ───── */
+export function ContactPage() {
+    return <Shell>
+        <main className="fn-main"><Head eyebrow="Contact" title="Contact" sub="Every account and number in one place." /><div className="fn-main-inner fn-narrow">
+            <ul className="fn-nolist fn-contact">
+                {SOCIAL.map((s) => <li key={s.label}>
+                    <img className="fn-contact-icon" src={icon(s.icon)} alt="" />
+                    <a className="fn-contact-v" href={s.href} target="_blank" rel="noopener noreferrer">{s.label}</a>
+                </li>)}
+                <li>
+                    <span className="fn-contact-icon" aria-hidden="true" />
+                    <a className="fn-contact-v" href={`tel:${PHONE.tel}`}>Call {PHONE.local}</a>
+                    <span className="fn-contact-sep" aria-hidden="true">·</span>
+                    <a className="fn-contact-v" href={PHONE.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                </li>
+                <li>
+                    <img className="fn-badge" src={icon('vodafone.svg')} alt="" />
+                    <span>Vodafone Cash {DONATE.vodafoneCash}</span>
+                </li>
+                <li>
+                    <img className="fn-badge" src={icon('paypal.svg')} alt="" />
+                    <a className="fn-contact-v" href={DONATE.paypalUrl} target="_blank" rel="noopener noreferrer">PayPal</a>
+                </li>
+            </ul>
+        </div></main>
+    </Shell>;
+}
+
+const PAGE_NAME: Record<string, string> = { '/': 'Home', '/fundamentals': 'Fundamentals', '/bank': 'Questions', '/flashcards': 'Flashcards', '/dictionary': 'Dictionary', '/daily': 'Daily question', '/exam': 'Exam', '/saved': 'Saved', '/profile': 'Profile', '/subjects': 'Subjects', '/progress': 'Progress', '/specialties': 'Specialties', '/videos': 'Videos', '/account': 'My account', '/register': 'Register', '/login': 'Sign in', '/admin': 'Control room', '/contact': 'Contact' };
 const fmtDate = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 

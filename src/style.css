@@ -208,6 +208,16 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-foot-label { margin: 0 0 2px; color: var(--fn-on-navy-3); font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .fn-foot-line { margin: 0; font-size: 13.5px; }
 .fn-foot-link { color: var(--fn-on-navy-2); font-size: 13.5px; }
+.fn-foot-icon { width: 16px; height: 16px; border-radius: 3px; margin-right: 7px; vertical-align: -3px; }
+.fn-foot-contact { margin: 14px 0 0; }
+/* contact screen: one plain line per account */
+.fn-contact { border-top: 1px solid rgba(23, 43, 67, 0.1); }
+.fn-contact li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 14px 2px; border-bottom: 1px solid rgba(23, 43, 67, 0.1); font-size: 15px; color: var(--fn-body); }
+.fn-contact-icon, .fn-contact li .fn-badge { width: 16px; height: 16px; border-radius: 3px; flex: none; }
+.fn-contact-v { color: var(--fn-blue-2); font-weight: 500; text-decoration: none; }
+.fn-contact-v:hover, .fn-contact-v:focus-visible { text-decoration: underline; }
+.fn-contact-sep { color: var(--fn-muted); }
+
 .fn-card-link { color: var(--fn-blue-2); font-weight: 500; }
 .fn-foot-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .fn-foot-links a { text-decoration: none; }

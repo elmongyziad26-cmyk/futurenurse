@@ -11,7 +11,7 @@ import { Landing, PlanPage, PlanChip, usePremium, FREE_IDS, FREE_COUNT, FREE_EXA
 import { FilesPage, HandoutPage, LeaderboardPage } from './library';
 import { FQ, FCOUNT, FTOPICS, byTopic } from './fundamentals';
 import { orderFor, newSeed } from './shuffle';
-import { AuthProvider, useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay } from './common';
+import { AuthProvider, useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay, ContactPage } from './common';
 import dictionary from './data/dictionary.json';
 
 /* ── data ───────────────────────────────────────────────── */
@@ -1374,6 +1374,7 @@ export function App() {
                 <Route path="/videos" element={<NeedPremium><VideosPage /></NeedPremium>} />
                 <Route path="/plan" element={<PlanPage />} />
                 <Route path="/files" element={<FilesPage />} />
+                <Route path="/contact" element={<ContactPage />} />
                 <Route path="/leaderboard" element={<NeedPremium><LeaderboardPage /></NeedPremium>} />
                 <Route path="/handout/:subject" element={<NeedPremium><HandoutPage /></NeedPremium>} />
                 <Route path="/handout" element={<NeedPremium><HandoutPage /></NeedPremium>} />
