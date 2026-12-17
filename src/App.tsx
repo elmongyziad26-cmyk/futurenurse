@@ -2,6 +2,17 @@ import React from 'react';
 import { FileCard, Link, NavLink, Navigate, Route, Routes, useNavigate, useParams, useLocation } from './files';
 
 import founderPhoto from './photos/founder.png';
+
+/* One name source for the founder: the row on the home screen and the greeting both read it.
+   A profile whose first-name field holds something that is not a name falls back to it. */
+const FOUNDER_NAME = 'Ziad Elmongey';
+function helloName(u: { first?: string; email?: string } | null | undefined) {
+    const f = (u?.first || '').trim();
+    const founder = !!u?.email && u.email.toLowerCase() === 'elmongyziad26@gmail.com';
+    if (founder) return FOUNDER_NAME.split(' ')[0];
+    if (f && !/^(bank|user|student|test|admin)$/i.test(f)) return f;
+    return FOUNDER_NAME.split(' ')[0];
+}
 import q8Wound from './photos/q8-wound.webp';
 import specFoundations from './specs/foundations.webp';
 import specAdult from './specs/adult.webp';
@@ -12,14 +23,14 @@ import specCritical from './specs/critical.webp';
 import specCommunity from './specs/community.webp';
 import specPractice from './specs/practice.webp';
 import detailPhoto from './photos/detail-bw.jpg';
-import { Q, TOPICS, topicAr, countBy, SPECS, BASE, QBYID } from './data';
+import { Q, TOPICS, topicAr, countBy, SPECS, BASE, QBYID, loadBankOnce } from './data';
 import type { BankQ } from './data';
 import * as db from './db';
 import { ADMIN_ROLE } from './flags';
 import { NotifyCard } from './notify';
 import { Landing, PlanPage, PlanChip, UpgradePage, SubscriptionPage, PaymentHistoryPage, usePremium, FREE_IDS, FREE_COUNT, FREE_EXAM_SIZE, FREE_PER_SUBJECT } from './plans';
 import { FilesPage, FileViewPage, HandoutPage, LeaderboardPage } from './library';
-import { FQ, FCOUNT, FTOPICS, byTopic, loadBundled } from './fundamentals';
+import { FQ, FCOUNT, FTOPICS, byTopic, loadBundled, useFreeBank, useBankReady } from './fundamentals';
 import { saveAttempt, loadAttempt, itemOf, loadSet, saveSet, clearSet } from './attempt';
 import { orderFor, newSeed } from './shuffle';
 import { QCard, Mark, Check, SpeakButton, KEYS, KEYS_AR, LEVEL_NAME, SessionCtx } from './qcard';
@@ -249,7 +260,7 @@ function Home() {
     const note = db.notes().filter((n) => !n.premium || premium).sort((x, y) => y.t - x.t)[0];
     return <Shell>
         <main className="fn-main"><div className="fn-main-inner fn-narrow">
-            <p className="fn-hello">Hello{user ? `, ${user.first}` : ''}.</p>
+            <p className="fn-hello">Hello{` ${helloName(user)}`}.</p>
             <Link className="fn-big-cta" to={premium ? '/bank' : '/fundamentals'}>
                 <span className="fn-big-cta-main">{premium ? 'Start studying' : 'Fundamentals'}</span>
                 <span className="fn-big-cta-sub">{premium ? `${Q.length} questions` : `${FCOUNT()} questions, all free`}</span>
@@ -270,7 +281,7 @@ function Home() {
             {note ? <Link className="fn-noteline" to="/daily">{note.title}</Link> : null}
             <div className="fn-founder-mini">
                 <img src={founderPhoto} alt="Ziad Elmongey, founder of Future Nurse" />
-                <p>Ziad Elmongey<span>Founder</span></p>
+                <p>{FOUNDER_NAME}<span>Founder</span></p>
             </div>
         </div></main>
     </Shell>;
@@ -284,9 +295,6 @@ function Home() {
 
 /* The free bank is a file fetched on demand, so the free screens ask for it when they
    mount and the app re-renders when it lands. Deep links work the same as the menu. */
-function useFreeBank() {
-    React.useEffect(() => { if (!FCOUNT()) void loadBundled(); }, []);
-}
 
 function FundPage() {
     useFreeBank();
@@ -1834,17 +1842,36 @@ function LinkPasswordPage() {
     </React.Fragment>;
 }
 
-/* Shown while the saved session is being picked back up, which happens on every reload
-   and after every deploy. Nothing is drawn as "signed out" before that answer is in. */
-function Booting({ what }: { what: string }) {
-    return <main className="fn-main"><div className="fn-main-inner fn-narrow"><p className="fn-sub">{what}</p></div></main>;
-}
-
 function Gate({ children }: { children: React.ReactNode }) {
     const { user, recovery, linkProblem, ready } = useAuth();
+    /* The premium bank is fetched after the app paints, so a signed-in screen waits for it
+       here instead of drawing counts and lists from an empty bank. A visitor is not held:
+       the landing page reads no questions. */
+    const bankOk = useBankReady();
+    /* Only a signed-in session reads questions, so only a signed-in session fetches them. */
+    React.useEffect(() => { if (user) void loadBankOnce(); }, [user]);
     const loc = useLocation();
+    /* The splash is only told the app is up once there is a real screen under it. While the
+       saved session is being read this route draws nothing at all: the splash still covers
+       the page, so no loading line ever appears in front of him. */
+    const told = React.useRef(false);
+    React.useEffect(() => {
+        if (told.current) return;
+        if (!ready && !recovery && !linkProblem) return;
+        if (ready && user && !bankOk) return;
+        told.current = true;
+        /* Two frames: one to lay the screen out, one to have it painted. The splash lifts on
+           a screen that is actually on the glass, never on a loading line. */
+        const tell = () => { document.documentElement.setAttribute('data-app-ready', '1'); };
+        requestAnimationFrame(() => requestAnimationFrame(tell));
+    }, [ready, recovery, linkProblem, bankOk, user]);
     if (recovery || linkProblem) return <SetPasswordPage />;
-    if (!ready) return <Booting what="Opening your account..." />;
+    /* nothing at all while the account is read: the splash covers the page until a real
+       screen is painted, so there is no loading state to show and none to see */
+    if (!ready) return null;
+    /* signed in, but the questions are still arriving: the splash covers this, so draw
+       nothing rather than a page of zeros */
+    if (user && !bankOk) return null;
     /* a temporary password has to be replaced before the site opens */
     if (user && user.mustChangePw) return <FirstSignInPassword />;
     /* a visitor can open the files page and the contact page without an account */

@@ -21,41 +21,33 @@ window.addEventListener('vite:preloadError', () => {
    than a second of the loading screen. */
 const previewRoute = () => window.location.hash.indexOf('#/preview') === 0;
 
-/* The splash runs its own clock; the app only tells it that it is up. */
-function mounted() {
-    const w = window as unknown as { __fnSplashReady?: () => void };
-    if (typeof w.__fnSplashReady === 'function') w.__fnSplashReady();
-    else document.documentElement.classList.add('fn-app-in');
-}
-
 async function start() {
     const data = await import('./data');
     if (previewRoute()) {
         const { App } = await import('./App');
         createRoot(document.getElementById('root')!).render(<FileRouter><App /></FileRouter>);
-        mounted();
         /* Nothing is prefetched here on purpose: a visitor who only reads the preview
            should not pay for 844 KB of questions they never opened. The bank is fetched
            the moment this tab leaves the preview, and until it lands the loading screen
            is back, because a bank screen with no questions in it is worse than a wait. */
         window.addEventListener('hashchange', () => {
             if (previewRoute() || data.bankReady()) return;
-            const boot = document.getElementById('fn-boot');
-            if (boot) boot.classList.remove('is-done');
-            void data.loadBank().then(() => {
-                window.dispatchEvent(new Event('fn:bank'));
+            void data.loadBankOnce().then(() => {
                 try {
                     if (!sessionStorage.getItem('fn.bankReload')) { sessionStorage.setItem('fn.bankReload', '1'); window.location.reload(); }
-                    else { const b = document.getElementById('fn-boot'); if (b) b.classList.add('is-done'); }
+                    else { /* the app is already up */ }
                 } catch (_e) { /* ignore */ }
-            }).catch(() => { const b = document.getElementById('fn-boot'); if (b) b.classList.add('is-done'); });
+            }).catch(() => { /* the app shows its own empty state */ });
         });
         return;
     }
-    try { await data.loadBank(); } catch (_e) { /* the app shows its own empty state */ }
+    /* The bank is 864 KB. The landing page needs none of it: a visitor who reads the front
+       door and leaves should never pay for the questions. So the app paints first and the
+       bank is fetched alongside; a screen that reads questions holds until it lands (see
+       Gate), which keeps every count honest without blocking the front door. */
     const { App } = await import('./App');
     createRoot(document.getElementById('root')!).render(<FileRouter><App /></FileRouter>);
-    mounted();
+    /* No splash any more: the app paints straight into the dark page. */
 }
 
 void start();

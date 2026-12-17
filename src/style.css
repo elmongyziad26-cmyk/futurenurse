@@ -1,4 +1,6 @@
-html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
+/* The page under everything is the same near-black as the splash. No surface the app paints
+   between screens is allowed to read as a bare light or blue page. */
+html, body, #root { margin: 0; min-height: 100%; background: #0A0F1C; }
 
 .file-card {
     --fn-navy: #172B43;
@@ -97,6 +99,7 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 
 /* inner pages */
 .fn-main { background: var(--fn-ivory); }
+/* the app's own waiting screen wears the brand's colours, so it can never read as a white page */
 .fn-main-inner { max-width: var(--fn-max); margin: 0 auto; padding: 30px 20px 56px; }
 .fn-narrow { max-width: 820px; }
 .fn-head { margin-bottom: 20px; }

@@ -43,6 +43,19 @@ export async function loadBank(): Promise<void> {
     bankLoaded = true;
 }
 
+/* One request for the bank, whoever asks first. The front door never asks: only a screen
+   that actually reads questions does, so a visitor who reads the landing and leaves
+   downloads none of the 864 KB. */
+let bankPromise: Promise<void> | null = null;
+export function loadBankOnce(): Promise<void> {
+    if (!bankPromise) {
+        bankPromise = loadBank()
+            .then(() => { window.dispatchEvent(new Event('fn:bank')); })
+            .catch(() => { /* the app shows its own empty state */ });
+    }
+    return bankPromise;
+}
+
 export type Spec = { id: string; name: string; ar: string; desc: string; subjects: string[]; kind?: string; custom?: boolean };
 const DEFAULT_SPECS: Spec[] = [
     { id: 'foundations', name: 'Foundations and Pharmacology', ar: 'الأساسيات والأدوية', desc: 'The base every nurse builds on: how the body works, how medicines act, how to prevent infection and how to give first aid.', subjects: ['Fundamentals of Nursing', 'Pharmacology', 'Anatomy and Physiology', 'Nutrition', 'Infection Control', 'First Aid and Basic Life Support'], kind: 'Basic Sciences' },

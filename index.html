@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Future Nurse | Nursing exam prep</title>
 <meta name="description" content="Nursing exam prep with the reason behind every option, a medical dictionary and a daily question." />
-<meta name="theme-color" content="#172B43" />
+<meta name="theme-color" content="#0A0F1C" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Future Nurse" />
 <meta property="og:title" content="Future Nurse | Nursing exam prep" />
@@ -16,108 +16,23 @@
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:image" content="https://elmongyziad26-cmyk.github.io/futurenurse/og.png" />
-<style>html,body{margin:0;background:#172B43;color:#FFFFFF}</style>
+<style>html,body{margin:0;background:#0A0F1C;color:#FFFFFF}</style>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 </head>
 <body>
 <div id="root"></div>
-<!-- the splash: inline HTML, CSS and one small script, so it paints before any bundle.
-     The photo is a separate file (webp with a jpg fallback) so it can be swapped without
-     touching this markup. The follower figure is ONE constant: FN_TARGET. -->
-<div id="fn-boot" aria-hidden="true">
-    <div class="fn-boot-photo"><picture><source srcset="./splash-photo.webp" type="image/webp" /><img src="./splash-photo.jpg" alt="" width="720" height="1280" /></picture></div>
-    <div class="fn-boot-brand">Future Nurse</div>
-    <div class="fn-boot-count" id="fn-boot-count"></div>
-    <div class="fn-boot-label">FOLLOWERS</div>
-    <div class="fn-boot-bar"><span id="fn-boot-fill"></span></div>
-</div>
-<style>
-    html, body { margin: 0; background: #0A0F1C; }
-    #root { opacity: 0; transition: opacity .3s ease; }
-    html.fn-app-in #root { opacity: 1; }
-    #fn-boot { position: fixed; inset: 0; z-index: 9999; background: #0A0F1C; color: #fff; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; transition: transform .3s ease, opacity .3s ease; transform-origin: 50% 45%; }
-    #fn-boot.is-out { transform: scale(1.04); opacity: 0; }
-    .fn-boot-photo { position: absolute; left: 0; right: 0; top: 0; height: 73%; }
-    .fn-boot-photo picture, .fn-boot-photo img { display: block; width: 100%; height: 100%; }
-    .fn-boot-photo img { object-fit: cover; object-position: 50% 28%; animation: fn-zoom 1.4s ease-out forwards; will-change: transform; }
-    .fn-boot-photo::after { content: ""; position: absolute; inset: 31.4% 0 0 0; background: linear-gradient(to bottom, rgba(10,15,28,0) 0%, rgba(10,15,28,.55) 55%, #0A0F1C 100%); }
-    .fn-boot-brand { position: absolute; left: 0; right: 0; top: 72%; transform: translateY(-50%); text-align: center; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
-    .fn-boot-count { position: absolute; left: 0; right: 0; top: 78%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; gap: 1px; height: 6.5vh; font-size: 6.5vh; line-height: 6.5vh; font-weight: 800; letter-spacing: -0.03em; color: #38BDF8; font-variant-numeric: tabular-nums; }
-    .fn-boot-count .sep { color: #38BDF8; }
-    .fn-boot-count .col { display: block; height: 6.5vh; overflow: hidden; }
-    .fn-boot-count .strip { display: block; will-change: transform; }
-    .fn-boot-count .strip b { display: block; height: 6.5vh; font-weight: 800; }
-    .fn-boot-label { position: absolute; left: 0; right: 0; top: 86%; transform: translateY(-50%); text-align: center; font-size: 11px; font-weight: 600; letter-spacing: .3em; color: #8C9BB2; }
-    .fn-boot-bar { position: absolute; left: 50%; top: 91%; transform: translateX(-50%); width: 32%; height: 3px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }
-    .fn-boot-bar span { display: block; width: 0; height: 100%; border-radius: 999px; background: #38BDF8; }
-    @keyframes fn-zoom { from { transform: scale(1); } to { transform: scale(1.02); } }
-    @media (prefers-reduced-motion: reduce) { .fn-boot-photo img { animation: none; } #fn-boot { transition: opacity .2s linear; } #fn-boot.is-out { transform: none; } }
-</style>
-<script>
-    /* Everything about the splash lives here: the rolling count, the bar, and the exit.
-       The app tells us when it is up; the splash decides when to go. */
-    (function () {
-        var FN_TARGET = 150000;        /* FN_TARGET: the one constant to change */
-        var COUNT_MS = 800, EXIT_AT = 1100, CAP_MS = 1800;
-        var boot = document.getElementById('fn-boot');
-        var host = document.getElementById('fn-boot-count');
-        var fill = document.getElementById('fn-boot-fill');
-        var t0 = 0, ready = false, gone = false;
-
-        /* the digits: a column of 0-9 per place, so the number rolls instead of swapping */
-        var cols = [];
-        if (host) {
-            var digits = String(FN_TARGET).length;
-            for (var p = digits - 1; p >= 0; p--) {
-                if (p !== digits - 1 && (p + 1) % 3 === 0) {
-                    var sep = document.createElement('span'); sep.className = 'sep'; sep.textContent = ','; host.appendChild(sep);
-                }
-                var col = document.createElement('span'); col.className = 'col';
-                var strip = document.createElement('span'); strip.className = 'strip';
-                for (var d = 0; d <= 10; d++) { var b = document.createElement('b'); b.textContent = d % 10; strip.appendChild(b); }
-                col.appendChild(strip); host.appendChild(col);
-                cols.push({ p: p, strip: strip });
-            }
-        }
-        function cell() { return host ? host.clientHeight : 0; }
-        function frame(ts) {
-            if (!t0) t0 = ts;
-            var prog = Math.min(1, (ts - t0) / COUNT_MS);
-            var eased = 1 - Math.pow(1 - prog, 3);
-            var v = FN_TARGET * eased, c = cell();
-            for (var i = 0; i < cols.length; i++) {
-                var rot = v / Math.pow(10, cols[i].p);
-                cols[i].strip.style.transform = 'translateY(-' + ((rot % 10) * c) + 'px)';
-            }
-            /* it starts slightly oversized and settles, so the figure lands rather than stops */
-            if (host) host.style.transform = 'translateY(-50%) scale(' + (1.08 - 0.08 * eased) + ')';
-            if (fill) fill.style.width = (90 * Math.min(1, (ts - t0) / COUNT_MS)) + '%';
-            if (prog < 1) requestAnimationFrame(frame);
-            else for (var j = 0; j < cols.length; j++) {
-                var final = Math.floor(FN_TARGET / Math.pow(10, cols[j].p)) % 10;
-                cols[j].strip.style.transform = 'translateY(-' + (final * c) + 'px)';
-            }
-        }
-        requestAnimationFrame(frame);
-
-        function leave() {
-            if (gone) return;
-            gone = true;
-            document.documentElement.classList.add('fn-app-in');
-            if (!boot) return;
-            boot.classList.add('is-out');
-            window.setTimeout(function () { if (boot && boot.parentNode) boot.parentNode.removeChild(boot); }, 320);
-        }
-        function ready2go() {
-            ready = true;
-            if (Date.now() - (window.__fnBootAt || Date.now()) >= EXIT_AT) leave();
-        }
-        window.__fnBootAt = Date.now();
-        window.__fnSplashReady = ready2go;
-        window.setTimeout(function () { if (ready) leave(); }, EXIT_AT);
-        window.setTimeout(leave, CAP_MS);
-    })();
-</script>
 <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
+
+<!-- fn-boot-nostate -->
+
+<!-- fn-bank-after -->
+
+<!-- fn-bank-lazy -->
+
+<!-- fn-noblue -->
+
+<!-- fn-contentgate -->
+
+<!-- fn-nosplash -->

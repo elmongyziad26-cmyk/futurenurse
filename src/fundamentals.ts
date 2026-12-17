@@ -27,9 +27,41 @@
    renders, so the free area reuses the question card, the option shuffling and the
    explanation blocks without a second copy of any of it. */
 
+import { useEffect, useState } from 'react';
+import { FREE_COUNT } from './freecount';
+import { bankReady } from './data';
 import type { BankQ } from './data';
 
 type Any = Record<string, any>;
+
+/* True once the premium bank has been fetched and parsed. Screens that read Q use this so a
+   count or a list is never computed from a bank that is still on its way. */
+export function useBankReady(): boolean {
+    const [ok, setOk] = useState(bankReady);
+    useEffect(() => {
+        if (ok) return undefined;
+        const on = () => { if (bankReady()) setOk(true); };
+        window.addEventListener('fn:bank', on);
+        const iv = window.setInterval(on, 250);
+        return () => { window.removeEventListener('fn:bank', on); window.clearInterval(iv); };
+    }, [ok]);
+    return ok;
+}
+
+/* Loads the free bank the first time a screen needs it and re-renders that screen when it
+   lands. Without the re-render the first paint keeps whatever the empty array held, which is
+   how the front door came to say "0 fundamentals questions". */
+export function useFreeBank(): void {
+    const [, bump] = useState(0);
+    useEffect(() => {
+        if (FCOUNT()) return undefined;
+        const on = () => bump((n) => n + 1);
+        window.addEventListener('fn:fundamentals', on);
+        void loadBundled().then(on, on);
+        return () => { window.removeEventListener('fn:fundamentals', on); };
+    }, []);
+    return undefined;
+}
 
 export type FTopic = { id: string; name: string; ar: string; n: number; easy: number; medium: number; hard: number };
 
@@ -198,7 +230,8 @@ export function setFundamentals(raw: unknown): boolean {
     }
 }
 
-export const FCOUNT = () => FQ.length;
+/* Before the bank is fetched the count still has to be right: it is baked at build time. */
+export const FCOUNT = () => FQ.length || FREE_COUNT;
 export const fundamentalsSource = () => source;
 export const topicByName = (name: string) => FTOPICS.find((t) => t.name === name);
 export const byTopic = (id: string) => {
