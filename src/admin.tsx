@@ -449,6 +449,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
     /* which card has its delete confirmation open, if any */
     const [delId, setDelId] = React.useState('');
     const [who, setWho] = React.useState<'all' | 'free' | 'premium'>('all');
+    const [week, setWeek] = React.useState<db.AdminStudent[]>([]);
     const real = useAllProgress();
     /* The premium flag and the code list are read again when this tab opens: a student can
        redeem a code from their own phone after the founder signed in, and a stale copy here
@@ -457,13 +458,25 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
         if (!db.REMOTE) return;
         let gone = false;
         (async () => {
-            const [profiles, fresh] = await Promise.all([remote.pullProfiles(), remote.pullCodes()]);
+            const [students, fresh] = await Promise.all([db.adminStudents(), remote.pullCodes()]);
             if (gone) return;
-            if (profiles.length) {
+            /* Names and emails come from the same call as the week's numbers. A profile with
+               no name is shown by its email, so no row can be anonymous. */
+            if (students && students.length) {
+                setWeek(students);
                 const mine = db.users();
-                const merged = profiles.map((u) => {
-                    const old = mine.find((x) => x.id === u.id);
-                    return old && !u.email ? { ...u, email: old.email } : u;
+                const merged = students.map((s) => {
+                    const old = mine.find((x) => x.id === s.id);
+                    return {
+                        ...(old || { id: s.id, salt: '', hash: '', code: '', role: 'student' as const }),
+                        id: s.id,
+                        first: s.firstName || '',
+                        family: s.familyName || '',
+                        email: s.email || (old ? old.email : ''),
+                        premium: s.premium,
+                        premiumUntil: s.premiumUntil || undefined,
+                        createdAt: s.createdAt,
+                    };
                 });
                 mine.forEach((u) => { if (!merged.some((m) => m.id === u.id)) merged.push(u); });
                 db.saveUsers(merged);
@@ -567,7 +580,14 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                 const liveAcc = live.answered ? Math.round((live.right / live.answered) * 100) : 0;
                 return <div key={u.id} className="fn-subject fn-invite">
                     <div className="fn-card-meta"><span className="fn-chip">{u.premium ? 'Premium' : 'Free'}</span>{u.premium && u.premiumUntil ? <span className="fn-chip">until {fmtDate(u.premiumUntil)}</span> : null}{u.demo ? <span className="fn-chip fn-chip-demo">Demo</span> : null}</div>
-                    <button type="button" className="fn-linkbtn fn-subject-name" onClick={() => setRecord(u.id)}>{u.first} {u.family}</button>
+                    <button type="button" className="fn-linkbtn fn-subject-name" onClick={() => setRecord(u.id)}>{[u.first, u.family].filter(Boolean).join(' ') || u.email || 'Student'}</button>
+                    <p className="fn-subject-meta">{u.email || 'no email on record'}</p>
+                    {(() => {
+                        const w = week.find((x) => x.id === u.id);
+                        if (!w) return null;
+                        const pct = w.answered7 ? Math.round((w.correct7 / w.answered7) * 100) : 0;
+                        return <p className="fn-subject-meta">{w.answered7 === 0 ? 'No quiz answers this week' : `${pct}% this week \u00b7 ${w.answered7} answered${w.answered7 < 10 ? ' \u00b7 needs ten for the board' : ''}`}</p>;
+                    })()}
                     <p className="fn-subject-ar fn-wrapword">{u.email}</p>
                     <p className="fn-subject-meta">Joined {fmtDate(u.createdAt)} · last active {live.last ? fmtDate(live.last) : 'never'}</p>
                     <div className="fn-invitecard"><span className="fn-invitecard-l">Invitation card</span><span className="fn-code">{u.code}</span><CopyButton text={u.code} /></div>

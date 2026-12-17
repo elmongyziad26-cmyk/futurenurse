@@ -560,3 +560,7 @@ export async function removePushSubscription(): Promise<void> {
     if (!REMOTE || !uid || !ACCOUNT_RE.test(uid)) return;
     await remote.removePushSubscription(uid);
 }
+
+/* The founder's list: names, emails and the week's numbers from one call. */
+export type AdminStudent = remote.AdminStudent;
+export const adminStudents = () => (REMOTE ? remote.pullStudents() : Promise.resolve(null));

@@ -725,3 +725,28 @@ export async function removePushSubscription(uid: string): Promise<void> {
         if (error) warn('removePushSubscription', error);
     } catch (e) { warn('removePushSubscription', e); }
 }
+
+/* ── the founder's student list ──────────────────────────
+   A profile row has no email (that lives on the auth record) and may have no name, so the
+   control room reads this one call instead: names, emails and the week's numbers together,
+   in the same order as the board. Admin only, checked in the database. */
+export type AdminStudent = { id: string; firstName: string; familyName: string; email: string; premium: boolean; premiumUntil: number | null; createdAt: number; answered7: number; correct7: number; lastActive: number };
+
+export async function pullStudents(): Promise<AdminStudent[] | null> {
+    try {
+        const { data, error } = await (await sb()).rpc('admin_students');
+        if (error) { warn('pullStudents', error); return null; }
+        return ((data || []) as { id: string; first_name: string; family_name: string; email: string; premium: boolean; premium_until: string | null; created_at: string; answered7: number; correct7: number; last_active: string | null }[]).map((r) => ({
+            id: r.id,
+            firstName: r.first_name || '',
+            familyName: r.family_name || '',
+            email: r.email || '',
+            premium: !!r.premium,
+            premiumUntil: r.premium_until ? Date.parse(r.premium_until) : null,
+            createdAt: r.created_at ? Date.parse(r.created_at) : Date.now(),
+            answered7: r.answered7 || 0,
+            correct7: r.correct7 || 0,
+            lastActive: r.last_active ? Date.parse(r.last_active) : 0,
+        }));
+    } catch (e) { warn('pullStudents', e); return null; }
+}
