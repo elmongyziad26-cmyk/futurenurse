@@ -9,7 +9,7 @@
    never throws into the UI: a failed write is reported and the local copy stays. */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE_URL, SUPABASE_KEY } from './config';
+import { SUPABASE_URL, SUPABASE_KEY, REMOTE } from './config';
 import { plainAuthError } from './errors';
 import { ADMIN_ROLE } from './flags';
 import type { Cert, ExamRec, Note, Pdf, PremiumCode, PremiumRequest, Specialty, User, Video, Visit } from './db';
@@ -577,4 +577,21 @@ export async function leaderboardWeek(): Promise<BoardRow[] | null> {
         return ((data || []) as { user_id: string; name: string; answered: number; correct: number; pct: number; pos: number }[])
             .map((r) => ({ id: r.user_id, name: r.name, answered: r.answered, correct: r.correct, pct: r.pct, pos: r.pos }));
     } catch (e) { warn('leaderboardWeek', e); return null; }
+}
+
+/* ── live board ──────────────────────────────────────────
+   A student cannot read another student's answers, so the board cannot listen to the
+   answers table itself. Every change to it pulses one public row instead, and the board
+   refetches when that pulse moves. Two students answering at the same moment produce one
+   refetch each, and the totals are computed by the database, so neither can overwrite the
+   other. */
+export async function watchBoard(onChange: () => void): Promise<() => void> {
+    if (!REMOTE) return () => undefined;
+    try {
+        const client = await sb();
+        const channel = client.channel('board-pulse')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'board_pulse' }, () => onChange())
+            .subscribe();
+        return () => { void client.removeChannel(channel); };
+    } catch (e) { warn('watchBoard', e); return () => undefined; }
 }

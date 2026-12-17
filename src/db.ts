@@ -471,3 +471,13 @@ export async function leaderboardWeek(): Promise<BoardRow[]> {
         .sort((a, b) => b.pct - a.pct || b.answered - a.answered || a.name.localeCompare(b.name))
         .map((r, i) => ({ ...r, pos: i + 1 }));
 }
+
+/* Keeps an open board current. In local mode there is nothing to listen to: the same
+   browser is the only writer. */
+export function onBoardChange(cb: () => void): () => void {
+    if (!REMOTE) return () => undefined;
+    let stop: (() => void) | null = null;
+    let dead = false;
+    void remote.watchBoard(cb).then((off) => { if (dead) off(); else stop = off; });
+    return () => { dead = true; if (stop) stop(); };
+}

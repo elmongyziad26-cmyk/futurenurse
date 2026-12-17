@@ -136,10 +136,22 @@ export function HandoutPage() {
 /* ── weekly leaderboard ─────────────────────────────────── */
 export function LeaderboardPage() {
     const [rows, setRows] = React.useState<db.BoardRow[] | null>(null);
+    /* The board moves on its own: every answer anywhere pulses the database, and the board
+       asks for fresh totals. A short pause collects the burst when two students answer at
+       the same moment, and the newest answer is the one that lands. */
     React.useEffect(() => {
         let live = true;
-        db.leaderboardWeek().then((r) => { if (live) setRows(r); }).catch(() => { if (live) setRows([]); });
-        return () => { live = false; };
+        let seq = 0;
+        let timer = 0;
+        const load = () => {
+            const mine = (seq += 1);
+            db.leaderboardWeek().then((r) => { if (live && mine === seq) setRows(r); }).catch(() => { if (live && mine === seq) setRows([]); });
+        };
+        load();
+        const off = db.onBoardChange(() => { window.clearTimeout(timer); timer = window.setTimeout(load, 400); });
+        const onWake = () => { if (document.visibilityState === 'visible') load(); };
+        document.addEventListener('visibilitychange', onWake);
+        return () => { live = false; window.clearTimeout(timer); off(); document.removeEventListener('visibilitychange', onWake); };
     }, []);
     const all = rows || [];
     const top = all.slice(0, 10);
