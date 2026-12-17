@@ -335,7 +335,7 @@ function QCard({ q, num, picked, onPick, compact, cta, seed, onRefresh, answered
             </div>}
             {q.as || q.ar ? <div className="fn-ar-block">
                 <div className="fn-ar-head"><span className="fn-ar-tag">الشرح بالعربي</span><SpeakButton text={[q.as, q.ao[q.k], q.an[q.k] || q.ar].filter(Boolean).join('. ')} /><button type="button" className="fn-ar-btn fn-ar-btn-in" aria-expanded={ar} onClick={() => setAr(!ar)}>{ar ? 'إخفاء' : 'إظهار'}</button></div>
-            {ar ? <div className="fn-ar" dir="rtl" lang="ar">
+            {ar ? <div className="fn-ar" dir="rtl" lang="ar" translate="no">
                 {q.as ? <p className="fn-ar-q">{q.as}</p> : null}
                 {q.ao[q.k] ? <p className="fn-ar-line"><strong>الإجابة الصحيحة ({KEYS_AR[at(q.k)]}):</strong> {q.ao[q.k]}</p> : null}
                 <p className="fn-ar-line">{q.an[q.k] || q.ar}</p>
@@ -449,7 +449,7 @@ function FundPage() {
             </React.Fragment> : <ul className="fn-list fn-nolist fn-ftopics">
                 {FTOPICS.map((t) => <li key={t.id}>
                     <Link className="fn-ftopic" to={`/fundamentals/${t.id}`}>
-                        <span className="fn-ftopic-name">{t.name}{t.ar ? <span className="fn-ftopic-ar" dir="rtl" lang="ar">{t.ar}</span> : null}</span>
+                        <span className="fn-ftopic-name">{t.name}{t.ar ? <span className="fn-ftopic-ar" dir="rtl" lang="ar" translate="no">{t.ar}</span> : null}</span>
                         <span className="fn-ftopic-meta">{t.n} questions · {t.easy} easy · {t.medium} medium · {t.hard} hard</span>
                     </Link>
                 </li>)}
@@ -722,7 +722,7 @@ function Subjects() {
                     const pct = s.seen ? Math.round((s.right / s.seen) * 100) : 0;
                     return <div key={t.n} className="fn-subject">
                         <h3 className="fn-subject-name">{t.n}</h3>
-                        <p className="fn-subject-ar" dir="rtl" lang="ar">{t.a}</p>
+                        <p className="fn-subject-ar" dir="rtl" lang="ar" translate="no">{t.a}</p>
                         <p className="fn-subject-meta">{s.total} questions · {lv[0]} easy · {lv[1]} medium · {lv[2]} hard</p>
                         {s.seen ? <div className="fn-subject-prog"><Bar pct={pct} /><span>{pct}% of {s.seen} answered</span></div> : <p className="fn-subject-meta">Not started</p>}
                         <div className="fn-subject-actions">
@@ -1142,7 +1142,7 @@ function FlashPage() {
                         <p className="fn-flash-a">{q.o[q.k]}</p>
                         <p className="fn-flash-label">Why</p>
                         <p className="fn-flash-why">{q.r}</p>
-                        {q.as ? <div className="fn-flash-ar" dir="rtl" lang="ar"><p>{q.ao[q.k]}</p><p>{q.ar}</p></div> : null}
+                        {q.as ? <div className="fn-flash-ar" dir="rtl" lang="ar" translate="no"><p>{q.ao[q.k]}</p><p>{q.ar}</p></div> : null}
                     </React.Fragment>}
                 </article>
                 {!flip
@@ -1188,7 +1188,7 @@ function DictionaryPage() {
             </div>
             <ul className="fn-dict">
                 {shown.map((d) => <li key={d.e} className="fn-dict-item">
-                    <div className="fn-dict-top"><h3 className="fn-dict-term">{d.e}</h3><span className="fn-dict-ar" dir="rtl" lang="ar">{d.a}</span></div>
+                    <div className="fn-dict-top"><h3 className="fn-dict-term">{d.e}</h3><span className="fn-dict-ar" dir="rtl" lang="ar" translate="no">{d.a}</span></div>
                     <p className="fn-dict-def">{d.d}</p>
                     <div className="fn-dict-meta">
                         <span className="fn-chip">Most used in {d.s}</span>
@@ -1526,11 +1526,11 @@ function AttemptPage() {
         <ol className="fn-sheet-list">
             {a.items.map((it, n) => <li key={n} className="fn-sheet-q">
                 <p className="fn-sheet-stem">{n + 1}. {it.stem}</p>
-                {it.arStem ? <p className="fn-sheet-ar" dir="rtl" lang="ar">{it.arStem}</p> : null}
+                {it.arStem ? <p className="fn-sheet-ar" dir="rtl" lang="ar" translate="no">{it.arStem}</p> : null}
                 <ul className="fn-sheet-opts">
                     {it.options.map((o, k) => <li key={k} className={k === it.correct ? 'is-right' : k === it.chosen ? 'is-wrong' : ''}>
                         <span className="fn-sheet-letter">{letter(k)}</span>{o}
-                        {it.arOptions[k] ? <span className="fn-sheet-ar" dir="rtl" lang="ar"> {it.arOptions[k]}</span> : null}
+                        {it.arOptions[k] ? <span className="fn-sheet-ar" dir="rtl" lang="ar" translate="no"> {it.arOptions[k]}</span> : null}
                     </li>)}
                 </ul>
                 <p className={it.chosen === it.correct ? 'fn-sheet-mark fn-sheet-ok' : 'fn-sheet-mark fn-sheet-no'}>
@@ -1539,7 +1539,7 @@ function AttemptPage() {
                         : it.chosen < 0 ? `Not answered · correct: ${letter(it.correct)}` : `Your answer: ${letter(it.chosen)} (wrong) · correct: ${letter(it.correct)}`}
                 </p>
                 {it.why ? <p className="fn-sheet-why">{it.why}</p> : null}
-                {it.arWhy ? <p className="fn-sheet-ar" dir="rtl" lang="ar">{it.arWhy}</p> : null}
+                {it.arWhy ? <p className="fn-sheet-ar" dir="rtl" lang="ar" translate="no">{it.arWhy}</p> : null}
                 {/* the reason for every option the question offered, right and wrong */}
                 <ul className="fn-sheet-reasons">
                     {it.options.map((o, k) => {
@@ -1547,7 +1547,7 @@ function AttemptPage() {
                         if (!reason) return null;
                         return <li key={k} className={k === it.correct ? 'is-right' : ''}>
                             <span className="fn-sheet-letter">{letter(k)}</span>{reason}
-                            {it.arWrongs[k] ? <span className="fn-sheet-ar" dir="rtl" lang="ar"> {it.arWrongs[k]}</span> : null}
+                            {it.arWrongs[k] ? <span className="fn-sheet-ar" dir="rtl" lang="ar" translate="no"> {it.arWrongs[k]}</span> : null}
                         </li>;
                     })}
                 </ul>
@@ -1659,7 +1659,7 @@ function SpecialtiesPage() {
                         <div className="fn-spec-body">
                             <span className="fn-spec-kind">{x.kind || 'Specialty'}</span>
                             <h3 className="fn-spec-title">{x.name}</h3>
-                            <p className="fn-spec-ar" dir="rtl" lang="ar">{x.ar}</p>
+                            <p className="fn-spec-ar" dir="rtl" lang="ar" translate="no">{x.ar}</p>
                         </div>
                     </article>)}
                 </div>
@@ -1667,7 +1667,7 @@ function SpecialtiesPage() {
             </div>
             <div className="fn-spec-pick">
                 <h2 className="fn-spec-pick-name">{sp.name}</h2>
-                <p className="fn-spec-pick-ar" dir="rtl" lang="ar">{sp.ar}</p>
+                <p className="fn-spec-pick-ar" dir="rtl" lang="ar" translate="no">{sp.ar}</p>
                 <Link className="fn-spec-pill" to="/bank" onClick={() => { preset.ids = ids; preset.label = sp.name; }}>{sp.name}</Link>
             </div>
             <div className={`fn-subject fn-spec fn-spec-detail${premium ? '' : ' is-locked'}`}>
