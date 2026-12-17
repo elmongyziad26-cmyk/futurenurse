@@ -211,6 +211,10 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-foot-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .fn-foot-links a { text-decoration: none; }
 .fn-foot-links a:hover, .fn-foot-links a:focus-visible { text-decoration: underline; }
+/* the two payment marks sit on the same quiet line as the links, never as a badge wall */
+.fn-foot-donate { align-items: center; }
+.fn-foot-donate li { display: inline-flex; align-items: center; }
+.fn-badge { height: 16px; width: auto; margin-right: 7px; display: block; }
 
 @media (min-width: 860px) {
     .fn-bar-inner { padding: 14px 32px 0; flex-wrap: nowrap; }

@@ -172,6 +172,10 @@ const SOCIAL: { label: string; href: string }[] = [
     { label: 'Instagram', href: 'https://instagram.com/ziadfuture' },
 ];
 
+/* The donation line in the footer. The number is the founder's; the PayPal link is still
+   to come, so the whole line stays off until it is filled in - no half row goes out. */
+export const DONATE = { vodafoneCash: '01010847593', paypalUrl: '' };
+
 /* The quiet band at the bottom of every screen, the sign-up screen included: a visitor who
    never signs in still sees where to follow. The founder build carries none of the links. */
 export function SiteFooter() {
@@ -181,6 +185,10 @@ export function SiteFooter() {
             <p className="fn-foot-line fn-foot-line-sm">Questions with Arabic explanations.</p>
             {__ADMIN__ ? null : <ul className="fn-foot-links">
                 {SOCIAL.map((s) => <li key={s.label}><a className="fn-foot-link" href={s.href} target="_blank" rel="noopener noreferrer">{s.label}</a></li>)}
+            </ul>}
+            {__ADMIN__ || !DONATE.paypalUrl ? null : <ul className="fn-foot-links fn-foot-donate">
+                <li><img className="fn-badge" src={`${import.meta.env.BASE_URL}badges/vodafone.svg`} alt="" />Vodafone Cash {DONATE.vodafoneCash}</li>
+                <li><img className="fn-badge" src={`${import.meta.env.BASE_URL}badges/paypal.svg`} alt="" /><a className="fn-foot-link" href={DONATE.paypalUrl} target="_blank" rel="noopener noreferrer">PayPal</a></li>
             </ul>}
         </div>
     </footer>;
