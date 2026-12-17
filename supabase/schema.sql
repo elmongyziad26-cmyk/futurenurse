@@ -387,6 +387,9 @@ from public.profiles p;
 -- gets. A table added later needs both: these default privileges, and its own policies.
 grant usage on schema public to anon, authenticated;
 grant select on all tables in schema public to anon;
+-- a visitor who is not signed in still writes their visit, and nothing else.
+-- without this the insert is refused and the visit is lost without a trace.
+grant insert on public.visits to anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated;
 grant execute on all functions in schema public to anon, authenticated;
