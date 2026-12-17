@@ -455,6 +455,7 @@ function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
     const [busy, setBusy] = React.useState('');
     const [msg, setMsg] = React.useState('');
     const [rec, setRec] = React.useState<MediaRecorder | null>(null);
+    const [ask, setAsk] = React.useState(false);
     const boxRef = React.useRef<HTMLDivElement | null>(null);
     const fileRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -469,6 +470,8 @@ function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
             if (Object.keys(found).length) setUrls((old) => ({ ...old, ...found }));
         }
         void db.threadRead(u.id);
+        const open = await remote.adminResetRequests();
+        setAsk(open.some((r) => !r.handledAt && r.uid === u.id));
     }, [u.id, urls]);
 
     React.useEffect(() => { void load(); }, [u.id]);
@@ -481,12 +484,27 @@ function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
     const sendText = async () => {
         setMsg('');
         const text = draft.trim();
-        if (!text) return;
+        if (!text) { setMsg('Write something first, then tap Send.'); return; }
         setBusy('text');
-        const problem = await db.threadSend(u.id, text);
+        let problem: string | null = null;
+        try { problem = await db.threadSend(u.id, text); } catch (e) { problem = 'Could not send that.'; }
         setBusy('');
-        if (problem) { setMsg(problem); return; }
+        if (problem) { setMsg(`The message did not go: ${problem}`); return; }
         setDraft(''); await load(); onSent();
+    };
+
+    /* the answer to a forgotten-password request: mint a one-time link and send it in the
+       thread itself, so the whole conversation with that student stays in one place */
+    const sendResetLink = async () => {
+        setMsg('');
+        setBusy('link');
+        const token = await db.makePasswordLink(u.id);
+        if (!token) { setBusy(''); setMsg('The link could not be made. Try again.'); return; }
+        const url = `${window.location.origin}${window.location.pathname}#/set-password?t=${encodeURIComponent(token)}`;
+        const problem = await db.threadSend(u.id, `Forgotten password link. Open this and choose a new password. It works once and lasts 24 hours: ${url}`);
+        setBusy('');
+        if (problem) { setMsg(`The link was made but the message did not go: ${problem}`); return; }
+        setAsk(false); await load(); onSent();
     };
 
     const sendFile = async (file: File) => {
@@ -532,8 +550,12 @@ function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
                 </div>)}
         </div>
         <textarea className="fn-input fn-ta" rows={3} value={draft} placeholder={`Message ${u.first || 'this student'}`} aria-label={`Message ${u.first || 'this student'}`} onChange={(e) => setDraft(e.target.value)} />
+        {ask ? <div className="fn-askbox">
+            <p className="fn-tools-count">This student asked for a new password. Send them a one-time link here, and it lands in their chat.</p>
+            <button type="button" className="fn-btn fn-btn-sm" disabled={busy === 'link'} onClick={sendResetLink}>{busy === 'link' ? 'Making...' : 'Send the one-time link'}</button>
+        </div> : null}
         <div className="fn-actions">
-            <button type="button" className="fn-btn fn-btn-sm" disabled={busy === 'text' || !draft.trim()} onClick={sendText}>{busy === 'text' ? 'Sending...' : 'Send'}</button>
+            <button type="button" className="fn-btn fn-btn-sm" disabled={busy === 'text'} onClick={sendText}>{busy === 'text' ? 'Sending...' : 'Send'}</button>
             <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={busy === 'file'} onClick={() => fileRef.current && fileRef.current.click()}>{busy === 'file' ? 'Sending...' : 'Picture or file'}</button>
             {rec ? <button type="button" className="fn-btn fn-btn-sm fn-btn-danger" onClick={stopRec}>Stop and send</button>
                 : <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={busy === 'file'} onClick={startRec}>Record a voice note</button>}

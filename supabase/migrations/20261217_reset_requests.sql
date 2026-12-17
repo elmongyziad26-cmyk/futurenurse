@@ -34,6 +34,11 @@ begin
     select p.id into v_uid from public.profiles p join auth.users u on u.id = p.id where lower(u.email) = v_email limit 1;
     /* the same row is filed either way; only the founder can tell them apart */
     insert into public.password_requests (email, user_id) values (v_email, v_uid);
+    /* and it shows up in the conversation with that student, so the founder answers it there */
+    if v_uid is not null then
+        insert into public.chat_messages (user_id, direction, kind, body)
+        values (v_uid, 'out', 'help', 'Forgotten password request');
+    end if;
     return 'ok';
 end $$;
 
