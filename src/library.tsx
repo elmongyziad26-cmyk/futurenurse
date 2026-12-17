@@ -40,7 +40,7 @@ export function FilesPage() {
     /* in the order the files are listed, not alphabetically */
     const subjects = Object.keys(groups);
     return <Shell>
-        <main className="fn-main"><Head eyebrow="Files" title="Files from the videos" sub="The PDF that goes with each video." /><div className="fn-main-inner fn-narrow">
+        <main className="fn-main"><Head eyebrow="Files" title="Files" sub="The PDF for each topic, free to download." /><div className="fn-main-inner fn-narrow">
             {subjects.length === 0 ? <div className="fn-empty"><p>No files yet.</p><p className="fn-sub">A PDF appears here with each video that has one.</p></div> : null}
             {subjects.map((s) => <section key={s} className="fn-filesub">
                 {groups[s].length > 1 ? <h2 className="fn-h3">{s}</h2> : null}
