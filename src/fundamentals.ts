@@ -27,7 +27,6 @@
    renders, so the free area reuses the question card, the option shuffling and the
    explanation blocks without a second copy of any of it. */
 
-import bundled from './data/fundamentals.json';
 import type { BankQ } from './data';
 
 type Any = Record<string, any>;
@@ -169,18 +168,31 @@ function build(raw: unknown): void {
     FTOPICS = order.filter((t) => t.n > 0);
 }
 
-build(bundled);
+/* The bundled free bank is a file, not part of the script: it is 1.1 MB, and every
+   visitor used to download and parse it before seeing anything, including visitors who
+   only ever open a premium question. It is fetched only when the database has nothing
+   to show, which is the case it exists for. */
+let bundledLoaded = false;
+export async function loadBundled(): Promise<void> {
+    if (bundledLoaded) return;
+    try {
+        const res = await fetch(new URL('data/fundamentals.json', document.baseURI).href, { cache: 'force-cache' });
+        if (!res.ok) return;
+        build(await res.json());
+        bundledLoaded = true;
+    } catch (_e) { /* the free area shows its empty state */ }
+}
 
 /* Called when the database answers. Falls back silently to what is already loaded. */
 export function setFundamentals(raw: unknown): boolean {
     const before = FQ.length;
     try {
         build(raw);
-        if (!FQ.length) { build(bundled); return false; }
+        if (!FQ.length) { void loadBundled(); return false; }
         source = 'remote';
         return FQ.length !== before || true;
     } catch (_e) {
-        build(bundled);
+        void loadBundled();
         return false;
     }
 }
