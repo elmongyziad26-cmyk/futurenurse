@@ -433,29 +433,35 @@ function FundQuizPage({ topic }: { topic?: string }) {
     const [done, setDone] = React.useState(kept ? kept.done : false);
     const [sure, setSure] = React.useState(false);
     const [resumed] = React.useState(!!kept && !(kept && kept.done) && kept.cur > 0);
-    React.useEffect(() => { saveSet(KEY, { idxs, picks, cur, done, at: Date.now() }); }, [KEY, idxs, picks, cur, done]);
-    /* The account is the source of truth: its copy of this set wins when it is newer than the
-       one on this device, which is what lets the student open another phone and carry on. */
+    /* The account is asked first, before anything is written to this device: its copy of the
+       set wins when it is newer, which is what lets the student open another phone and carry
+       on at the question they stopped at. Nothing is saved locally until that answer is in,
+       or a fresh set drawn on a new device would overwrite the account's copy. */
+    const [ready, setReady] = React.useState(false);
     React.useEffect(() => {
         let dead = false;
         void (async () => {
-            const acc = await db.setFromAccount(KEY);
-            if (dead || !acc || !acc.idxs || !acc.idxs.length) return;
-            const localAt = kept ? kept.at : 0;
-            if (acc.at <= localAt) return;
-            setIdxs(acc.idxs);
-            setPicks(acc.picks || {});
-            setCur(Math.max(0, Math.min(acc.cur, acc.idxs.length - 1)));
-            setDone(!!acc.done);
+            let acc: Awaited<ReturnType<typeof db.setFromAccount>> = null;
+            try { acc = await db.setFromAccount(KEY); } catch (_e) { acc = null; }
+            if (dead) return;
+            if (acc && acc.idxs && acc.idxs.length && acc.at > (kept ? kept.at : 0)) {
+                setIdxs(acc.idxs);
+                setPicks(acc.picks || {});
+                setCur(Math.max(0, Math.min(acc.cur, acc.idxs.length - 1)));
+                setDone(!!acc.done);
+            }
+            setReady(true);
         })();
         return () => { dead = true; };
     }, [KEY, kept]);
+    React.useEffect(() => { if (ready) saveSet(KEY, { idxs, picks, cur, done, at: Date.now() }); }, [ready, KEY, idxs, picks, cur, done]);
     /* Every answer goes up to the account a moment later, so a lost connection costs at most
        the last second, and the device copy above already holds it. */
     React.useEffect(() => {
+        if (!ready) return undefined;
         const t = window.setTimeout(() => { void db.pushSetToAccount(KEY, idxs, picks, cur, done, Date.now()); }, 900);
         return () => window.clearTimeout(t);
-    }, [KEY, idxs, picks, cur, done]);
+    }, [ready, KEY, idxs, picks, cur, done]);
     const startOver = () => {
         clearSet(KEY);
         setPicks({}); setDone(false); setCur(0); setSure(false);
