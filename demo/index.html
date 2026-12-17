@@ -18,7 +18,7 @@
 <meta name="twitter:image" content="https://elmongyziad26-cmyk.github.io/futurenurse/og.png" />
 <style>html,body{margin:0;background:#172B43;color:#FFFFFF}</style>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <script type="module" crossorigin src="/futurenurse/demo/assets/index-N_Ef9qd6.js"></script>
+  <script type="module" crossorigin src="/futurenurse/demo/assets/index-QhDNqbhG.js"></script>
   <link rel="stylesheet" crossorigin href="/futurenurse/demo/assets/index-BfcpCLhU.css">
 </head>
 <body>
@@ -27,7 +27,7 @@
      The photo is a separate file (webp with a jpg fallback) so it can be swapped without
      touching this markup. The follower figure is ONE constant: FN_TARGET. -->
 <div id="fn-boot" aria-hidden="true">
-    <div class="fn-boot-photo"><picture><source srcset="./splash-photo.webp" type="image/webp" /><img src="./splash-photo.jpg" alt="" width="720" height="1280" /></picture></div>
+    <div class="fn-boot-photo"><picture><source srcset="./splash-photo-v2.webp" type="image/webp" /><img src="./splash-photo-v2.jpg" alt="" width="720" height="1280" /></picture></div>
     <div class="fn-boot-brand">Future Nurse</div>
     <div class="fn-boot-count" id="fn-boot-count"></div>
     <div class="fn-boot-label">FOLLOWERS</div>
@@ -37,7 +37,7 @@
     html, body { margin: 0; background: #0A0F1C; }
     #root { opacity: 0; transition: opacity .3s ease; }
     html.fn-app-in #root { opacity: 1; }
-    #fn-boot { position: fixed; inset: 0; z-index: 9999; background: #0A0F1C; color: #fff; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; transition: transform .3s ease, opacity .3s ease; transform-origin: 50% 45%; }
+    #fn-boot { position: fixed; inset: 0; z-index: 2147483000; background: #0A0F1C; color: #fff; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; transition: transform .3s ease, opacity .3s ease; transform-origin: 50% 45%; }
     #fn-boot.is-out { transform: scale(1.04); opacity: 0; }
     .fn-boot-photo { position: absolute; left: 0; right: 0; top: 0; height: 73%; }
     .fn-boot-photo picture, .fn-boot-photo img { display: block; width: 100%; height: 100%; }
@@ -81,7 +81,7 @@
                 cols.push({ p: p, strip: strip });
             }
         }
-        function cell() { var b = cols.length && cols[0].strip.firstElementChild; return b ? b.getBoundingClientRect().height : (host ? host.clientHeight : 0); }
+        function cell() { var b = cols.length && cols[0].strip.firstElementChild; return b ? b.offsetHeight : (host ? host.offsetHeight : 0); }
         function frame(ts) {
             if (!t0) t0 = ts;
             var prog = Math.min(1, (ts - t0) / COUNT_MS);
