@@ -77,7 +77,13 @@ export function FileViewPage() {
     </Shell>;
     const url = `${import.meta.env.BASE_URL}files/${h.file}`;
     return <Shell>
-        <main className="fn-main"><Head eyebrow="Files" title={h.title} sub={h.desc} /><div className="fn-main-inner fn-narrow">
+        <main className="fn-main"><div className="fn-main-inner fn-narrow">
+            {/* a slim head, so the paper is what fills the screen */}
+            <div className="fn-pdfhead">
+                <Link className="fn-filerow-a" to="/files">Back to Files</Link>
+                <p className="fn-pdftitle">{h.title}</p>
+                <p className="fn-tools-count">{h.desc}</p>
+            </div>
             <PdfStack url={url} onPages={setPages} onError={setProblem} />
             {problem ? <p className="fn-error" role="alert">{problem}</p> : null}
             {user

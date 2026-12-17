@@ -504,6 +504,10 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-filerow-a:hover, .fn-filerow-a:focus-visible { text-decoration: underline; }
 /* the PDF reader: one screen, quiet chrome */
 /* the PDF reader: the pages stacked in one scrolling column, the way a browser shows a PDF */
+.fn-pdfhead { display: grid; gap: 2px; margin: 0 0 14px; }
+.fn-pdfhead .fn-filerow-a { font-size: 14px; }
+.fn-pdftitle { margin: 6px 0 0; font-size: 20px; font-weight: 600; color: var(--fn-ink); letter-spacing: -0.01em; }
+.fn-pdfhead .fn-tools-count { margin: 0; }
 .fn-pdfstack { display: grid; gap: 10px; }
 .fn-pdfpage { position: relative; background: var(--fn-white); border: 1px solid var(--fn-soft); border-radius: 6px; overflow: hidden; }
 .fn-pdfcanvas { display: block; width: 100%; height: auto; }
