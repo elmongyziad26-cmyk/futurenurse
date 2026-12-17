@@ -21,21 +21,11 @@ window.addEventListener('vite:preloadError', () => {
    than a second of the loading screen. */
 const previewRoute = () => window.location.hash.indexOf('#/preview') === 0;
 
-/* The splash leaves only when the app is up AND the count has had time to be seen:
-   800 ms minimum, and no longer than 1800 ms whatever the connection does. */
+/* The splash runs its own clock; the app only tells it that it is up. */
 function mounted() {
-    const el = document.getElementById('fn-boot');
-    const start = (window as unknown as { __fnBootAt?: number }).__fnBootAt || Date.now();
-    const spent = Date.now() - start;
-    const wait = Math.max(0, Math.min(800 - spent, 1800 - spent));
-    const leave = () => {
-        document.documentElement.classList.add('fn-app-in');
-        if (!el) return;
-        el.classList.add('is-out');
-        window.setTimeout(() => el.classList.add('is-done'), 320);
-    };
-    if (!el) { document.documentElement.classList.add('fn-app-in'); return; }
-    window.setTimeout(leave, wait);
+    const w = window as unknown as { __fnSplashReady?: () => void };
+    if (typeof w.__fnSplashReady === 'function') w.__fnSplashReady();
+    else document.documentElement.classList.add('fn-app-in');
 }
 
 async function start() {

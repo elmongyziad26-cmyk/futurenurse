@@ -19,19 +19,19 @@
 <meta name="twitter:image" content="https://elmongyziad26-cmyk.github.io/futurenurse/og.png" />
 <style>html,body{margin:0;background:#172B43;color:#FFFFFF}</style>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <script type="module" crossorigin src="/futurenurse/ke7651238f0/assets/index-D_mbS1-l.js"></script>
+  <script type="module" crossorigin src="/futurenurse/ke7651238f0/assets/index-Cx-LcE2f.js"></script>
   <link rel="stylesheet" crossorigin href="/futurenurse/ke7651238f0/assets/index-BMODCZ9c.css">
 </head>
 <body>
 <div id="root"></div>
 <!-- the splash: inline HTML, CSS and one small script, so it paints before any bundle.
-     The photo is a separate file, so it can be replaced without touching this markup.
-     The follower figure is a placeholder in ONE constant: FN_FOLLOWERS. -->
+     The photo is a separate file so it can be replaced without touching this markup.
+     The follower figure is in ONE constant below: FN_FOLLOWERS. -->
 <div id="fn-boot" aria-hidden="true">
-    <div class="fn-boot-photo"><img id="fn-boot-img" src="./splash-photo.webp" alt="" width="640" height="816" /></div>
+    <div class="fn-boot-photo"><img src="./splash-photo.webp" alt="" width="640" height="816" /></div>
     <div class="fn-boot-body">
         <p class="fn-boot-brand">Future Nurse</p>
-        <p class="fn-boot-count"><span id="fn-boot-n">0</span></p>
+        <div class="fn-boot-count" id="fn-boot-count"></div>
         <p class="fn-boot-label">FOLLOWERS</p>
     </div>
     <div class="fn-boot-bar"><span id="fn-boot-fill"></span></div>
@@ -43,36 +43,62 @@
     #fn-boot { position: fixed; inset: 0; z-index: 9999; background: #0E1B2A; color: #fff; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; transition: transform .3s ease, opacity .3s ease; transform-origin: 50% 40%; }
     #fn-boot.is-out { transform: scale(1.04); opacity: 0; }
     #fn-boot.is-done { display: none; }
-    .fn-boot-photo { position: absolute; inset: 0 0 auto 0; height: 62%; }
-    .fn-boot-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; animation: fn-zoom 2.6s ease-out forwards; will-change: transform; }
-    .fn-boot-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(14,27,42,0) 40%, rgba(14,27,42,.75) 74%, #0E1B2A 100%); }
-    .fn-boot-body { position: absolute; left: 0; right: 0; top: 66%; text-align: center; padding: 0 24px; }
-    .fn-boot-brand { margin: 0 0 10px; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; }
-    .fn-boot-count { margin: 0; font-size: 54px; font-weight: 800; letter-spacing: -0.02em; color: #38BDF8; font-variant-numeric: tabular-nums; line-height: 1; }
-    .fn-boot-label { margin: 8px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .28em; color: #7887A0; }
-    .fn-boot-bar { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); width: 180px; height: 3px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }
+    .fn-boot-photo { position: absolute; inset: 0 0 auto 0; height: 56%; }
+    .fn-boot-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; animation: fn-zoom 2.8s ease-out forwards; will-change: transform; }
+    .fn-boot-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(14,27,42,0) 42%, rgba(14,27,42,.8) 76%, #0E1B2A 100%); }
+    .fn-boot-body { position: absolute; left: 0; right: 0; top: 60%; text-align: center; padding: 0 16px; }
+    .fn-boot-brand { margin: 0 0 6px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+    .fn-boot-count { display: flex; align-items: flex-start; justify-content: center; gap: 2px; height: 118px; overflow: hidden; font-size: clamp(64px, 23vw, 112px); font-weight: 800; letter-spacing: -0.03em; line-height: 118px; color: #38BDF8; font-variant-numeric: tabular-nums; }
+    .fn-boot-count .sep { font-size: 84px; line-height: 118px; color: #38BDF8; }
+    .fn-boot-count .col { display: block; height: 118px; overflow: hidden; }
+    .fn-boot-count .strip { display: block; will-change: transform; }
+    .fn-boot-count .strip b { display: block; height: 118px; font-weight: 800; }
+    .fn-boot-label { margin: 6px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .28em; color: #7887A0; }
+    .fn-boot-bar { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); width: 180px; height: 3px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }
     .fn-boot-bar span { display: block; width: 0; height: 100%; border-radius: 999px; background: #38BDF8; transition: width 1.5s cubic-bezier(.2,.8,.2,1); }
-    @keyframes fn-zoom { from { transform: scale(1); } to { transform: scale(1.06); } }
+    @keyframes fn-zoom { from { transform: scale(1); } to { transform: scale(1.02); } }
+    @media (max-width: 380px) { .fn-boot-count { font-size: 86px; height: 100px; line-height: 100px; } .fn-boot-count .col, .fn-boot-count .strip b { height: 100px; } .fn-boot-count .sep { font-size: 70px; line-height: 100px; } }
     @media (prefers-reduced-motion: reduce) { .fn-boot-photo img { animation: none; } #fn-boot { transition: opacity .2s linear; } #fn-boot.is-out { transform: none; } }
 </style>
 <script>
-    /* The splash's own clock: the count climbs over 900 ms and the bar fills to 90 per cent,
-       so the screen is never still. The app takes over from here. */
+    /* The number is the motion: each digit is a column of 0-9 that rolls like a slot,
+       so the figure climbs from zero to the target instead of swapping. */
     window.__fnBootAt = Date.now();
     (function () {
-        var TARGET = 120000; /* FN_FOLLOWERS: placeholder until the real figure arrives */
-        var n = document.getElementById('fn-boot-n');
+        var TARGET = 150000; /* FN_FOLLOWERS: the one constant to change */
+        var host = document.getElementById('fn-boot-count');
         var fill = document.getElementById('fn-boot-fill');
-        var t0 = 0, DUR = 900;
-        function fmt(v) { return v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-        function step(ts) {
-            if (!t0) t0 = ts;
-            var p = Math.min(1, (ts - t0) / DUR);
-            var eased = 1 - Math.pow(1 - p, 3);
-            if (n) n.textContent = fmt(Math.round(TARGET * eased));
-            if (p < 1) requestAnimationFrame(step);
+        if (!host) return;
+        var digits = String(TARGET).length;
+        var cols = [];
+        for (var p = digits - 1; p >= 0; p--) {
+            if (p !== digits - 1 && (p + 1) % 3 === 0) {
+                var sep = document.createElement('span'); sep.className = 'sep'; sep.textContent = ','; host.appendChild(sep);
+            }
+            var col = document.createElement('span'); col.className = 'col';
+            var strip = document.createElement('span'); strip.className = 'strip';
+            for (var d = 0; d <= 10; d++) { var b = document.createElement('b'); b.textContent = d % 10; strip.appendChild(b); }
+            col.appendChild(strip); host.appendChild(col);
+            cols.push({ p: p, strip: strip });
         }
-        requestAnimationFrame(step);
+        var CELL = 118, t0 = 0, DUR = 800, done = false;
+        function cellFor() { return host.clientHeight || CELL; }
+        function frame(ts) {
+            if (!t0) t0 = ts;
+            var prog = Math.min(1, (ts - t0) / DUR);
+            var eased = 1 - Math.pow(1 - prog, 3);
+            var v = TARGET * eased;
+            var cell = cellFor();
+            for (var i = 0; i < cols.length; i++) {
+                var unit = Math.pow(10, cols[i].p);
+                var rot = v / unit;
+                var off = (rot % 10) * cell;
+                cols[i].strip.style.transform = 'translateY(-' + off + 'px)';
+            }
+            if (prog < 1) { requestAnimationFrame(frame); }
+            else if (!done) { done = true; for (var j = 0; j < cols.length; j++) { cols[j].strip.style.transform = 'translateY(-' + (Math.floor(TARGET / Math.pow(10, cols[j].p)) % 10) * cell + 'px)'; } }
+        }
+        requestAnimationFrame(frame);
         if (fill) requestAnimationFrame(function () { fill.style.width = '90%'; });
     })();
 </script>
