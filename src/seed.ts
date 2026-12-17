@@ -5,33 +5,26 @@
    fundamentals_topics and fundamentals_questions if those tables are still empty, and from
    then on the app reads the bank from the database. */
 
+import bank from './data/fundamentals.json';
 import { REMOTE } from './config';
-import { setFundamentals, loadBundled } from './fundamentals';
+import { setFundamentals } from './fundamentals';
 import * as remote from './remote';
 
 type RawBank = { topics: { id: string; label: string; ar?: string }[]; questions: Record<string, unknown>[] };
 
 export async function loadFundamentals(): Promise<boolean> {
-    if (!REMOTE) { await loadBundled(); return false; }
+    if (!REMOTE) return false;
     const raw = await remote.pullFundamentals();
-    /* nothing in the database yet, or it could not be read: the bundled file is the
-       safety net, and it is fetched only in that case */
-    if (!raw) { await loadBundled(); return false; }
+    if (!raw) return false;
     setFundamentals(raw);
     return true;
-}
-
-async function bundledBank(): Promise<RawBank> {
-    const res = await fetch(new URL('data/fundamentals.json', document.baseURI).href, { cache: 'force-cache' });
-    if (!res.ok) throw new Error('fundamentals ' + res.status);
-    return await res.json() as RawBank;
 }
 
 export async function seedFundamentalsIfEmpty(): Promise<string> {
     if (!REMOTE) return 'local store, nothing to seed';
     const have = await remote.fundamentalsCount();
     if (have > 0) return `${have} questions already in the database`;
-    const b = await bundledBank();
+    const b = bank as unknown as RawBank;
     const r = await remote.seedFundamentals({ topics: b.topics, questions: b.questions });
     return r.message;
 }
