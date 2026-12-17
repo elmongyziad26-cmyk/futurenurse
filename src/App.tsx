@@ -8,7 +8,7 @@ import type { BankQ } from './data';
 import * as db from './db';
 import { ADMIN_ROLE } from './flags';
 import { Landing, PlanPage, PlanChip, usePremium, FREE_IDS, FREE_COUNT, FREE_EXAM_SIZE, FREE_PER_SUBJECT } from './plans';
-import { FilesPage, HandoutPage, LeaderboardPage } from './library';
+import { FilesPage, FileViewPage, HandoutPage, LeaderboardPage } from './library';
 import { FQ, FCOUNT, FTOPICS, byTopic } from './fundamentals';
 import { orderFor, newSeed } from './shuffle';
 import { AuthProvider, useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay, ContactPage } from './common';
@@ -1376,6 +1376,7 @@ export function App() {
                 <Route path="/videos" element={<NeedPremium><VideosPage /></NeedPremium>} />
                 <Route path="/plan" element={<PlanPage />} />
                 <Route path="/files" element={<FilesPage />} />
+                <Route path="/files/:id" element={<FileViewPage />} />
                 <Route path="/contact" element={<ContactPage />} />
                 <Route path="/leaderboard" element={<NeedPremium><LeaderboardPage /></NeedPremium>} />
                 <Route path="/handout/:subject" element={<NeedPremium><HandoutPage /></NeedPremium>} />

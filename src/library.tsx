@@ -3,7 +3,8 @@ import { Link, useParams } from './files';
 import * as db from './db';
 import { HANDOUTS, isLive } from './handouts';
 import { Q, TOPICS } from './data';
-import { Head, Shell, fmtDate } from './common';
+import { Head, Shell, fmtDate, useAuth } from './common';
+import { PdfView } from './pdfview';
 import { usePremium, FREE_IDS } from './plans';
 import { orderFor, newSeed } from './shuffle';
 
@@ -51,11 +52,44 @@ export function FilesPage() {
                         {f.video ? <p className="fn-card-count">From the video: {f.videoUrl
                             ? <a className="fn-card-link" href={f.videoUrl} target="_blank" rel="noopener noreferrer">{f.video}</a>
                             : f.video}</p> : null}
-                        <DownloadButton f={f} />
+                        {f.id.indexOf('handout-') === 0
+                            ? <Link className="fn-filerow-a" to={`/files/${f.id}`}>Read the PDF</Link>
+                            : <DownloadButton f={f} />}
                     </li>)}
                 </ul>
             </section>)}
             <p className="fn-tools-count">Free to download, one PDF for each topic.</p>
+        </div></main>
+    </Shell>;
+}
+
+/* ── one PDF, read inside the site, download for signed-in students ───── */
+export function FileViewPage() {
+    const { id } = useParams();
+    const { user } = useAuth();
+    const h = HANDOUTS.find((x) => `handout-${x.id}` === id);
+    const [page, setPage] = React.useState(1);
+    const [pages, setPages] = React.useState(0);
+    const [problem, setProblem] = React.useState('');
+    if (!h) return <Shell>
+        <main className="fn-main"><Head eyebrow="Files" title="File not found" sub="That file is not on the site." /><div className="fn-main-inner fn-narrow">
+            <p><Link className="fn-filerow-a" to="/files">Back to Files</Link></p>
+        </div></main>
+    </Shell>;
+    const url = `${import.meta.env.BASE_URL}files/${h.file}`;
+    return <Shell>
+        <main className="fn-main"><Head eyebrow="Files" title={h.title} sub={h.desc} /><div className="fn-main-inner fn-narrow">
+            <PdfView url={url} page={page} onPages={setPages} onError={setProblem} />
+            {problem ? <p className="fn-error" role="alert">{problem}</p> : null}
+            <div className="fn-pdfbar">
+                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+                <span className="fn-tools-count">Page {page}{pages ? ` of ${pages}` : ''}</span>
+                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={!pages || page >= pages} onClick={() => setPage(page + 1)}>Next</button>
+            </div>
+            {user
+                ? <p className="fn-pdfdl"><a className="fn-filerow-a" href={url} download={h.file}>Download the PDF</a></p>
+                : <p className="fn-pdfdl">Reading is free for everyone. <Link className="fn-filerow-a" to="/register">Create a free account</Link> to download it.</p>}
+            <p className="fn-tools-count"><Link className="fn-filerow-a" to="/files">Back to Files</Link></p>
         </div></main>
     </Shell>;
 }
