@@ -217,7 +217,7 @@ function useAllProgress() {
     const per = React.useMemo(() => {
         const out: Record<string, { answered: number; right: number; exams: number; last: number }> = {};
         const row = (id: string) => { out[id] = out[id] || { answered: 0, right: 0, exams: 0, last: 0 }; return out[id]; };
-        (data ? data.answers : []).forEach((a) => { const r = row(a.userId); r.answered += 1; if (a.correct) r.right += 1; });
+        (data ? data.answers : []).forEach((a) => { const r = row(a.userId); r.answered += 1; if (a.correct) r.right += 1; if (a.at > r.last) r.last = a.at; });
         (data ? data.exams : []).forEach((e) => { const r = row(e.userId); r.exams += 1; if (e.takenAt > r.last) r.last = e.takenAt; });
         (data ? data.visits : []).forEach((v) => { const r = row(v.userId); if (v.at > r.last) r.last = v.at; });
         return out;
@@ -260,7 +260,11 @@ function StudentRecordView({ uid, onBack }: { uid: string; onBack: () => void })
         if (a.correct) byTopic[t].r += 1;
     });
     const topics = Object.keys(byTopic).map((t) => ({ t, n: byTopic[t].n, r: byTopic[t].r, acc: Math.round((byTopic[t].r / byTopic[t].n) * 100) })).sort((a, b) => a.acc - b.acc || b.n - a.n);
-    const lastVisit = rec && rec.visits.length ? rec.visits[rec.visits.length - 1].at : 0;
+    /* last active is the newest of anything they did: an answer, an exam, or a visit */
+    const lastActive = rec ? Math.max(0,
+        ...rec.answers.map((a) => a.at),
+        ...rec.exams.map((e) => e.takenAt),
+        ...rec.visits.map((v) => v.at)) : 0;
     const examAvg = rec && rec.exams.length ? Math.round((rec.exams.reduce((s, e) => s + (e.questions ? e.correct / e.questions : 0), 0) / rec.exams.length) * 100) : 0;
 
     return <div>
@@ -272,7 +276,7 @@ function StudentRecordView({ uid, onBack }: { uid: string; onBack: () => void })
                 <li><span>Joined</span><span>{u ? fmtDate(u.createdAt) : ''}</span></li>
                 <li><span>Plan</span><span>{u && u.premium ? 'Premium' : 'Free'}</span></li>
                 <li><span>Invitation code used</span><span>{rec.code ? rec.code.code : 'none'}</span></li>
-                <li><span>Last active</span><span>{lastVisit ? fmtDate(lastVisit) : 'no visits recorded'}</span></li>
+                <li><span>Last active</span><span>{lastActive ? fmtDate(lastActive) : 'never'}</span></li>
                 <li><span>Daily-question streak</span><span>not tracked by the app</span></li>
             </ul>
 

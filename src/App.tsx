@@ -1134,6 +1134,14 @@ function CertButton({ mode, c, n }: { mode: string; c: number; n: number }) {
     if (!premium) return <div className="fn-next"><p><strong>Certificate of completion</strong> comes with premium. It prints in your name with the subject and your score.</p><Link className="fn-btn fn-btn-sm" to="/plan">See premium</Link></div>;
     if (!user) return <div className="fn-next"><p>Create a free account to get a certificate for this exam.</p><Link className="fn-btn fn-btn-sm" to="/register">Create account</Link></div>;
     if (c === 0) return <div className="fn-next"><p>A certificate is offered once you have answered at least one question in the exam.</p></div>;
+    /* The pass mark: 70% of the questions, on every kind of exam, the mixed 50-question one
+       included. Below it no certificate is offered and the screen says why. */
+    const PASS = 70;
+    const pct = n ? Math.round((c / n) * 100) : 0;
+    if (pct < PASS) return <div className="fn-next">
+        <p><strong>{pct}%.</strong> The pass mark is {PASS}%, so no certificate this time.</p>
+        <p className="fn-tools-count">You scored {c} out of {n}. Take the exam again when you are ready.</p>
+    </div>;
     const make = () => {
         const id = made || `FC-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
         if (!made) { db.saveCerts([...db.certs(), { id, uid: user.id, name: `${user.first} ${user.family}`, t: Date.now(), mode, c, n }]); setMade(id); }
