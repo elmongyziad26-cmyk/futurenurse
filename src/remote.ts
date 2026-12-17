@@ -610,3 +610,16 @@ export async function watchBoard(onChange: () => void): Promise<() => void> {
         return () => { void client.removeChannel(channel); };
     } catch (e) { warn('watchBoard', e); return () => undefined; }
 }
+
+/* The student's own week, whether or not they are on the board: answered, right,
+   percentage, and their position when they have enough answers to hold one. */
+export type MyWeek = { answered: number; correct: number; pct: number; pos: number; ranked: boolean };
+export async function myWeek(): Promise<MyWeek | null> {
+    try {
+        const { data, error } = await (await sb()).rpc('my_week');
+        if (error) { warn('myWeek', error); return null; }
+        const row = Array.isArray(data) ? data[0] : data;
+        if (!row) return { answered: 0, correct: 0, pct: 0, pos: 0, ranked: false };
+        return { answered: row.answered || 0, correct: row.correct || 0, pct: row.pct || 0, pos: row.pos || 0, ranked: !!row.ranked };
+    } catch (e) { warn('myWeek', e); return null; }
+}

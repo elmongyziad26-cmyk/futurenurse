@@ -36,7 +36,8 @@ export const WAYS: { id: string; name: string; value: string; cur: 'EGP' | 'USD'
 /* the table Ziad reads and can change: one line per item, exactly what each card lists */
 export const TIER_FREE: string[] = [
     `${FCOUNT()} fundamentals questions`,
-    'The daily question',
+    'The daily quiz',
+    'The leaderboard',
     'The dictionary, with Arabic meanings',
     'The files reader: every topic PDF',
     'Your own quiz saved as a PDF',
@@ -53,6 +54,5 @@ export const TIER_PREMIUM: string[] = [
     'Flashcards',
     'Videos',
     'Mistakes',
-    'Leaderboard',
     'Saved questions',
 ];

@@ -880,3 +880,9 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-refresh:hover { color: var(--fn-ink); border-color: var(--fn-blue); }
 .fn-refresh-confirm { margin: 12px 0 0; padding: 12px 14px; background: var(--fn-blue-wash); border: 1px solid var(--fn-blue); border-radius: 12px; }
 .fn-refresh-confirm p { margin: 0 0 10px; font-size: 14px; color: var(--fn-ink); }
+
+/* ── premium blocks on the free progress page ───────────── */
+.fn-locked { padding: 16px 18px; margin: 0 0 12px; background: var(--fn-white); border: 1px dashed var(--fn-soft); border-radius: 14px; }
+.fn-locked-tag { display: inline-block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: var(--fn-blue-2); background: var(--fn-blue-wash); border-radius: 999px; padding: 3px 9px; margin-bottom: 8px; }
+.fn-locked-title { margin: 0 0 6px; font-size: 16px; color: var(--fn-ink); }
+.fn-locked-line { margin: 0 0 12px; font-size: 14px; color: var(--fn-muted); line-height: 1.45; }

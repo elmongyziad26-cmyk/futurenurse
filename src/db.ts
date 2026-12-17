@@ -495,3 +495,21 @@ export async function clearAnswer(uid: string, questionId: string) {
     write(`progress.${uid}`, { ...cur, m, c });
     if (REMOTE && ACCOUNT_RE.test(uid) && session() === uid) await remote.clearAnswer(uid, bankOf(questionId), questionId);
 }
+
+/* The student's own last seven days, from the database in remote mode and from this
+   browser in local mode. */
+export type MyWeek = remote.MyWeek;
+export async function myWeek(): Promise<MyWeek> {
+    if (REMOTE) {
+        const w = await remote.myWeek();
+        if (w) return w;
+    }
+    const week = Date.now() - 7 * 86400000;
+    const uid = session() || 'guest';
+    const mine = dailyAnswers().filter((d) => d.uid === uid && d.t >= week);
+    const answered = mine.length;
+    const correct = mine.filter((d) => d.ok).length;
+    const pct = answered ? Math.round((correct / answered) * 100) : 0;
+    const ranked = answered >= MIN_BOARD_ANSWERS;
+    return { answered, correct, pct, pos: 0, ranked };
+}

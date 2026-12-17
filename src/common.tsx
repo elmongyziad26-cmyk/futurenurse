@@ -156,7 +156,7 @@ function Shell({ children }: { children: React.ReactNode }) {
        premium entries appear the moment the account is on premium. */
     const nav: [string, string][] = premium
         ? [['/', 'Home'], ['/bank', 'Questions'], ['/flashcards', 'Flashcards'], ['/dictionary', 'Dictionary'], ['/daily', 'Daily quiz'], ['/exam', 'Exam'], ['/specialties', 'Specialties'], ['/videos', 'Videos'], ['/files', 'Files'], ['/mistakes', 'My mistakes'], ['/leaderboard', 'Leaderboard'], ['/saved', 'Saved'], ['/profile', 'Profile'], ['/contact', 'Contact'], user ? ['/account', 'My account'] : ['/login', 'Sign in']]
-        : [['/', 'Home'], ['/fundamentals', 'Fundamentals'], ['/daily', 'Daily quiz'], ['/dictionary', 'Dictionary'], ['/files', 'Files'], ['/progress', 'My progress'], ['/contact', 'Contact'], user ? ['/account', 'My account'] : ['/login', 'Sign in']];
+        : [['/', 'Home'], ['/fundamentals', 'Fundamentals'], ['/daily', 'Daily quiz'], ['/leaderboard', 'Leaderboard'], ['/dictionary', 'Dictionary'], ['/files', 'Files'], ['/progress', 'My progress'], ['/contact', 'Contact'], user ? ['/account', 'My account'] : ['/login', 'Sign in']];
     if (__ADMIN__ && user && user.role === ADMIN_ROLE) nav.push(['/admin', 'Control room']);
     return <React.Fragment>
         <header className="fn-bar">

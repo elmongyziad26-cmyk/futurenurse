@@ -201,13 +201,15 @@ function SpeakButton({ text }: { text: string }) {
 }
 
 /* ── question card (bank + exam review) ─────────────────── */
-function QCard({ q, num, picked, onPick, compact, cta, seed, onRefresh }: { q: BankQ; num?: number; picked?: number; onPick?: (k: number) => void; compact?: boolean; cta?: React.ReactNode; seed?: string; onRefresh?: () => void }) {
+function QCard({ q, num, picked, onPick, compact, cta, seed, onRefresh, answeredBefore }: { q: BankQ; num?: number; picked?: number; onPick?: (k: number) => void; compact?: boolean; cta?: React.ReactNode; seed?: string; onRefresh?: () => void; answeredBefore?: boolean }) {
     const [asking, setAsking] = React.useState(false);
     const [ar, setAr] = React.useState(true);
     const [ownSeed] = React.useState(newSeed);
     const sess = React.useContext(SessionCtx);
     const saved = sess.bm.indexOf(q.i) !== -1;
-    const revealed = picked !== undefined;
+    /* answeredBefore covers an answer recorded before the site kept which option was
+       picked: the question still reads as answered rather than looking untouched. */
+    const revealed = picked !== undefined || !!answeredBefore;
     /* Options are drawn in a scrambled order so the correct one never sits in a fixed
        place. Everything below still speaks in original indices: answers, the picked
        option, and the reason that belongs to each option. */
@@ -251,7 +253,7 @@ function QCard({ q, num, picked, onPick, compact, cta, seed, onRefresh }: { q: B
             </div>
         </div> : null}
         {revealed ? <React.Fragment>
-            <p className="fn-verdict">{picked === -1 ? 'Not answered.' : gotIt ? 'Correct.' : `Not quite. The answer is ${KEYS[at(q.k)]}.`}</p>
+            <p className="fn-verdict">{picked === -1 ? 'Not answered.' : picked === undefined ? 'You answered this before. Tap Refresh to answer it again.' : gotIt ? 'Correct.' : `Not quite. The answer is ${KEYS[at(q.k)]}.`}</p>
             {compact ? <details className="fn-wrongs fn-wrongs-details fn-right-details"><summary>Why this is right</summary>
                 <p className="fn-answer-text">{q.n[q.k] || q.r}</p>
             </details> : <div className="fn-answer">
@@ -455,25 +457,55 @@ function FundQuizRoute() {
 }
 
 /* Progress inside the free material only. */
+function LockedCard({ title, line }: { title: string; line: string }) {
+    return <div className="fn-locked">
+        <span className="fn-locked-tag">Premium</span>
+        <h3 className="fn-locked-title">{title}</h3>
+        <p className="fn-locked-line">{line}</p>
+        <Link className="fn-btn fn-btn-line fn-btn-sm" to="/pricing">See the plans</Link>
+    </div>;
+}
+
+/* The free progress page: the daily quiz, and where the student stands on the board that
+   everyone can see. The rest of the progress area is premium, and it says so here rather
+   than vanishing, so a free student can see what the account would open. */
 function FreeProgressPage() {
-    const { m } = React.useContext(ProgressCtx);
-    const rows = FTOPICS.map((t) => {
-        const qs = byTopic(t.id);
-        const seen = qs.filter((q) => m[q.i] === '1' || m[q.i] === '2').length;
-        const right = qs.filter((q) => m[q.i] === '1').length;
-        return { t, seen, right, total: qs.length, pct: seen ? Math.round((right / seen) * 100) : 0 };
-    });
-    const seenAll = rows.reduce((a, r) => a + r.seen, 0);
-    const rightAll = rows.reduce((a, r) => a + r.right, 0);
+    const sess = React.useContext(SessionCtx);
+    const count = useDailyCount();
+    const day = todayKey();
+    const idxs = quizIndices(day, count);
+    const answered = idxs.filter((_q, i) => sess.daily[quizKey(day, i)] !== undefined).length;
+    const right = idxs.filter((q, i) => sess.daily[quizKey(day, i)] === Q[q].k).length;
+    const wrong = answered - right;
+    const [week, setWeek] = React.useState<db.MyWeek | null>(null);
+    React.useEffect(() => {
+        let live = true;
+        db.myWeek().then((w) => { if (live) setWeek(w); }).catch(() => undefined);
+        return () => { live = false; };
+    }, [answered]);
     return <Shell>
-        <main className="fn-main"><Head eyebrow="My progress" title="Your fundamentals" sub={seenAll ? `${seenAll} of ${FCOUNT()} answered, ${rightAll} right.` : `Nothing answered yet. ${FCOUNT()} questions are waiting.`} /><div className="fn-main-inner fn-narrow">
-            {seenAll === 0 ? <div className="fn-empty"><p>Answer a few questions and this page fills in, topic by topic.</p><Link className="fn-btn" to="/fundamentals">Start with Fundamentals</Link></div>
-                : <ul className="fn-list fn-nolist fn-fprog">
-                    {rows.map((r) => <li key={r.t.id}>
-                        <div className="fn-sw-top"><span className="fn-sw-name">{r.t.name}</span><span className="fn-sw-n">{r.right} of {r.seen} right · {r.seen} of {r.total} seen</span></div>
-                        <Bar pct={r.pct} />
-                    </li>)}
-                </ul>}
+        <main className="fn-main"><Head eyebrow="My progress" title="Your progress" sub="Your daily quiz, and where you stand on the board. The rest of the progress area opens with premium." /><div className="fn-main-inner fn-narrow">
+            <div className="fn-quiz-bar">
+                <div className="fn-quiz-top"><strong>Today: {answered} of {idxs.length} answered</strong><span>{answered ? `${right} right · ${wrong} wrong` : 'Not started'}</span></div>
+                <Bar pct={idxs.length ? Math.round((answered / idxs.length) * 100) : 0} />
+                <div className="fn-actions"><Link className="fn-btn fn-btn-sm" to="/daily">{answered ? "Back to today's quiz" : "Start today's quiz"}</Link></div>
+            </div>
+            <h2 className="fn-h3">Last seven days</h2>
+            {week === null ? <p className="fn-sub">Reading your week...</p>
+                : week.answered === 0 ? <div className="fn-empty"><p>No quiz answers in the last seven days yet. Today's quiz is ten questions and counts straight away.</p></div>
+                : <React.Fragment>
+                    <div className="fn-stats">
+                        <div className="fn-stat"><span className="fn-stat-n">{week.pct}%</span><span className="fn-stat-l">right this week</span></div>
+                        <div className="fn-stat"><span className="fn-stat-n">{week.answered}</span><span className="fn-stat-l">questions answered</span></div>
+                        <div className="fn-stat"><span className="fn-stat-n">{week.ranked ? `#${week.pos}` : '-'}</span><span className="fn-stat-l">{week.ranked ? 'on the board' : 'needs ten answers'}</span></div>
+                    </div>
+                    <div className="fn-actions"><Link className="fn-btn fn-btn-sm fn-btn-line" to="/leaderboard">Open the leaderboard</Link></div>
+                </React.Fragment>}
+            <h2 className="fn-h3">Opens with premium</h2>
+            <LockedCard title="Question bank progress" line="Every question you have answered in the bank, by subject and by what you keep getting wrong." />
+            <LockedCard title="Exams and results" line="Every exam you sat, your score, and the questions to go back to." />
+            <LockedCard title="Specialties" line="The bank grouped the way a nursing course groups it, with a score for each one." />
+            <p className="fn-note">{db.REMOTE ? 'Your quiz answers and your position are saved to your account.' : 'Your quiz answers are saved in this browser.'}</p>
         </div></main>
     </Shell>;
 }
@@ -515,13 +547,14 @@ function BankPage() {
     const [only, setOnly] = React.useState<{ ids: string[]; label: string } | null>(preset.ids ? { ids: preset.ids, label: preset.label } : null);
     const [page, setPage] = React.useState(1);
     const [picks, setPicks] = React.useState<Record<string, number>>({});
-    const { save, c: kept, clear } = React.useContext(ProgressCtx);
+    const { save, c: kept, m: marks, clear } = React.useContext(ProgressCtx);
     const topRef = React.useRef<HTMLDivElement>(null);
     React.useEffect(() => { preset.subject = 'all'; preset.ids = null; preset.label = ''; }, []);
     /* An answered question stays answered: the option the student picked is on their
        account, so it is there after a reload, a sign-out or on another device. Only the
        Refresh button on the card takes it away. */
     const pickedOf = (id: string) => (picks[id] !== undefined ? picks[id] : kept[id]);
+    const answeredBefore = (id: string) => pickedOf(id) === undefined && marks[id] !== undefined;
     const onPick = (q: BankQ, k: number) => {
         if (pickedOf(q.i) !== undefined) return;
         setPicks({ ...picks, [q.i]: k });
@@ -547,8 +580,8 @@ function BankPage() {
         });
     }, [topic, level, text, only, premium]);
 
-    const answeredN = found.filter(({ q }) => pickedOf(q.i) !== undefined).length;
-    const rightN = found.filter(({ q }) => pickedOf(q.i) === q.k).length;
+    const answeredN = found.filter(({ q }) => pickedOf(q.i) !== undefined || answeredBefore(q.i)).length;
+    const rightN = found.filter(({ q }) => (pickedOf(q.i) !== undefined ? pickedOf(q.i) === q.k : marks[q.i] === '1')).length;
     const pages = Math.max(1, Math.ceil(found.length / PAGE));
     const cur = Math.min(page, pages);
     const shown = found.slice((cur - 1) * PAGE, cur * PAGE);
@@ -576,7 +609,7 @@ function BankPage() {
                 </div>
                 <p className="fn-tools-count">{found.length === 0 ? 'No questions match.' : `${(cur - 1) * PAGE + 1}-${Math.min(cur * PAGE, found.length)} of ${found.length}`}</p>
             </div>
-            <div className="fn-list">{shown.map(({ q, num }) => <QCard key={q.i} q={q} num={num} picked={pickedOf(q.i)} onPick={(k) => onPick(q, k)} onRefresh={() => refresh(q)} />)}</div>
+            <div className="fn-list">{shown.map(({ q, num }) => <QCard key={q.i} q={q} num={num} picked={pickedOf(q.i)} answeredBefore={answeredBefore(q.i)} onPick={(k) => onPick(q, k)} onRefresh={() => refresh(q)} />)}</div>
             {pages > 1 && <nav className="fn-pager" aria-label="Pages">
                 <button type="button" className="fn-btn fn-btn-line fn-btn-sm" disabled={cur <= 1} onClick={() => go(cur - 1)}>Previous</button>
                 <span className="fn-pager-n">{cur} / {pages}</span>
@@ -1449,7 +1482,7 @@ function NeedPremium({ children }: { children: React.ReactNode }) {
     return <Shell>
         <main className="fn-main"><Head eyebrow="Premium" title="This part opens with premium" sub="This account is on the free plan." /><div className="fn-main-inner fn-narrow">
             <div className="fn-empty">
-                <p>The specialties bank, exams, flashcards, videos, mistakes, saved questions and the leaderboard open with premium. The free area stays free.</p>
+                <p>The specialties bank, exams, flashcards, videos, mistakes and saved questions open with premium. The free area stays free, the leaderboard included.</p>
                 <div className="fn-actions">
                     <Link className="fn-btn" to="/pricing">See the plans</Link>
                     {user ? null : <Link className="fn-btn fn-btn-line" to="/login">Sign in</Link>}
@@ -1539,7 +1572,7 @@ function PremiumDashboardPage() {
         ['/flashcards', 'Flashcards', 'Every question as a card, marked known or not yet', ''],
         ['/videos', 'Videos', 'Every lesson, the premium ones included', `${videos} on the site`],
         ['/mistakes', 'Mistakes', 'The questions you got wrong, until you get them right', `${wrong} to fix`],
-        ['/leaderboard', 'Leaderboard', 'Where this account sits against every student', ''],
+
         ['/saved', 'Saved questions', 'The questions you kept with the Save button', ''],
         ['/files', 'Library', 'The PDF that goes with each video', ''],
     ];
@@ -1600,7 +1633,7 @@ export function App() {
                 <Route path="/files/:id" element={<FileViewPage />} />
                 <Route path="/contact" element={<ContactPage />} />
                 <Route path="/attempt" element={<AttemptPage />} />
-                <Route path="/leaderboard" element={<NeedPremium><LeaderboardPage /></NeedPremium>} />
+                <Route path="/leaderboard" element={<LeaderboardPage />} />
                 <Route path="/handout/:subject" element={<NeedPremium><HandoutPage /></NeedPremium>} />
                 <Route path="/handout" element={<NeedPremium><HandoutPage /></NeedPremium>} />
                 <Route path="/mistakes" element={<NeedPremium><MistakesPage /></NeedPremium>} />
