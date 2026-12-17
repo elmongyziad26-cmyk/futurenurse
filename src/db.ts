@@ -412,3 +412,27 @@ export async function myPremiumDetail() {
     if (!u) return null;
     return { premium: !!u.premium, since: u.premiumAt || null, until: u.premiumUntil || null, source: u.premiumSource || null, codes: [] as { code: string; usedAt: number }[] };
 }
+
+/* ── site settings: the few numbers the founder tunes from the control room ── */
+export const settingsAll = () => read<Record<string, string>>('settings', {});
+export function settingLocal(key: string, fallback: string) {
+    const v = settingsAll()[key];
+    return v === undefined || v === '' ? fallback : v;
+}
+export function saveSettingLocal(key: string, value: string) {
+    write('settings', { ...settingsAll(), [key]: value });
+}
+/* Reads the shared value when the site runs on the database, and keeps a copy here so the
+   screens can read it without waiting. Falls back to the stored copy when offline. */
+export async function setting(key: string, fallback: string): Promise<string> {
+    if (REMOTE) {
+        const v = await remote.readSetting(key);
+        if (v !== null && v !== '') { saveSettingLocal(key, v); return v; }
+    }
+    return settingLocal(key, fallback);
+}
+export async function putSetting(key: string, value: string): Promise<string | null> {
+    saveSettingLocal(key, value);
+    if (!REMOTE) return null;
+    return remote.writeSetting(key, value);
+}

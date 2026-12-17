@@ -11,6 +11,42 @@ import { seedFundamentalsIfEmpty } from './seed';
 
 const KEYS = ['A', 'B', 'C', 'D'];
 
+/* ── the daily quiz length ──────────────────────────────
+   One number for the whole site: how many questions today's quiz holds. It is saved with
+   the site, so every student gets the same length and the automatic notification can say
+   the count out loud. */
+const QUIZ_COUNT_KEY = 'daily_quiz_count';
+const QUIZ_COUNT_DEFAULT = 10;
+const QUIZ_COUNT_MAX = 30;
+function DailyQuizSetting() {
+    const [n, setN] = React.useState('');
+    const [msg, setMsg] = React.useState('');
+    const [busy, setBusy] = React.useState(false);
+    React.useEffect(() => {
+        let live = true;
+        db.setting(QUIZ_COUNT_KEY, String(QUIZ_COUNT_DEFAULT)).then((v) => { if (live) setN(v); }).catch(() => { if (live) setN(String(QUIZ_COUNT_DEFAULT)); });
+        return () => { live = false; };
+    }, []);
+    const save = async () => {
+        const raw = Math.round(Number(n));
+        if (!Number.isFinite(raw) || raw < 1 || raw > QUIZ_COUNT_MAX) { setMsg(`Type a number from 1 to ${QUIZ_COUNT_MAX}.`); return; }
+        setBusy(true);
+        const err = await db.putSetting(QUIZ_COUNT_KEY, String(raw));
+        setBusy(false);
+        setN(String(raw));
+        setMsg(err ? `Not saved: ${err}` : `Saved. Today's quiz and every quiz after it has ${raw} questions.`);
+    };
+    return <div className="fn-nudge fn-quiz-set">
+        <h3 className="fn-h3 fn-tight">Daily quiz</h3>
+        <p className="fn-sub">How many questions today's quiz holds. Everyone gets the same quiz, and the automatic notification says the count.</p>
+        <div className="fn-redeem-row">
+            <label className="fn-field"><span>Questions a day</span><input className="fn-input" type="number" inputMode="numeric" min={1} max={QUIZ_COUNT_MAX} value={n} onChange={(e) => { setN(e.target.value); setMsg(''); }} /></label>
+            <button type="button" className="fn-btn" disabled={busy || !n} onClick={save}>{busy ? 'Saving' : 'Save'}</button>
+        </div>
+        <p className="fn-tools-count">{msg || `Between 1 and ${QUIZ_COUNT_MAX}. Ten unless changed.`}</p>
+    </div>;
+}
+
 /* ── admin ──────────────────────────────────────────────── */
 function AdminGate() {
     const { user, ready } = useAuth();
@@ -74,7 +110,7 @@ function AdminPage() {
             {tab === 'notes' ? <AdminNotes onChange={again} /> : null}
             {tab === 'videos' ? <AdminVideos onChange={again} /> : null}
             {tab === 'files' ? <AdminFiles onChange={again} /> : null}
-            {tab === 'nudges' ? <NudgePanel /> : null}
+            {tab === 'nudges' ? <React.Fragment><DailyQuizSetting /><NudgePanel /></React.Fragment> : null}
             <div className="fn-actions"><button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => auth.logout()}>Sign out of admin</button></div>
         </div></main>
     </Shell>;
