@@ -581,7 +581,6 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                 return <div key={u.id} className="fn-subject fn-invite">
                     <div className="fn-card-meta"><span className="fn-chip">{u.premium ? 'Premium' : 'Free'}</span>{u.premium && u.premiumUntil ? <span className="fn-chip">until {fmtDate(u.premiumUntil)}</span> : null}{u.demo ? <span className="fn-chip fn-chip-demo">Demo</span> : null}</div>
                     <button type="button" className="fn-linkbtn fn-subject-name" onClick={() => setRecord(u.id)}>{[u.first, u.family].filter(Boolean).join(' ') || u.email || 'Student'}</button>
-                    <p className="fn-subject-meta">{u.email || 'no email on record'}</p>
                     {(() => {
                         const w = week.find((x) => x.id === u.id);
                         if (!w) return null;
