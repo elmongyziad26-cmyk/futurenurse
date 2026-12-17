@@ -99,6 +99,7 @@ export function HelpDock() {
     const [open, setOpen] = React.useState(false);
     const [turns, setTurns] = React.useState<Turn[]>([]);
     const [unread, setUnread] = React.useState(0);
+    const [typed, setTyped] = React.useState('');
     const bodyRef = React.useRef<HTMLDivElement | null>(null);
 
     /* The conversation is the student's own message box: their questions and the answers,
@@ -188,6 +189,18 @@ export function HelpDock() {
                     {ANSWERS.map((h) => <button key={h.id} type="button" className="fn-wa-chip" onClick={() => ask(h)}>{h.short}</button>)}
                 </div>
                 <footer className="fn-wa-foot">
+                    {/* a student can write back here; it lands in the founder's thread with them */}
+                    <form className="fn-wa-send" onSubmit={(e) => {
+                        e.preventDefault();
+                        const text = typed.trim();
+                        if (!text) return;
+                        setTyped('');
+                        void db.chatSend(true, text, 'help');
+                        void load(false);
+                    }}>
+                        <input className="fn-wa-input" value={typed} placeholder="Write to the founder" aria-label="Write to the founder" onChange={(e) => setTyped(e.target.value)} />
+                        <button type="submit" className="fn-wa-sendbtn" disabled={!typed.trim()}>Send</button>
+                    </form>
                     <a className="fn-wa-talk" href={CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">Talk to the founder on WhatsApp</a>
                 </footer>
             </section>
