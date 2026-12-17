@@ -18,8 +18,8 @@
 <meta name="twitter:image" content="https://elmongyziad26-cmyk.github.io/futurenurse/og.png" />
 <style>html,body{margin:0;background:#0A0F1C;color:#FFFFFF}</style>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <script type="module" crossorigin src="/futurenurse/demo/assets/index-DWHw6l_q.js"></script>
-  <link rel="stylesheet" crossorigin href="/futurenurse/demo/assets/index-BfcpCLhU.css">
+  <script type="module" crossorigin src="/futurenurse/demo/assets/index-DIsHceZa.js"></script>
+  <link rel="stylesheet" crossorigin href="/futurenurse/demo/assets/index-BZ8_dRB2.css">
 </head>
 <body>
 <div id="root"></div>
@@ -76,7 +76,7 @@
        The app tells us when it is up; the splash decides when to go. */
     (function () {
         var FN_TARGET = 150000;        /* FN_TARGET: the one constant to change */
-        var COUNT_MS = 800, EXIT_AT = 1100, CAP_MS = 1800;
+        var COUNT_MS = 800, EXIT_AT = 1100, CAP_MS = 8000;
         var boot = document.getElementById('fn-boot');
         var host = document.getElementById('fn-boot-count');
         var fill = document.getElementById('fn-boot-fill');
@@ -112,14 +112,35 @@
             boot.classList.add('is-out');
             window.setTimeout(function () { if (boot && boot.parentNode) boot.parentNode.removeChild(boot); document.documentElement.classList.add('fn-done'); }, 40);
         }
+        /* The splash does not leave on "a route is mounted". It leaves when the screen under it
+           has actually painted something: a real container with a real size and real words in
+           it. A dashboard still fetching its profile and its bank keeps the splash up, so the
+           user never sees a bare background between the photo and the app. The 8 s cap means a
+           broken screen can never trap him on the splash. */
+        function appHasContent() {
+            var r = document.getElementById('root');
+            if (!r) return false;
+            var el = r.querySelector('main, .fn-main, .fn-land, .fn-bar, header');
+            if (!el) return false;
+            var b = el.getBoundingClientRect();
+            if (b.width < 60 || b.height < 60) return false;
+            var words = (r.textContent || '').replace(/\s+/g, ' ').trim();
+            return words.length >= 40;
+        }
         function ready2go() {
             ready = true;
-            if (Date.now() - (window.__fnBootAt || Date.now()) >= EXIT_AT) leave();
+            var since = window.__fnBootAt || Date.now();
+            (function waitForContent() {
+                if (Date.now() - since >= CAP_MS) return leave();
+                if (Date.now() - since >= EXIT_AT && appHasContent()) return leave();
+                window.setTimeout(waitForContent, 60);
+            })();
         }
         window.__fnBootAt = Date.now();
         window.__fnSplashReady = ready2go;
-        window.setTimeout(function () { if (ready) leave(); }, EXIT_AT);
-        window.setTimeout(leave, CAP_MS);
+        /* no second timer that cuts early: the only exits are the content gate in ready2go and
+           the CAP_MS safety net inside it */
+        window.setTimeout(function () { if (!gone && !ready) leave(); }, CAP_MS);
     })();
 </script>
 </body>
@@ -132,3 +153,5 @@
 <!-- fn-bank-lazy -->
 
 <!-- fn-noblue -->
+
+<!-- fn-contentgate -->
