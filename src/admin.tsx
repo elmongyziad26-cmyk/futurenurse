@@ -359,9 +359,54 @@ function StudentRecordView({ uid, onBack, onDeleted }: { uid: string; onBack: ()
     </div>;
 }
 
+/* Granting or removing premium is two taps and always names the student: a single tap that
+   wrote is how a mis-tap once handed a real student a free month. */
+function PremiumControls({ u, codes, setCodes, onChange }: { u: db.User; codes: db.PremiumCode[]; setCodes: (c: db.PremiumCode[]) => void; onChange: () => void }) {
+    const [step, setStep] = React.useState<'' | 'length' | 'sure' | 'remove'>('');
+    const [months, setMonths] = React.useState(1);
+    const [busy, setBusy] = React.useState(false);
+    const name = `${u.first} ${u.family}`;
+    const end = () => { const d = new Date(); d.setMonth(d.getMonth() + months); return d.getTime(); };
+    const grant = async () => {
+        setBusy(true);
+        await db.grantPremium(u.id, months);
+        setBusy(false); setStep(''); onChange();
+    };
+    const remove = async () => {
+        setBusy(true);
+        db.patchUser(u.id, { premium: false });
+        /* the code that gave this premium is marked dead, so it never reads "used" for a
+           student who no longer has premium */
+        const mine = codes.find((x) => x.usedBy === u.id && !x.revoked);
+        if (mine) { await db.revokeCode(mine.code); setCodes(db.codes()); }
+        setBusy(false); setStep(''); onChange();
+    };
+    if (u.premium) {
+        if (step !== 'remove') return <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setStep('remove')}>Remove premium</button>;
+        const used = codes.find((x) => x.usedBy === u.id);
+        return <React.Fragment>
+            <span className="fn-tools-count">Remove premium from {name}?{used ? ` The code ${used.code} that gave it to them is revoked too.` : ''} Their progress stays.</span>
+            <button type="button" className="fn-btn fn-btn-sm" disabled={busy} onClick={remove}>{busy ? 'Removing...' : `Yes, remove it from ${u.first}`}</button>
+            <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={busy} onClick={() => setStep('')}>Keep premium</button>
+        </React.Fragment>;
+    }
+    if (step === '') return <button type="button" className="fn-btn fn-btn-sm" onClick={() => setStep('length')}>Grant premium</button>;
+    if (step === 'length') return <React.Fragment>
+        <span className="fn-tools-count">How long should {name} have premium?</span>
+        <button type="button" className="fn-btn fn-btn-sm" onClick={() => { setMonths(1); setStep('sure'); }}>One month</button>
+        <button type="button" className="fn-btn fn-btn-sm" onClick={() => { setMonths(12); setStep('sure'); }}>One year</button>
+        <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setStep('')}>Cancel</button>
+    </React.Fragment>;
+    return <React.Fragment>
+        <span className="fn-tools-count">Give {name} {months === 12 ? 'one year' : 'one month'} of premium? It runs to {fmtDate(end())} and their card shows that end date.</span>
+        <button type="button" className="fn-btn fn-btn-sm" disabled={busy} onClick={grant}>{busy ? 'Giving...' : `Yes, give ${months === 12 ? 'one year' : 'one month'}`}</button>
+        <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={busy} onClick={() => setStep('length')}>Back</button>
+        <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={busy} onClick={() => setStep('')}>Cancel</button>
+    </React.Fragment>;
+}
+
 function AdminStudents({ onChange }: { onChange: () => void }) {
     const [text, setText] = React.useState(''); const [open, setOpen] = React.useState<string | null>(null);
-    const [confirm, setConfirm] = React.useState('');
     const [record, setRecord] = React.useState<string | null>(null);
     /* which card has its delete confirmation open, if any */
     const [delId, setDelId] = React.useState('');
@@ -490,28 +535,9 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                     <div className="fn-invitecard"><span className="fn-invitecard-l">Invitation card</span><span className="fn-code">{u.code}</span><CopyButton text={u.code} /></div>
                     <p className="fn-subject-meta">{!real.ready ? 'Reading their activity...' : live.answered === 0 && live.exams === 0 ? 'No activity yet' : `${live.answered} answered · ${liveAcc}% right · ${live.exams} exam${live.exams === 1 ? '' : 's'}`}{st.weakest && live.answered ? ` · weakest: ${st.weakest.t}` : ''}</p>
                     <div className="fn-subject-actions">
-                        {u.premium ? (confirm === u.id
-                            ? <React.Fragment>
-                                <span className="fn-tools-count">Remove premium from {u.first}?{(() => { const c = codes.find((x) => x.usedBy === u.id); return c ? ` The code ${c.code} that gave it to them is revoked too.` : ''; })()} Their progress stays.</span>
-                                <button type="button" className="fn-btn fn-btn-sm" onClick={async () => {
-                                    setConfirm('');
-                                    db.patchUser(u.id, { premium: false });
-                                    /* the other direction of the same rule: the code that gave this
-                                       premium is marked dead, so it never reads "used" for a student
-                                       who no longer has premium */
-                                    const mine = codes.find((x) => x.usedBy === u.id && !x.revoked);
-                                    if (mine) { await db.revokeCode(mine.code); setCodes(db.codes()); }
-                                    onChange();
-                                }}>Yes, remove it</button>
-                                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setConfirm('')}>Keep premium</button>
-                            </React.Fragment>
-                            : <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setConfirm(u.id)}>Remove premium</button>)
-                            : <React.Fragment>
-                                <button type="button" className="fn-btn fn-btn-sm" onClick={async () => { await db.grantPremium(u.id, 1); onChange(); }}>Grant one month</button>
-                                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={async () => { await db.grantPremium(u.id, 12); onChange(); }}>Grant one year</button>
-                            </React.Fragment>}
+                        <PremiumControls u={u} codes={codes} setCodes={setCodes} onChange={onChange} />
                         <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setOpen(open === u.id ? null : u.id)}>{open === u.id ? 'Hide progress' : 'Progress'}</button>
-                        <button type="button" className="fn-btn fn-btn-sm fn-btn-danger" aria-label={`Delete ${u.first} ${u.family}`} onClick={() => { setDelId(delId === u.id ? '' : u.id); setConfirm(''); }}>{delId === u.id ? 'Cancel delete' : 'Delete'}</button>
+                        <button type="button" className="fn-btn fn-btn-sm fn-btn-danger" aria-label={`Delete ${u.first} ${u.family}`} onClick={() => setDelId(delId === u.id ? '' : u.id)}>{delId === u.id ? 'Cancel delete' : 'Delete'}</button>
                     </div>
                     {delId === u.id ? <div className="fn-deletebox">
                         <p className="fn-sub">This removes the account itself, and with it their answers, exams, certificates and the record of the pages they opened. Any invitation code they used becomes free again. There is no undo.</p>

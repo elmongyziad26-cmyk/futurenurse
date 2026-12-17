@@ -45,7 +45,6 @@ export const TIER_PREMIUM: string[] = [
     'Mistakes',
     'Leaderboard',
     'Saved questions',
-    'Library PDF download',
 ];
 
 /* usePremium lives in common.tsx now, so the shell can pick a menu without a circular import. */
