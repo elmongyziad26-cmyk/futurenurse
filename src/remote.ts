@@ -642,12 +642,12 @@ export async function pullChat(uid: string): Promise<{ turns: ChatTurn[]; lastRe
         const { data, error } = await client.from('chat_messages')
             .select('id,direction,kind,body,meta,created_at,media_path,media_kind,media_name')
             .or(`user_id.eq.${uid},user_id.is.null`)
-            .order('created_at', { ascending: true })
+            .order('created_at', { ascending: false })
             .limit(300);
         if (error) { warn('pullChat', error); return null; }
         const read = await client.from('chat_reads').select('last_read_at').eq('user_id', uid).maybeSingle();
         const lastRead = read.data && read.data.last_read_at ? Date.parse(read.data.last_read_at) : 0;
-        const turns = (data || []).map((r: { id: number; direction: string; kind: string; body: string; meta: { helpId?: string } | null; created_at: string; media_path: string | null; media_kind: string | null; media_name: string | null }) => ({
+        const turns = (data || []).slice().reverse().map((r: { id: number; direction: string; kind: string; body: string; meta: { helpId?: string } | null; created_at: string; media_path: string | null; media_kind: string | null; media_name: string | null }) => ({
             id: String(r.id), me: r.direction === 'out', body: r.body, at: Date.parse(r.created_at), kind: r.kind, helpId: r.meta && r.meta.helpId ? r.meta.helpId : undefined,
             mediaPath: r.media_path || undefined, mediaKind: r.media_kind || undefined, mediaName: r.media_name || undefined,
         }));

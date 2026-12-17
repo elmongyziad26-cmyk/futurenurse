@@ -141,10 +141,19 @@ export function HelpDock() {
     React.useEffect(() => {
         openRef.current = open;
         if (!open) return;
+        /* opening the panel always fetches again: a message that arrived while the app was
+           in the background must be there when the student opens the chat */
+        void load(false);
         void db.chatMarkRead();
         void db.chatSeen();
         setUnread(0);
-    }, [open]);
+    }, [open, load]);
+    /* and while it is open, keep looking, so a new message appears without a reload */
+    React.useEffect(() => {
+        if (!open) return;
+        const t = window.setInterval(() => { void load(false); }, 15000);
+        return () => window.clearInterval(t);
+    }, [open, load]);
 
     /* New messages land at the bottom, the way a conversation does. */
     React.useEffect(() => {
