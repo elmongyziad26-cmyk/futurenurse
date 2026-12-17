@@ -47,3 +47,30 @@ export const itemOf = (q: BankQ, chosen: number): AttemptItem => ({
     arWhy: q.ar || '',
     arWrongs: q.an || [],
 });
+
+/* ── a question set that is half answered ─────────────────
+   A dropped connection or a closed tab must not cost the student the questions they have
+   already done, and they must never walk back through them. The set lives in local storage
+   under its topic, and a set older than a week is dropped so a new one can start. */
+export type SavedSet = { idxs: number[]; picks: Record<string, number>; cur: number; done: boolean; at: number };
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+
+export function loadSet(key: string): SavedSet | null {
+    try {
+        const raw = window.localStorage.getItem(key);
+        if (!raw) return null;
+        const s = JSON.parse(raw) as SavedSet;
+        if (!s || !Array.isArray(s.idxs) || s.idxs.length === 0) return null;
+        if (!s.at || Date.now() - s.at > WEEK) return null;
+        return s;
+    } catch (_e) { return null; }
+}
+
+export function saveSet(key: string, s: SavedSet) {
+    try { window.localStorage.setItem(key, JSON.stringify(s)); } catch (_e) { /* private mode */ }
+}
+
+export function clearSet(key: string) {
+    try { window.localStorage.removeItem(key); } catch (_e) { /* private mode */ }
+}

@@ -111,7 +111,11 @@ function setDirection(code: string) {
 
 export function LangBar() {
     const guessed = React.useMemo(() => guess(), []);
-    const [active, setActive] = React.useState<string>(() => currentLang());
+    /* The page is written in English, so it starts in English even when the visitor's own
+       country suggests something else: the guess is offered as Suggested, one tap away. */
+    const [active, setActive] = React.useState<string>(() => {
+        try { const saved = window.localStorage.getItem(KEY); return saved && LANGS.some((l) => l.code === saved) ? saved : 'en'; } catch (_e) { return 'en'; }
+    });
     const [pending, setPending] = React.useState<string>(active);
     const [open, setOpen] = React.useState(false);
 

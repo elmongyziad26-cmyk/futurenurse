@@ -11,7 +11,7 @@ import { NotifyCard } from './notify';
 import { Landing, PlanPage, PlanChip, UpgradePage, SubscriptionPage, PaymentHistoryPage, usePremium, FREE_IDS, FREE_COUNT, FREE_EXAM_SIZE, FREE_PER_SUBJECT } from './plans';
 import { FilesPage, FileViewPage, HandoutPage, LeaderboardPage } from './library';
 import { FQ, FCOUNT, FTOPICS, byTopic } from './fundamentals';
-import { saveAttempt, loadAttempt, itemOf } from './attempt';
+import { saveAttempt, loadAttempt, itemOf, loadSet, saveSet, clearSet } from './attempt';
 import { orderFor, newSeed } from './shuffle';
 import { useResetWait, WaitCard, readWait } from './resetwait';
 import { AuthProvider, useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay, ContactPage } from './common';
@@ -423,10 +423,22 @@ function FundQuizPage({ topic }: { topic?: string }) {
     const t = topic && topic !== 'all' ? FTOPICS.find((x) => x.id === topic) : undefined;
     const pool = t ? byTopic(t.id) : FQ;
     const { saveIds } = React.useContext(ProgressCtx);
-    const [idxs] = React.useState(() => shuffle(pool.map((_q, i) => i)).slice(0, Math.min(10, pool.length)));
-    const [cur, setCur] = React.useState(0);
-    const [picks, setPicks] = React.useState<Record<number, number>>({});
-    const [done, setDone] = React.useState(false);
+    /* The set survives a reload: the questions it picked, the answers already given, and the
+       question the student was on. Nothing is lost if the connection drops. */
+    const KEY = `fn.set.fundamentals.${topic || 'all'}`;
+    const kept = React.useMemo(() => loadSet(KEY), [KEY]);
+    const [idxs, setIdxs] = React.useState<number[]>(() => (kept && kept.idxs.length ? kept.idxs : shuffle(pool.map((_q, i) => i)).slice(0, Math.min(10, pool.length))));
+    const [cur, setCur] = React.useState(kept ? Math.min(kept.cur, Math.max(0, (kept.idxs || []).length - 1)) : 0);
+    const [picks, setPicks] = React.useState<Record<number, number>>(kept ? kept.picks : {});
+    const [done, setDone] = React.useState(kept ? kept.done : false);
+    const [sure, setSure] = React.useState(false);
+    const [resumed] = React.useState(!!kept && !(kept && kept.done) && kept.cur > 0);
+    React.useEffect(() => { saveSet(KEY, { idxs, picks, cur, done, at: Date.now() }); }, [KEY, idxs, picks, cur, done]);
+    const startOver = () => {
+        clearSet(KEY);
+        setPicks({}); setDone(false); setCur(0); setSure(false);
+        setIdxs(shuffle(pool.map((_q, i) => i)).slice(0, Math.min(10, pool.length)));
+    };
     const back = t ? `/fundamentals/${t.id}` : '/fundamentals';
     if (!idxs.length) return <Shell><main className="fn-main"><Head eyebrow="Fundamentals" title="Nothing to quiz yet" /><div className="fn-main-inner fn-narrow"><div className="fn-empty"><p>There are no questions in this topic yet.</p><Link className="fn-btn" to="/fundamentals">All topics</Link></div></div></main></Shell>;
     const qs = idxs.map((i) => pool[i]);
@@ -438,7 +450,7 @@ function FundQuizPage({ topic }: { topic?: string }) {
                 <AttemptButton title={t ? `${t.name} quiz` : 'Fundamentals quiz, every topic'} items={qs.map((q, i) => itemOf(q, picks[i] === undefined ? -1 : picks[i]))} />
                 <div className="fn-list">{qs.map((q, i) => <QCard key={q.i} q={q} num={i + 1} picked={picks[i] === undefined ? -1 : picks[i]} />)}</div>
                 <div className="fn-actions">
-                    <Link className="fn-btn" to={`/fundamentals/quiz/${topic || 'all'}`}>Another quiz</Link>
+                    <button type="button" className="fn-btn" onClick={startOver}>A fresh set of questions</button>
                     <Link className="fn-btn fn-btn-line" to={back}>Back to {t ? t.name : 'Fundamentals'}</Link>
                 </div>
             </div></main>
@@ -454,6 +466,14 @@ function FundQuizPage({ topic }: { topic?: string }) {
     return <Shell>
         <main className="fn-main"><Head eyebrow="Fundamentals quiz" title={t ? t.name : 'Every topic'} sub={`Question ${cur + 1} of ${qs.length}. Pick an answer, read why, then move on.`} /><div className="fn-main-inner fn-narrow">
             <Bar pct={((cur + (answered ? 1 : 0)) / qs.length) * 100} />
+            {resumed && cur > 0 ? <p className="fn-tiny">Picking up where you left off, question {cur + 1}. Your answers are kept on this device.</p> : null}
+            {sure ? <div className="fn-next">
+                <p><strong>Start this set again?</strong> Every answer you have given in it is cleared, and a new set of questions is drawn.</p>
+                <div className="fn-actions">
+                    <button type="button" className="fn-btn fn-btn-sm fn-btn-danger-solid" onClick={startOver}>Yes, clear my answers</button>
+                    <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setSure(false)}>Keep them</button>
+                </div>
+            </div> : <div className="fn-actions"><button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setSure(true)}>Start over</button></div>}
             <QCard q={q} picked={picks[cur]} onPick={answer} />
             <div className="fn-pager">
                 <button type="button" className="fn-btn fn-btn-line fn-btn-sm" disabled={cur === 0} onClick={() => setCur(cur - 1)}>Previous</button>
@@ -1370,6 +1390,17 @@ function AttemptPage() {
                 </p>
                 {it.why ? <p className="fn-sheet-why">{it.why}</p> : null}
                 {it.arWhy ? <p className="fn-sheet-ar" dir="rtl" lang="ar">{it.arWhy}</p> : null}
+                {/* the reason for every option the question offered, right and wrong */}
+                <ul className="fn-sheet-reasons">
+                    {it.options.map((o, k) => {
+                        const reason = k === it.correct ? it.why : (it.wrongs[k] || '');
+                        if (!reason) return null;
+                        return <li key={k} className={k === it.correct ? 'is-right' : ''}>
+                            <span className="fn-sheet-letter">{letter(k)}</span>{reason}
+                            {it.arWrongs[k] ? <span className="fn-sheet-ar" dir="rtl" lang="ar"> {it.arWrongs[k]}</span> : null}
+                        </li>;
+                    })}
+                </ul>
             </li>)}
         </ol>
         <section className="fn-sheet-revise">

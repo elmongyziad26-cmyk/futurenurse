@@ -976,3 +976,6 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 /* Google's own banner sits above the page once it translates; the picker is the control. */
 .goog-te-banner-frame, .skiptranslate iframe { display: none !important; }
 body { top: 0 !important; }
+.fn-sheet-reasons { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.fn-sheet-reasons li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; font-size: 11.5px; line-height: 1.5; color: #3C4E64; }
+.fn-sheet-reasons li.is-right { color: #1E5B3A; }
