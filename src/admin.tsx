@@ -287,7 +287,8 @@ function StudentRecordView({ uid, onBack, onDeleted }: { uid: string; onBack: ()
             <ul className="fn-recent fn-record">
                 <li><span>Joined</span><span>{u ? fmtDate(u.createdAt) : ''}</span></li>
                 <li><span>Plan</span><span>{u && u.premium ? 'Premium' : 'Free'}</span></li>
-                <li><span>Invitation code used</span><span>{rec.code ? rec.code.code : 'none'}</span></li>
+                <li><span>Their invitation card</span><span className="fn-code">{u ? u.code : ''}</span></li>
+                <li><span>Premium code used</span><span>{rec.code ? rec.code.code : 'none'}</span></li>
                 <li><span>Last active</span><span>{lastActive ? fmtDate(lastActive) : 'never'}</span></li>
                 <li><span>Daily-question streak</span><span>not tracked by the app</span></li>
             </ul>
@@ -337,10 +338,10 @@ function StudentRecordView({ uid, onBack, onDeleted }: { uid: string; onBack: ()
             {!sure
                 ? <div className="fn-actions"><button type="button" className="fn-btn fn-btn-sm fn-btn-danger" onClick={() => { setSure(true); setTyped(''); setProblem(''); }}>Delete this student</button></div>
                 : <React.Fragment>
-                    <p className="fn-tools-count">Type <strong>{u ? u.email : 'the email'}</strong> to confirm.</p>
+                    <p className="fn-tools-count">Type their invitation code <strong className="fn-code">{u ? u.code : ''}</strong> to confirm.</p>
                     <div className="fn-actions">
-                        <input className="fn-input" type="text" value={typed} placeholder="Type the email to confirm" aria-label="Type the student email to confirm deletion" autoComplete="off" onChange={(e) => setTyped(e.target.value)} />
-                        <button type="button" className="fn-btn fn-btn-sm fn-btn-danger-solid" disabled={deleting || !u || typed.trim().toLowerCase() !== u.email.trim().toLowerCase()} onClick={remove}>{deleting ? 'Deleting...' : `Yes, delete ${u ? u.first : 'this student'} for good`}</button>
+                        <input className="fn-input" type="text" value={typed} placeholder="Type the invitation code" aria-label="Type the student invitation code to confirm deletion" autoComplete="off" onChange={(e) => setTyped(e.target.value)} />
+                        <button type="button" className="fn-btn fn-btn-sm fn-btn-danger-solid" disabled={deleting || !u || !u.code || typed.trim().toUpperCase() !== u.code.trim().toUpperCase()} onClick={remove}>{deleting ? 'Deleting...' : `Yes, delete ${u ? u.first : 'this student'} for good`}</button>
                         <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => { setSure(false); setTyped(''); setProblem(''); }}>Keep the account</button>
                     </div>
                 </React.Fragment>}
