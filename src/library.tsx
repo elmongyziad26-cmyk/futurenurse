@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useParams } from './files';
 import * as db from './db';
-import { publishedHandouts } from './handouts';
+import { HANDOUTS, isLive } from './handouts';
 import { Q, TOPICS } from './data';
 import { Head, Shell, fmtDate } from './common';
 import { usePremium, FREE_IDS } from './plans';
@@ -22,15 +22,15 @@ function DownloadButton({ f }: { f: db.Pdf }) {
 }
 
 export function FilesPage() {
-    /* the PDFs that ship with the site, each with the video it goes with; only the ones
-       whose video is already public are listed (see src/handouts.ts) */
-    const shipped: db.Pdf[] = publishedHandouts().map((h) => ({
+    /* the PDFs that ship with the site, all listed and downloadable now; the video link on a
+       row appears only once that video is public (see src/handouts.ts) */
+    const shipped: db.Pdf[] = HANDOUTS.map((h) => ({
         id: `handout-${h.id}`,
         title: h.title,
         desc: h.desc,
         subject: h.subject,
-        video: h.videoTitle,
-        videoUrl: h.videoUrl,
+        video: isLive(h) ? h.videoTitle : '',
+        videoUrl: isLive(h) ? h.videoUrl : '',
         path: `${import.meta.env.BASE_URL}files/${h.file}`,
         t: 0,
     }));
