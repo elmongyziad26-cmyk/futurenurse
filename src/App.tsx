@@ -2,6 +2,14 @@ import React from 'react';
 import { FileCard, Link, NavLink, Navigate, Route, Routes, useNavigate, useParams, useLocation } from './files';
 
 import founderPhoto from './photos/founder.png';
+import specFoundations from './specs/foundations.webp';
+import specAdult from './specs/adult.webp';
+import specFamily from './specs/family.webp';
+import specMental from './specs/mental.webp';
+import specOlder from './specs/older.webp';
+import specCritical from './specs/critical.webp';
+import specCommunity from './specs/community.webp';
+import specPractice from './specs/practice.webp';
 import detailPhoto from './photos/detail-bw.jpg';
 import { Q, TOPICS, topicAr, countBy, SPECS, BASE, QBYID } from './data';
 import type { BankQ } from './data';
@@ -1603,8 +1611,35 @@ function CertificatePage() {
 }
 
 /* ── specialties ────────────────────────────────────────── */
+/* One generated hero image per specialty, the same set: one object, one navy-to-teal ground,
+   one camera. A specialty added from the control room has no image yet, so its card keeps the
+   plain ground rather than borrowing someone else's picture. */
+const SPEC_IMG: Record<string, string> = {
+    foundations: specFoundations,
+    adult: specAdult,
+    family: specFamily,
+    mental: specMental,
+    older: specOlder,
+    critical: specCritical,
+    community: specCommunity,
+    practice: specPractice,
+};
+
 function SpecialtiesPage() {
     const premium = usePremium();
+    const [sel, setSel] = React.useState(0);
+    const rail = React.useRef<HTMLDivElement>(null);
+    const at = Math.min(sel, SPECS.length - 1);
+    const sp = SPECS[at];
+    const go = (n: number) => {
+        const i = Math.max(0, Math.min(SPECS.length - 1, n));
+        setSel(i);
+        const box = rail.current;
+        const card = box && box.children[i] as HTMLElement | undefined;
+        if (box && card) box.scrollTo({ left: card.offsetLeft - box.offsetLeft - 12, behavior: 'smooth' });
+    };
+    const total = sp.subjects.reduce((a, t) => a + countBy(t), 0);
+    const ids = Q.filter((q) => sp.subjects.indexOf(q.t) !== -1).map((q) => q.i);
     return <Shell>
         <main className="fn-main"><Head wide eyebrow="Specialties" title="Study by specialty" sub={premium ? 'Subjects grouped the way a nursing course groups them.' : 'Every specialty opens with premium.'} /><div className="fn-main-inner">
             {!premium ? <div className="fn-lockbar">
@@ -1612,24 +1647,37 @@ function SpecialtiesPage() {
                 <p>Specialties, their questions and their exams open with an invitation code.</p>
                 <Link className="fn-btn fn-btn-sm" to="/plan">Unlock</Link>
             </div> : null}
-            <div className="fn-grid">
-                {SPECS.map((sp) => {
-                    const total = sp.subjects.reduce((a, t) => a + countBy(t), 0);
-                    const ids = Q.filter((q) => sp.subjects.indexOf(q.t) !== -1).map((q) => q.i);
-                    return <div key={sp.id} className={`fn-subject fn-spec${premium ? '' : ' is-locked'}`}>
-                        <h3 className="fn-subject-name">{sp.name}</h3>
-                        <p className="fn-subject-ar" dir="rtl" lang="ar">{sp.ar}</p>
-                        <p className="fn-subject-meta">{sp.subjects.length} subject{sp.subjects.length === 1 ? '' : 's'} · {total} question{total === 1 ? '' : 's'}</p>
-                        {premium ? <React.Fragment>
-                            <ul className="fn-chips fn-spec-subs">
-                                {sp.subjects.map((t) => <li key={t}><Link to="/bank" onClick={() => { preset.subject = t; }}>{t} ({countBy(t)})</Link></li>)}
-                            </ul>
-                            <div className="fn-subject-actions">
-                                {total > 0 ? <Link className="fn-btn fn-btn-sm" to="/bank" onClick={() => { preset.ids = ids; preset.label = sp.name; }}>Practise all {total}</Link> : <span className="fn-tools-count">Questions are on the way.</span>}
-                            </div>
-                        </React.Fragment> : <p className="fn-lock-note"><span aria-hidden="true">🔒</span> Premium</p>}
-                    </div>;
-                })}
+            <div className="fn-rail-wrap">
+                <button type="button" className="fn-rail-nav" aria-label="Previous specialty" onClick={() => go(at - 1)} disabled={at === 0}>&#8249;</button>
+                <div className="fn-rail" ref={rail} role="list">
+                    {SPECS.map((x, i) => <article key={x.id} role="listitem" className={`fn-spec-card${i === at ? ' is-sel' : ''}${premium ? '' : ' is-locked'}`} onClick={() => go(i)}>
+                        <div className="fn-spec-shot" style={{ background: '#0d1b2a' }}>
+                            {SPEC_IMG[x.id] ? <img src={SPEC_IMG[x.id]} alt="" width={900} height={600} loading="lazy" decoding="async" /> : null}
+                        </div>
+                        <div className="fn-spec-body">
+                            <span className="fn-spec-kind">{x.kind || 'Specialty'}</span>
+                            <h3 className="fn-spec-title">{x.name}</h3>
+                            <p className="fn-spec-ar" dir="rtl" lang="ar">{x.ar}</p>
+                        </div>
+                    </article>)}
+                </div>
+                <button type="button" className="fn-rail-nav" aria-label="Next specialty" onClick={() => go(at + 1)} disabled={at === SPECS.length - 1}>&#8250;</button>
+            </div>
+            <div className="fn-spec-pick">
+                <span className="fn-spec-pill">{sp.name}</span>
+                <span className="fn-spec-pill-ar" dir="rtl" lang="ar">{sp.ar}</span>
+            </div>
+            <div className={`fn-subject fn-spec fn-spec-detail${premium ? '' : ' is-locked'}`}>
+                <p className="fn-spec-desc">{sp.desc}</p>
+                <p className="fn-subject-meta">{sp.subjects.length} subject{sp.subjects.length === 1 ? '' : 's'} &middot; {total} question{total === 1 ? '' : 's'}</p>
+                {premium ? <React.Fragment>
+                    <ul className="fn-chips fn-spec-subs">
+                        {sp.subjects.map((t) => <li key={t}><Link to="/bank" onClick={() => { preset.subject = t; }}>{t} ({countBy(t)})</Link></li>)}
+                    </ul>
+                    <div className="fn-subject-actions">
+                        {total > 0 ? <Link className="fn-btn fn-btn-sm" to="/bank" onClick={() => { preset.ids = ids; preset.label = sp.name; }}>Practise all {total}</Link> : <span className="fn-tools-count">Questions are on the way.</span>}
+                    </div>
+                </React.Fragment> : <p className="fn-lock-note"><span aria-hidden="true">&#128274;</span> Premium</p>}
             </div>
         </div></main>
     </Shell>;
