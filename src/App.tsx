@@ -945,6 +945,7 @@ function DailyPage() {
         if (sess.daily[quizKey(day, i)] !== undefined) return;
         sess.setDaily(quizKey(day, i), k);
         save([{ idx, ok: k === Q[idx].k }]);
+        db.saveDailyAnswer(day, i, Q[idx].i, k === Q[idx].k);
     };
     return <Shell>
         <main className="fn-main"><Head eyebrow="Daily quiz" title="Today's quiz" sub={`${idxs.length} questions, the same for everyone. ${nice}. A new quiz at midnight, Cairo time.`} /><div className="fn-main-inner fn-narrow">

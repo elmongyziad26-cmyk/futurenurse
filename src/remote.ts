@@ -550,3 +550,31 @@ export async function writeSetting(key: string, value: string): Promise<string |
         return null;
     } catch (e) { warn('writeSetting', e); return 'Could not save. Check the connection.'; }
 }
+
+/* ── the daily quiz and its board ────────────────────────
+   A daily answer is recorded separately from a bank answer: the leaderboard counts the
+   daily quiz only, so the two cannot share a row. One row per student, day and slot, so
+   answering the same slot twice cannot inflate the count. */
+export async function pushDailyAnswer(uid: string, day: string, slot: number, questionId: string, ok: boolean): Promise<void> {
+    try {
+        const { error } = await (await sb()).from('daily_answers').upsert(
+            { user_id: uid, day, slot, question_id: questionId, ok, answered_at: new Date().toISOString() },
+            { onConflict: 'user_id,day,slot' },
+        );
+        if (error) warn('pushDailyAnswer', error);
+    } catch (e) { warn('pushDailyAnswer', e); }
+}
+
+export type BoardRow = { id: string; name: string; answered: number; correct: number; pct: number; pos: number };
+
+/* The board is computed in the database, because a student cannot read another student's
+   answers. The function returns totals only, and only for students who answered at least
+   ten questions in the last seven days. */
+export async function leaderboardWeek(): Promise<BoardRow[] | null> {
+    try {
+        const { data, error } = await (await sb()).rpc('leaderboard_week');
+        if (error) { warn('leaderboardWeek', error); return null; }
+        return ((data || []) as { user_id: string; name: string; answered: number; correct: number; pct: number; pos: number }[])
+            .map((r) => ({ id: r.user_id, name: r.name, answered: r.answered, correct: r.correct, pct: r.pct, pos: r.pos }));
+    } catch (e) { warn('leaderboardWeek', e); return null; }
+}

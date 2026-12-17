@@ -436,3 +436,38 @@ export async function putSetting(key: string, value: string): Promise<string | n
     if (!REMOTE) return null;
     return remote.writeSetting(key, value);
 }
+
+/* ── the daily quiz ──────────────────────────────────────
+   Recorded on its own so the leaderboard can count the quiz and nothing else. The board
+   reads the database in remote mode and this browser in local mode. */
+export type DailyAnswer = { uid: string; day: string; slot: number; qid: string; ok: boolean; t: number };
+export const MIN_BOARD_ANSWERS = 10;
+export const dailyAnswers = () => read<DailyAnswer[]>('daily', []);
+export function saveDailyAnswer(day: string, slot: number, qid: string, ok: boolean) {
+    const uid = session() || 'guest';
+    const all = dailyAnswers().filter((d) => !(d.uid === uid && d.day === day && d.slot === slot));
+    all.push({ uid, day, slot, qid, ok, t: Date.now() });
+    write('daily', all.slice(-8000));
+    if (REMOTE && ACCOUNT_RE.test(uid)) void remote.pushDailyAnswer(uid, day, slot, qid, ok);
+}
+export type BoardRow = remote.BoardRow & { me: boolean };
+export async function leaderboardWeek(): Promise<BoardRow[]> {
+    const me = session();
+    if (REMOTE) {
+        const rows = await remote.leaderboardWeek();
+        if (rows) return rows.map((r) => ({ ...r, me: r.id === me }));
+    }
+    const week = Date.now() - 7 * 86400000;
+    const per: Record<string, { a: number; c: number }> = {};
+    dailyAnswers().filter((d) => d.t >= week).forEach((d) => {
+        per[d.uid] = per[d.uid] || { a: 0, c: 0 };
+        per[d.uid].a += 1;
+        if (d.ok) per[d.uid].c += 1;
+    });
+    return users().filter((u) => u.role === 'student').map((u) => {
+        const s = per[u.id] || { a: 0, c: 0 };
+        return { id: u.id, name: `${u.first} ${u.family}`, answered: s.a, correct: s.c, pct: s.a ? Math.round((s.c / s.a) * 100) : 0, pos: 0, me: u.id === me };
+    }).filter((r) => r.answered >= MIN_BOARD_ANSWERS)
+        .sort((a, b) => b.pct - a.pct || b.answered - a.answered || a.name.localeCompare(b.name))
+        .map((r, i) => ({ ...r, pos: i + 1 }));
+}
