@@ -7,6 +7,7 @@ import { Q, TOPICS, topicAr, countBy, SPECS, BASE, QBYID } from './data';
 import type { BankQ } from './data';
 import * as db from './db';
 import { ADMIN_ROLE } from './flags';
+import { NotifyCard } from './notify';
 import { Landing, PlanPage, PlanChip, UpgradePage, SubscriptionPage, PaymentHistoryPage, usePremium, FREE_IDS, FREE_COUNT, FREE_EXAM_SIZE, FREE_PER_SUBJECT } from './plans';
 import { FilesPage, FileViewPage, HandoutPage, LeaderboardPage } from './library';
 import { FQ, FCOUNT, FTOPICS, byTopic } from './fundamentals';
@@ -279,6 +280,7 @@ function Home() {
                     <Link className="fn-tile" to="/files">Files</Link>
                 </React.Fragment>}
             </div>
+            <NotifyCard />
             {note ? <Link className="fn-noteline" to="/daily">{note.title}</Link> : null}
             <div className="fn-founder-mini">
                 <img src={founderPhoto} alt="Ziad Elmongey, founder of Future Nurse" />

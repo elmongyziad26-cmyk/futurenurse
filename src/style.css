@@ -808,3 +808,28 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
     .fn-help-sheet { left: auto; right: 22px; bottom: 78px; width: 420px; border-radius: 16px; }
     .fn-help-btn { right: 22px; bottom: 22px; }
 }
+
+/* ── notifications on the home screen ────────────────────
+   One visible card with one button. Nothing here is a hidden setting, and a student who
+   said no keeps the same button with one quiet line under it. */
+.fn-note-card { margin: 18px 0 4px; padding: 16px; border: 1px solid var(--fn-soft); border-radius: 14px; background: #fff; }
+.fn-note-eyebrow { margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--fn-blue-2); }
+.fn-note-title { margin: 0 0 6px; font-size: 17px; line-height: 1.3; color: var(--fn-ink); }
+.fn-note-line { margin: 0; color: var(--fn-muted); font-size: 14px; line-height: 1.5; }
+.fn-note-actions { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+.fn-note-btn { padding: 11px 16px; border: 0; border-radius: 10px; background: var(--fn-blue); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.fn-note-btn-line { background: #fff; border: 1px solid var(--fn-soft); color: var(--fn-ink); }
+.fn-note-small { margin: 10px 0 0; color: var(--fn-muted); font-size: 12.5px; line-height: 1.45; }
+.fn-steps { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.fn-steps li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; font-size: 14.5px; line-height: 1.5; }
+.fn-steps li > span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--fn-blue-wash); color: var(--fn-blue-2); font-size: 12.5px; font-weight: 700; }
+.fn-steps li p { margin: 0; }
+
+/* the founder's send panel */
+.fn-nudge { max-width: 560px; }
+.fn-field { display: grid; gap: 6px; margin: 12px 0; font-size: 13px; font-weight: 600; color: var(--fn-ink); }
+.fn-nudge-preview { display: grid; grid-template-columns: 38px 1fr; gap: 10px; align-items: start; margin: 8px 0 4px; padding: 12px 14px; border-radius: 12px; background: var(--fn-soft); }
+.fn-nudge-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; background: var(--fn-navy); color: var(--fn-on-navy); font-size: 12px; font-weight: 700; }
+.fn-nudge-app { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--fn-muted); }
+.fn-nudge-t { margin: 1px 0 2px; font-size: 14px; font-weight: 700; color: var(--fn-ink); }
+.fn-nudge-b { margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--fn-ink); }

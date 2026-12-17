@@ -174,7 +174,8 @@ function Shell({ children }: { children: React.ReactNode }) {
             </div>
         </header>
         {children}
-        <HelpDock />
+        {/* The student help sheet belongs to the site students use. The founder build leaves it out. */}
+        {__ADMIN__ ? null : <HelpDock />}
         <SiteFooter />
     </React.Fragment>;
 }

@@ -5,6 +5,7 @@ import { Q, TOPICS, countBy, SPECS, BASE, QBYID } from './data';
 import { FQ } from './fundamentals';
 import { useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay } from './common';
 import { ADMIN_ROLE } from './flags';
+import { NudgePanel } from './notify';
 import * as remote from './remote';
 import { seedFundamentalsIfEmpty } from './seed';
 
@@ -47,8 +48,8 @@ function AdminLogin() {
     </React.Fragment>;
 }
 
-type Tab = 'overview' | 'students' | 'questions' | 'specialties' | 'notes' | 'videos' | 'files';
-const TABS: [Tab, string][] = [['overview', 'Overview'], ['students', 'Students'], ['questions', 'Questions'], ['specialties', 'Specialties'], ['notes', 'Announcements'], ['videos', 'Videos'], ['files', 'Files']];
+type Tab = 'overview' | 'students' | 'questions' | 'specialties' | 'notes' | 'videos' | 'files' | 'nudges';
+const TABS: [Tab, string][] = [['overview', 'Overview'], ['students', 'Students'], ['questions', 'Questions'], ['specialties', 'Specialties'], ['notes', 'Announcements'], ['videos', 'Videos'], ['files', 'Files'], ['nudges', 'Notifications']];
 
 const TAB_KEY = 'fn.adminTab';
 function AdminPage() {
@@ -73,6 +74,7 @@ function AdminPage() {
             {tab === 'notes' ? <AdminNotes onChange={again} /> : null}
             {tab === 'videos' ? <AdminVideos onChange={again} /> : null}
             {tab === 'files' ? <AdminFiles onChange={again} /> : null}
+            {tab === 'nudges' ? <NudgePanel /> : null}
             <div className="fn-actions"><button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => auth.logout()}>Sign out of admin</button></div>
         </div></main>
     </Shell>;
