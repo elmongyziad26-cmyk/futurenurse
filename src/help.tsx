@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from './files';
-import { PAY, CONTACT, TIER_FREE, TIER_PREMIUM } from './offer';
+import { CONTACT, TIER_FREE, TIER_PREMIUM } from './offer';
 
 /* ── the help assistant ─────────────────────────────────
    Fixed answers, written here, so it costs nothing to run and cannot say a number that is
@@ -24,9 +24,9 @@ const ANSWERS: Help[] = [
         id: 'pay',
         q: 'Where do I send the money?',
         a: <React.Fragment>
-            <p>Inside Egypt, in pounds: Vodafone Cash on <strong>{PAY.wallet}</strong>, or InstaPay to <strong>{PAY.instapay}</strong>. That is {PAY.egp.month} EGP a month or {PAY.egp.year} EGP a year.</p>
-            <p>From outside Egypt, in dollars: PayPal on <strong>{PAY.paypal.replace('https://', '')}</strong>, at {PAY.usd.month} USD a month or {PAY.usd.year} USD a year.</p>
-            <p>The numbers stay hidden on the <Link className="fn-help-link" to="/plan">plans page</Link> until you tap the method you want, and each one has a copy button.</p>
+            <p>Nothing is paid from this screen. Open the <Link className="fn-help-link" to="/plan">plans page</Link> and tap the method you want: Vodafone Cash, InstaPay, or PayPal for anyone outside Egypt.</p>
+            <p>The row opens and shows where the money goes, with a copy button beside it. Pay the price written on that row, then send the receipt.</p>
+            <p>Inside Egypt the two local methods take Egyptian pounds; PayPal takes dollars. The row for each method shows its own price in its own currency.</p>
         </React.Fragment>,
     },
     {
@@ -59,7 +59,7 @@ const ANSWERS: Help[] = [
         id: 'code',
         q: 'Where do I get an invitation code?',
         a: <React.Fragment>
-            <p>The founder makes the codes. Ask him on <a className="fn-help-link" href={CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp {CONTACT.local}</a> and he sends you one.</p>
+            <p>The founder makes the codes. <a className="fn-help-link" href={CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">Message him on WhatsApp</a> and he sends you one.</p>
             <p>Type it on the <Link className="fn-help-link" to="/plan">plans page</Link> under “Unlock with a code”.</p>
         </React.Fragment>,
     },
@@ -67,8 +67,8 @@ const ANSWERS: Help[] = [
         id: 'founder',
         q: 'How do I reach the founder?',
         a: <React.Fragment>
-            <p>WhatsApp or call <strong>{CONTACT.local}</strong>.</p>
-            <p>Every account and number is also on the <Link className="fn-help-link" to="/contact">contact page</Link>.</p>
+            <p>Message him on <a className="fn-help-link" href={CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>, or call from the <Link className="fn-help-link" to="/contact">contact page</Link>.</p>
+            <p>He answers questions about an account, a payment or a code.</p>
         </React.Fragment>,
     },
 ];
@@ -103,7 +103,7 @@ export function HelpDock({ startWith = '' }: { startWith?: string }) {
                         {pick === h.id ? <div className="fn-help-a">{h.a}</div> : null}
                     </li>)}
                 </ul>
-                <p className="fn-help-fall">Not answered here? Ask the founder on <a className="fn-help-link" href={CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp {CONTACT.local}</a>. He is the only one who can change an account by hand.</p>
+                <p className="fn-help-fall">Not answered here? <a className="fn-help-link" href={CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">Ask the founder on WhatsApp</a>. He is the only one who can change an account by hand.</p>
             </section>
         </React.Fragment>}
     </React.Fragment>;
