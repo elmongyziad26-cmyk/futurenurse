@@ -612,7 +612,12 @@ function Subjects() {
 const PAGE = 10;
 
 function BankPage() {
-    const [topic, setTopic] = React.useState(preset.subject);
+    /* The topic the student picked last time is remembered, so a weak topic is one tap away
+       the next time they open the bank. */
+    const [topic, setTopic] = React.useState(() => {
+        if (preset.subject !== 'all') return preset.subject;
+        try { const saved = window.localStorage.getItem('fn.bank.topic'); return saved && (saved === 'all' || TOPICS.some((t) => t.n === saved)) ? saved : 'all'; } catch (_e) { return 'all'; }
+    });
     const [level, setLevel] = React.useState('all');
     const [text, setText] = React.useState('');
     const [only, setOnly] = React.useState<{ ids: string[]; label: string } | null>(preset.ids ? { ids: preset.ids, label: preset.label } : null);
@@ -647,7 +652,7 @@ function BankPage() {
             if (topic !== 'all' && q.t !== topic) return false;
             if (level !== 'all' && q.l !== level) return false;
             if (!term) return true;
-            return [q.s, q.o.join(' '), q.t, q.as, q.ao.join(' ')].join(' ').toLowerCase().indexOf(term) !== -1;
+            return [q.s, q.o.join(' '), q.t, q.as, q.ao.join(' '), q.r, (q.n || []).join(' '), q.ar, (q.an || []).join(' ')].join(' ').toLowerCase().indexOf(term) !== -1;
         });
     }, [topic, level, text, only, premium]);
 
@@ -667,12 +672,14 @@ function BankPage() {
             </div> : null}
             {only ? <div className="fn-next fn-only"><p>Showing the questions that use <strong>{only.label}</strong>.</p><button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => upd(() => setOnly(null))}>Show all questions</button></div> : null}
             <div className="fn-tools" ref={topRef}>
-                <input className="fn-input" type="search" placeholder="Search questions, e.g. digoxin" value={text} onChange={(e) => upd(() => setText(e.target.value))} aria-label="Search" />
+                <input className="fn-input" type="search" placeholder="Search a question, a word, or a topic" value={text} onChange={(e) => upd(() => setText(e.target.value))} aria-label="Search" />
+                <p className="fn-tools-count">It looks inside the questions, the answers and the explanations, in English and Arabic.</p>
+                <div className="fn-topics" role="group" aria-label="Topic">
+                    <button type="button" className={`fn-topic${topic === 'all' ? ' is-on' : ''}`} onClick={() => upd(() => { setTopic('all'); try { window.localStorage.setItem('fn.bank.topic', 'all'); } catch (_e) { /* private mode */ } })}>All {premium ? Q.length : FREE_COUNT}</button>
+                    {TOPICS.map((t) => <button key={t.n} type="button" className={`fn-topic${topic === t.n ? ' is-on' : ''}`} onClick={() => upd(() => { setTopic(t.n); try { window.localStorage.setItem('fn.bank.topic', t.n); } catch (_e) { /* private mode */ } })}>{t.n} {premium ? countBy(t.n) : Math.min(FREE_PER_SUBJECT, countBy(t.n))}</button>)}
+                </div>
+                <p className="fn-tools-count">The topic you pick stays picked until you change it.</p>
                 <div className="fn-tools-row">
-                    <select className="fn-select" value={topic} onChange={(e) => upd(() => setTopic(e.target.value))} aria-label="Subject">
-                        <option value="all">All subjects ({premium ? Q.length : FREE_COUNT})</option>
-                        {TOPICS.map((t) => <option key={t.n} value={t.n}>{t.n} ({premium ? countBy(t.n) : Math.min(FREE_PER_SUBJECT, countBy(t.n))})</option>)}
-                    </select>
                     <select className="fn-select fn-select-sm" value={level} onChange={(e) => upd(() => setLevel(e.target.value))} aria-label="Difficulty">
                         <option value="all">All levels</option>
                         {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_NAME[l]}</option>)}

@@ -979,3 +979,8 @@ body { top: 0 !important; }
 .fn-sheet-reasons { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
 .fn-sheet-reasons li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; font-size: 11.5px; line-height: 1.5; color: #3C4E64; }
 .fn-sheet-reasons li.is-right { color: #1E5B3A; }
+/* ── the topic chips on the question bank ── */
+.fn-topics { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
+.fn-topics::-webkit-scrollbar { display: none; }
+.fn-topic { flex: none; padding: 8px 13px; border: 1px solid var(--fn-soft); border-radius: 999px; background: var(--fn-white); color: var(--fn-body); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.fn-topic.is-on { background: var(--fn-navy); border-color: var(--fn-navy); color: var(--fn-white); font-weight: 600; }
