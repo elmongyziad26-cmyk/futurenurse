@@ -1336,7 +1336,9 @@ function Gate({ children }: { children: React.ReactNode }) {
     const { user, recovery, linkProblem } = useAuth();
     const loc = useLocation();
     if (recovery || linkProblem) return <SetPasswordPage />;
-    if (!__ADMIN__ && !user && loc.pathname.indexOf('/files') !== 0) return <Landing />;
+    /* a visitor can open the files page and the contact page without an account */
+    const open = loc.pathname.indexOf('/files') === 0 || loc.pathname.indexOf('/contact') === 0;
+    if (!__ADMIN__ && !user && !open) return <Landing />;
     return <React.Fragment>{children}</React.Fragment>;
 }
 
