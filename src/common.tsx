@@ -164,10 +164,19 @@ function Shell({ children }: { children: React.ReactNode }) {
             <div className="fn-foot-inner">
                 <p className="fn-foot-brand">Future Nurse</p>
                 <p className="fn-foot-line fn-foot-line-sm">Questions with Arabic explanations.</p>
+                {__ADMIN__ ? null : <ul className="fn-foot-links">
+                    {SOCIAL.map((s) => <li key={s.label}><a className="fn-foot-link" href={s.href} target="_blank" rel="noopener noreferrer">{s.label}</a></li>)}
+                </ul>}
             </div>
         </footer>
     </React.Fragment>;
 }
+
+/* Where to follow the site. The public build shows these in the footer; the founder build
+   does not. Adding the YouTube channel later is one more line here. */
+const SOCIAL: { label: string; href: string }[] = [
+    { label: 'Facebook', href: 'https://www.facebook.com/share/14y4Po8FxGA/' },
+];
 
 const PAGE_NAME: Record<string, string> = { '/': 'Home', '/fundamentals': 'Fundamentals', '/bank': 'Questions', '/flashcards': 'Flashcards', '/dictionary': 'Dictionary', '/daily': 'Daily question', '/exam': 'Exam', '/saved': 'Saved', '/profile': 'Profile', '/subjects': 'Subjects', '/progress': 'Progress', '/specialties': 'Specialties', '/videos': 'Videos', '/account': 'My account', '/register': 'Register', '/login': 'Sign in', '/admin': 'Control room' };
 const fmtDate = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

@@ -208,6 +208,9 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-foot-label { margin: 0 0 2px; color: var(--fn-on-navy-3); font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .fn-foot-line { margin: 0; font-size: 13.5px; }
 .fn-foot-link { color: var(--fn-on-navy-2); font-size: 13.5px; }
+.fn-foot-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.fn-foot-links a { text-decoration: none; }
+.fn-foot-links a:hover, .fn-foot-links a:focus-visible { text-decoration: underline; }
 
 @media (min-width: 860px) {
     .fn-bar-inner { padding: 14px 32px 0; flex-wrap: nowrap; }
