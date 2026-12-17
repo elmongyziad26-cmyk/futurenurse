@@ -24,6 +24,17 @@ git clone --depth 1 --branch gh-pages "$REMOTE" "$work/pages"
 rm -rf "$work/pages/demo" "$work/pages/$SECRET"
 cp -r dist-demo "$work/pages/demo"
 cp -r dist-owner "$work/pages/$SECRET"
+# a new service-worker version on every deploy, so no browser keeps an old copy of the app
+BUILD_STAMP="$(date -u +%Y%m%d%H%M%S)"
+python3 - "$work/pages/demo/sw.js" "$work/pages/$SECRET/sw.js" "$BUILD_STAMP" <<'PYEOF'
+import sys
+for path in sys.argv[1:3]:
+    try:
+        s = open(path).read().replace('__FN_BUILD__', sys.argv[3])
+        open(path, 'w').write(s)
+    except FileNotFoundError:
+        pass
+PYEOF
 # one 404 page at the site root turns any in-app address typed without its # part
 # into the matching screen, for the live site and for /demo alike
 cp public/404.html "$work/pages/404.html"
