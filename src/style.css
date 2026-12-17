@@ -212,7 +212,7 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-foot-contact { margin: 14px 0 0; }
 .fn-foot-contact a { text-decoration: none; }
 .fn-foot-contact a:hover, .fn-foot-contact a:focus-visible { text-decoration: underline; }
-.fn-foot-donate li { white-space: nowrap; }
+.fn-foot-donate li { white-space: nowrap; flex: none; }
 /* contact screen: one plain line per account */
 .fn-contact { border-top: 1px solid rgba(23, 43, 67, 0.1); }
 .fn-contact li { border-bottom: 1px solid rgba(23, 43, 67, 0.1); }
