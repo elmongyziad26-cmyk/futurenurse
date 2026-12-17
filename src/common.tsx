@@ -60,8 +60,8 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
             let u: db.User;
             try { u = await db.createUser(first.trim(), family.trim(), email, pw, 'student'); }
             catch (e) { return (e as Error).message; }
-            const guest = db.progress('guest');
-            if (Object.keys(guest.m).length || guest.e.length) db.saveProgress(u.id, guest);
+            /* A new account starts empty. Whatever was practised in this browser without
+               an account stays there for that visit and never follows anyone into an account. */
             db.setSession(u.id);
             if (db.REMOTE) { await db.hydrate(u.id, false); await loadFundamentals(); }
             refresh(); return null;

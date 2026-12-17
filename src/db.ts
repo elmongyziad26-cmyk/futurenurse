@@ -273,10 +273,15 @@ export const progress = (uid: string) => read<Prog>(`progress.${uid}`, { m: {}, 
 /* The fundamentals bank uses numeric ids ("1"…"500"); the premium bank uses q012 style ids.
    That is how a saved answer is filed under the right bank in the database. */
 const bankOf = (id: string): 'fundamentals' | 'premium' => (/^\d+$/.test(id) ? 'fundamentals' : 'premium');
+/* A saved answer belongs to the account that is signed in, never to the device. Practice
+   done without an account stays in this browser for that visit and is never sent
+   anywhere, and nothing done without an account can reach a later one: the push below
+   only runs for the id of the account in the current session. */
+const ACCOUNT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function saveProgress(uid: string, p: Prog) {
     const prev = progress(uid);
     write(`progress.${uid}`, p);
-    if (!REMOTE) return;
+    if (!REMOTE || !ACCOUNT_RE.test(uid) || session() !== uid) return;
     Object.keys(p.m).forEach((id) => {
         if (prev.m[id] !== p.m[id]) void remote.pushAnswer(uid, bankOf(id), id, p.m[id] === '1');
     });
