@@ -185,16 +185,19 @@ export type AllProgress = {
     answers: { userId: string; correct: boolean; at: number }[];
     exams: { userId: string; takenAt: number; correct: number; questions: number }[];
     visits: { userId: string; at: number }[];
+    /* people who looked without signing in: the visits table records them with no user id */
+    anonymous: number;
 };
 
 export async function allProgress(): Promise<AllProgress> {
-    const empty: AllProgress = { answers: [], exams: [], visits: [] };
+    const empty: AllProgress = { answers: [], exams: [], visits: [], anonymous: 0 };
     try {
         const client = await sb();
-        const [a, e, v] = await Promise.all([
+        const [a, e, v, anon] = await Promise.all([
             client.from('answers').select('user_id,correct,answered_at'),
             client.from('exams').select('user_id,taken_at,correct,questions'),
             client.from('visits').select('user_id,at').not('user_id', 'is', null),
+            client.from('visits').select('visitor').is('user_id', null),
         ]);
         if (a.error) warn('allProgress answers', a.error);
         if (e.error) warn('allProgress exams', e.error);
@@ -203,6 +206,7 @@ export async function allProgress(): Promise<AllProgress> {
             answers: (a.data || []).map((r: { user_id: string; correct: boolean; answered_at: string }) => ({ userId: r.user_id, correct: r.correct, at: Date.parse(r.answered_at) })),
             exams: (e.data || []).map((r: { user_id: string; taken_at: string; correct: number; questions: number }) => ({ userId: r.user_id, takenAt: Date.parse(r.taken_at), correct: r.correct, questions: r.questions })),
             visits: (v.data || []).map((r: { user_id: string; at: string }) => ({ userId: r.user_id, at: Date.parse(r.at) })),
+            anonymous: new Set((anon.data || []).map((r: { visitor: string }) => r.visitor)).size,
         };
     } catch (err) { warn('allProgress', err); return empty; }
 }

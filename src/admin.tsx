@@ -313,6 +313,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
     const [text, setText] = React.useState(''); const [open, setOpen] = React.useState<string | null>(null);
     const [confirm, setConfirm] = React.useState('');
     const [record, setRecord] = React.useState<string | null>(null);
+    const [who, setWho] = React.useState<'all' | 'free' | 'premium'>('all');
     const real = useAllProgress();
     /* The premium flag and the code list are read again when this tab opens: a student can
        redeem a code from their own phone after the founder signed in, and a stale copy here
@@ -339,7 +340,8 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
     }, []);
     const us = db.users().filter((u) => u.role === 'student').sort((a, b) => b.createdAt - a.createdAt);
     const term = text.trim().toLowerCase();
-    const list = us.filter((u) => !term || `${u.first} ${u.family} ${u.email}`.toLowerCase().indexOf(term) !== -1);
+    const searched = us.filter((u) => !term || `${u.first} ${u.family} ${u.email}`.toLowerCase().indexOf(term) !== -1);
+    const shown = searched.filter((u) => (who === 'all' ? true : who === 'premium' ? u.premium : !u.premium));
     const [codes, setCodes] = React.useState(db.codes());
     const [made, setMade] = React.useState('');
     const [busy, setBusy] = React.useState(false);
@@ -404,10 +406,27 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
             </li>)}</ul> : null}
             <p className="fn-tools-count">{db.REMOTE ? 'The code is saved in the database, so the student can redeem it on their own phone.' : 'In this demo a code only works in the same browser it was made in. The database makes codes work on any phone.'}</p>
         </div>
-        <div className="fn-tools"><input className="fn-input" type="search" placeholder="Search students by name or email" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search students" /><p className="fn-tools-count">{list.length} student{list.length === 1 ? '' : 's'}</p></div>
-        {list.length === 0 ? <div className="fn-empty"><p>No students yet. They appear here as soon as someone registers on the site.</p></div> : null}
+        {/* everyone who has an account, and the people who looked without making one */}
+        {(() => {
+            const all = db.users().filter((u) => u.role === 'student' && !u.demo);
+            const prem = all.filter((u) => u.premium).length;
+            const freeN = all.length - prem;
+            return <React.Fragment>
+                <ul className="fn-recent fn-record">
+                    <li><span>Accounts</span><span>{all.length}</span></li>
+                    <li><span>Free</span><span>{freeN}</span></li>
+                    <li><span>Premium</span><span>{prem}</span></li>
+                    <li><span>Visited without an account</span><span>{real.ready ? `${real.data ? real.data.anonymous : 0} different visitors` : 'reading...'}</span></li>
+                </ul>
+                <div className="fn-tabs fn-who" role="tablist">
+                    {([['all', 'All'], ['free', 'Free'], ['premium', 'Premium']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={who === k} className={who === k ? 'is-on' : ''} onClick={() => setWho(k)}>{l}{k === 'all' ? ` (${all.length})` : k === 'free' ? ` (${freeN})` : ` (${prem})`}</button>)}
+                </div>
+            </React.Fragment>;
+        })()}
+        <div className="fn-tools"><input className="fn-input" type="search" placeholder="Search students by name or email" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search students" /><p className="fn-tools-count">{shown.length} student{shown.length === 1 ? '' : 's'}</p></div>
+        {shown.length === 0 ? <div className="fn-empty"><p>{us.length === 0 ? 'No students yet. They appear here as soon as someone registers on the site.' : 'No student matches that.'}</p></div> : null}
         <div className="fn-grid">
-            {list.map((u) => {
+            {shown.map((u) => {
                 const st = studentStats(u.id);
                 const live = real.per[u.id] || { answered: 0, right: 0, exams: 0, last: 0 };
                 const liveAcc = live.answered ? Math.round((live.right / live.answered) * 100) : 0;

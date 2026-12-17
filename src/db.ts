@@ -175,7 +175,7 @@ export function patchUser(id: string, patch: Partial<User>) {
    browser-only build has only this browser, so it answers empty. */
 export async function allProgress() {
     if (REMOTE) return remote.allProgress();
-    return { answers: [], exams: [], visits: [] } as Awaited<ReturnType<typeof remote.allProgress>>;
+    return { answers: [], exams: [], visits: [], anonymous: 0 } as Awaited<ReturnType<typeof remote.allProgress>>;
 }
 
 /* One student's record, for the founder's control room. The database path reads it live;
