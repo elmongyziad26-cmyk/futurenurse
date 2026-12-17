@@ -344,6 +344,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
     const [made, setMade] = React.useState('');
     const [busy, setBusy] = React.useState(false);
     const [revoking, setRevoking] = React.useState('');
+    const [confirmCode, setConfirmCode] = React.useState('');
     const [msg, setMsg] = React.useState('');
     /* The code has to live in the database, or a student on another phone cannot redeem it:
        the database is what their account checks. Only the browser-only build keeps it local. */
@@ -383,9 +384,21 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                         ? <button type="button" className="fn-linkbtn" onClick={() => setRecord(c.usedBy!)}>{(() => { const w = db.users().find((x) => x.id === c.usedBy); return w ? `${w.first} ${w.family} · ${w.email}` : c.usedBy; })()}</button>
                         : <span>{c.revoked ? 'revoked' : 'not used'}</span>}
                     {c.usedBy ? <span className="fn-tools-count">used {fmtDate(c.usedAt || 0)}</span> : null}
-                    {c.usedBy ? <span className="fn-tools-count">A used code cannot be revoked.</span>
-                        : c.revoked ? null
-                            : <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={revoking === c.code} onClick={async () => { setRevoking(c.code); const done = await db.revokeCode(c.code); setRevoking(''); if (!done) setMsg('That code could not be revoked. Try again.'); else setCodes(db.codes()); }}>{revoking === c.code ? 'Revoking...' : 'Revoke'}</button>}
+                    {c.revoked ? <span className="fn-tools-count">revoked</span>
+                        : confirmCode === c.code
+                            ? <React.Fragment>
+                                <span className="fn-tools-count">Revoke {c.code}{c.usedBy ? ` and remove premium from ${(() => { const w = db.users().find((x) => x.id === c.usedBy); return w ? `${w.first} ${w.family}` : 'that student'; })()}` : ''}?{c.usedBy ? ' Their progress stays.' : ''}</span>
+                                <button type="button" className="fn-btn fn-btn-sm" disabled={revoking === c.code} onClick={async () => {
+                                    setRevoking(c.code);
+                                    const done = await db.revokeCode(c.code);
+                                    /* a used code also took the premium away from the student who redeemed it */
+                                    if (done && c.usedBy) { db.patchUser(c.usedBy, { premium: false }); const fresh = db.REMOTE ? await remote.pullProfiles() : []; if (fresh.length) { const mine = db.users(); const merged = fresh.map((u) => { const old = mine.find((x) => x.id === u.id); return old && !u.email ? { ...u, email: old.email } : u; }); mine.forEach((u) => { if (!merged.some((m) => m.id === u.id)) merged.push(u); }); db.saveUsers(merged); } }
+                                    setRevoking(''); setConfirmCode('');
+                                    if (!done) setMsg('That code could not be revoked. Try again.'); else { setCodes(db.codes()); onChange(); }
+                                }}>{revoking === c.code ? 'Revoking...' : 'Yes, revoke it'}</button>
+                                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setConfirmCode('')}>Keep it</button>
+                            </React.Fragment>
+                            : <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setConfirmCode(c.code)}>Revoke</button>}
                     <CopyButton text={c.code} />
                 </span>
             </li>)}</ul> : null}
@@ -408,8 +421,17 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                     <div className="fn-subject-actions">
                         {u.premium ? (confirm === u.id
                             ? <React.Fragment>
-                                <span className="fn-tools-count">Remove premium from {u.first}? Their progress stays.</span>
-                                <button type="button" className="fn-btn fn-btn-sm" onClick={() => { setConfirm(''); db.patchUser(u.id, { premium: false }); onChange(); }}>Yes, remove it</button>
+                                <span className="fn-tools-count">Remove premium from {u.first}?{(() => { const c = codes.find((x) => x.usedBy === u.id); return c ? ` The code ${c.code} that gave it to them is revoked too.` : ''; })()} Their progress stays.</span>
+                                <button type="button" className="fn-btn fn-btn-sm" onClick={async () => {
+                                    setConfirm('');
+                                    db.patchUser(u.id, { premium: false });
+                                    /* the other direction of the same rule: the code that gave this
+                                       premium is marked dead, so it never reads "used" for a student
+                                       who no longer has premium */
+                                    const mine = codes.find((x) => x.usedBy === u.id && !x.revoked);
+                                    if (mine) { await db.revokeCode(mine.code); setCodes(db.codes()); }
+                                    onChange();
+                                }}>Yes, remove it</button>
                                 <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setConfirm('')}>Keep premium</button>
                             </React.Fragment>
                             : <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setConfirm(u.id)}>Remove premium</button>)
