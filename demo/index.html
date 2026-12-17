@@ -17,10 +17,33 @@
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:image" content="https://elmongyziad26-cmyk.github.io/futurenurse/og.png" />
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <script type="module" crossorigin src="/futurenurse/demo/assets/index-DvG7DNIE.js"></script>
+  <script type="module" crossorigin src="/futurenurse/demo/assets/index-xC88UZ8Q.js"></script>
   <link rel="stylesheet" crossorigin href="/futurenurse/demo/assets/index-_pW3EC7z.css">
 </head>
 <body>
 <div id="root"></div>
+<!-- the loading screen: plain HTML and CSS, so a slow connection shows work happening
+     instead of a white page. The app replaces it on first paint; on a fast connection
+     it is visible for a few frames at most. -->
+<div id="fn-boot" aria-hidden="true">
+    <div class="fn-boot-in">
+        <p class="fn-boot-brand">Future Nurse</p>
+        <p class="fn-boot-sub">Nursing exam prep</p>
+        <div class="fn-boot-bar"><span></span></div>
+        <p class="fn-boot-note">Loading your questions…</p>
+    </div>
+</div>
+<style>
+    #fn-boot { position: fixed; inset: 0; display: grid; place-items: center; background: #172B43; color: #FFFFFF; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; z-index: 9999; }
+    #fn-boot.is-done { display: none; }
+    .fn-boot-in { text-align: center; padding: 0 24px; }
+    .fn-boot-brand { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+    .fn-boot-sub { margin: 4px 0 22px; font-size: 13.5px; color: #A9BCD0; }
+    .fn-boot-bar { width: 168px; height: 4px; margin: 0 auto 14px; border-radius: 999px; background: rgba(255,255,255,.18); overflow: hidden; }
+    .fn-boot-bar span { display: block; width: 40%; height: 100%; border-radius: 999px; background: #FFFFFF; animation: fn-boot-slide 1.1s ease-in-out infinite; }
+    .fn-boot-note { margin: 0; font-size: 12.5px; color: #8FA6BC; }
+    @keyframes fn-boot-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+    @media (prefers-reduced-motion: reduce) { .fn-boot-bar span { animation: none; width: 100%; } }
+</style>
 </body>
 </html>
