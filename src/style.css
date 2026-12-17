@@ -748,7 +748,7 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 /* ── paying by hand: the two addresses, three steps, the WhatsApp button ─────── */
 .fn-pay { margin: 26px 0 0; padding: 22px 20px; border: 1px solid rgba(232, 181, 75, 0.32); border-radius: 16px; background: rgba(8, 20, 34, 0.35); }
 .fn-pay-ways { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
-.fn-pay-ways li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 11px 13px; border-radius: 10px; background: rgba(247, 246, 242, 0.06); }
+.fn-pay-ways li { border-radius: 10px; background: rgba(247, 246, 242, 0.06); }
 .fn-pay-way { font-size: 13px; color: rgba(247, 246, 242, 0.66); }
 .fn-pay-value { font-size: 15px; font-weight: 700; letter-spacing: .02em; color: var(--plan-ink); }
 .fn-pay-copy { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(232, 181, 75, 0.5); background: transparent; color: var(--plan-gold); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -770,8 +770,11 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-pay-price { font-size: 12.5px; color: rgba(247, 246, 242, 0.66); text-align: right; }
 .fn-pay-chev { font-size: 18px; line-height: 1; color: var(--plan-gold); text-align: center; }
 .fn-pay-body { padding: 0 14px 14px; display: grid; gap: 10px; }
-.fn-pay-addr { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 11px 13px; border-radius: 10px; background: rgba(247, 246, 242, 0.07); }
+.fn-pay-body > * { min-width: 0; }
+.fn-pay-addr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 11px 13px; border-radius: 10px; background: rgba(247, 246, 242, 0.07); }
+.fn-pay-addr .fn-pay-value { overflow-wrap: anywhere; }
 .fn-pay-hint { margin: 0; font-size: 12.5px; line-height: 1.5; color: rgba(247, 246, 242, 0.62); }
-.fn-pay-receipt { display: grid; gap: 8px; }
+.fn-pay-receipt { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.fn-pay-receipt .fn-plan-btn { white-space: normal; text-align: center; }
 @media (min-width: 560px) { .fn-pay-receipt { grid-template-columns: 1fr 1fr; } .fn-pay-receipt .fn-plan-btn { margin-top: 0; } }
 .fn-plan-local { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: rgba(247, 246, 242, 0.62); }
