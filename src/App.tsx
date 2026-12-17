@@ -1640,6 +1640,27 @@ function SpecialtiesPage() {
         /* scrollIntoView follows the page's own direction, so this centres the card in Arabic too */
         if (card) card.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
     };
+    /* a swipe is a choice too: whichever card settles in the middle is the selected one,
+       so the name, the Arabic and the pill always describe the card you are looking at.
+       Geometry, not scrollLeft, because Arabic scrolls the other way. */
+    React.useEffect(() => {
+        const box = rail.current;
+        if (!box) return;
+        let timer = 0;
+        const settle = () => {
+            const mid = box.getBoundingClientRect().left + box.clientWidth / 2;
+            let best = 0, bestGap = Infinity;
+            Array.from(box.children).forEach((el, i) => {
+                const r = (el as HTMLElement).getBoundingClientRect();
+                const gap = Math.abs(r.left + r.width / 2 - mid);
+                if (gap < bestGap) { bestGap = gap; best = i; }
+            });
+            setSel(best);
+        };
+        const onScroll = () => { window.clearTimeout(timer); timer = window.setTimeout(settle, 120); };
+        box.addEventListener('scroll', onScroll, { passive: true });
+        return () => { window.clearTimeout(timer); box.removeEventListener('scroll', onScroll); };
+    }, []);
     const total = sp.subjects.reduce((a, t) => a + countBy(t), 0);
     const ids = Q.filter((q) => sp.subjects.indexOf(q.t) !== -1).map((q) => q.i);
     return <Shell>
