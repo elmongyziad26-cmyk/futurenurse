@@ -1403,10 +1403,17 @@ function SetPasswordPage() {
     </React.Fragment>;
 }
 
+/* Shown while the saved session is being picked back up, which happens on every reload
+   and after every deploy. Nothing is drawn as "signed out" before that answer is in. */
+function Booting({ what }: { what: string }) {
+    return <main className="fn-main"><div className="fn-main-inner fn-narrow"><p className="fn-sub">{what}</p></div></main>;
+}
+
 function Gate({ children }: { children: React.ReactNode }) {
-    const { user, recovery, linkProblem } = useAuth();
+    const { user, recovery, linkProblem, ready } = useAuth();
     const loc = useLocation();
     if (recovery || linkProblem) return <SetPasswordPage />;
+    if (!ready) return <Booting what="Opening your account..." />;
     /* a visitor can open the files page and the contact page without an account */
     const open = loc.pathname.indexOf('/files') === 0 || loc.pathname.indexOf('/contact') === 0 || loc.pathname.indexOf('/attempt') === 0;
     if (!__ADMIN__ && !user && !open) return <Landing />;

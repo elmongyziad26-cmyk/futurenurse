@@ -34,24 +34,33 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
     const user = sid ? db.users().find((u) => u.id === sid) || null : null;
     const refresh = () => setTick(tick + 1);
     const [recovery, setRecovery] = React.useState(false);
+    /* Nothing may be drawn as "signed out" until the session has actually been looked for.
+       On a reload, and on every new deploy, the account is restored from the saved session
+       a moment after the page appears; drawing the sign-in screen during that moment is
+       what made a signed-in person look thrown out. */
+    const [ready, setReady] = React.useState(!db.REMOTE);
     React.useEffect(() => { db.watchRecovery(setRecovery); }, []);
     /* With the database connected, a reload picks the Supabase session back up and fills
        the browser cache before the first screen reads anything. */
     React.useEffect(() => {
         if (!db.REMOTE) return;
+        let gone = false;
         void (async () => {
-            const u = await db.resumeRemote();
-            if (u) {
-                await db.hydrate(u.id, u.role === ADMIN_ROLE);
-                if (u.role === ADMIN_ROLE) { const msg = await seedFundamentalsIfEmpty(); if (msg) console.log('[fundamentals]', msg); }
-                await loadFundamentals();
-                refresh();
-            }
+            try {
+                const u = await db.resumeRemote();
+                if (u) {
+                    await db.hydrate(u.id, u.role === ADMIN_ROLE);
+                    if (u.role === ADMIN_ROLE) { const msg = await seedFundamentalsIfEmpty(); if (msg) console.log('[fundamentals]', msg); }
+                    await loadFundamentals();
+                }
+            } catch (e) { console.warn('[auth] restore', e); }
+            if (!gone) { setReady(true); refresh(); }
         })();
+        return () => { gone = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     const value: Auth = {
-        user, ready: true, refresh,
+        user, ready, refresh,
         register: async (first, family, email, pw) => {
             if (!first.trim() || !family.trim()) return 'Enter your first name and your family name.';
             if (!EMAIL_RE.test(email.trim())) return 'Enter a valid email address.';

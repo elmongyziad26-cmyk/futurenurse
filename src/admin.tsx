@@ -12,7 +12,10 @@ const KEYS = ['A', 'B', 'C', 'D'];
 
 /* ── admin ──────────────────────────────────────────────── */
 function AdminGate() {
-    const { user } = useAuth();
+    const { user, ready } = useAuth();
+    /* the saved session is restored a moment after the page appears: until that answer is
+       in, this is not the sign-in screen, it is just not decided yet */
+    if (!ready) return <main className="fn-main"><div className="fn-main-inner fn-narrow"><p className="fn-sub">Opening the control room...</p></div></main>;
     if (user && user.role === ADMIN_ROLE) return <AdminPage />;
     /* Signed in but not the founder: the free home, not an error. */
     if (user) return <Navigate to="/" replace />;
