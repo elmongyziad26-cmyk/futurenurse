@@ -7,7 +7,7 @@ import { Q, TOPICS, topicAr, countBy, SPECS, BASE, QBYID } from './data';
 import type { BankQ } from './data';
 import * as db from './db';
 import { ADMIN_ROLE } from './flags';
-import { Landing, PlanPage, PlanChip, usePremium, FREE_IDS, FREE_COUNT, FREE_EXAM_SIZE, FREE_PER_SUBJECT } from './plans';
+import { Landing, PlanPage, PlanChip, UpgradePage, SubscriptionPage, PaymentHistoryPage, usePremium, FREE_IDS, FREE_COUNT, FREE_EXAM_SIZE, FREE_PER_SUBJECT } from './plans';
 import { FilesPage, FileViewPage, HandoutPage, LeaderboardPage } from './library';
 import { FQ, FCOUNT, FTOPICS, byTopic } from './fundamentals';
 import { saveAttempt, loadAttempt, itemOf } from './attempt';
@@ -1086,7 +1086,10 @@ function AccountPage() {
                 </ul>}
             </React.Fragment> : null}
             <div className="fn-actions">
-                <Link className="fn-btn fn-btn-line fn-btn-sm" to="/plan">About premium</Link>
+                <Link className="fn-btn fn-btn-line fn-btn-sm" to="/subscription">My subscription</Link>
+                <Link className="fn-btn fn-btn-line fn-btn-sm" to="/payments">Payment history</Link>
+                {user.premium ? <Link className="fn-btn fn-btn-line fn-btn-sm" to="/premium">Premium dashboard</Link> : null}
+                <Link className="fn-btn fn-btn-line fn-btn-sm" to="/pricing">About premium</Link>
                 <Link className="fn-btn fn-btn-line fn-btn-sm" to="/progress">{user.premium ? 'Exam history' : 'My progress'}</Link>
                 <button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => { auth.logout(); nav('/'); }}>Sign out</button>
             </div>
@@ -1357,10 +1360,24 @@ function AreaProfile() {
     return premium ? <ProfilePage /> : <Navigate to="/progress" replace />;
 }
 
+/* A premium section, for an account without premium: the page is not shown, and the
+   screen says so plainly and points at the plans. The data behind it is refused by the
+   database as well, so this is the signpost, not the lock. */
 function NeedPremium({ children }: { children: React.ReactNode }) {
     const premium = usePremium();
+    const { user } = useAuth();
     if (premium) return <React.Fragment>{children}</React.Fragment>;
-    return <Navigate to="/" replace />;
+    return <Shell>
+        <main className="fn-main"><Head eyebrow="Premium" title="This part opens with premium" sub="This account is on the free plan." /><div className="fn-main-inner fn-narrow">
+            <div className="fn-empty">
+                <p>The specialties bank, exams, flashcards, videos, mistakes, saved questions and the leaderboard open with premium. The free area stays free.</p>
+                <div className="fn-actions">
+                    <Link className="fn-btn" to="/pricing">See the plans</Link>
+                    {user ? null : <Link className="fn-btn fn-btn-line" to="/login">Sign in</Link>}
+                </div>
+            </div>
+        </div></main>
+    </Shell>;
 }
 
 /* The admin screens are a separate download that only the admin build ever asks for.
@@ -1428,6 +1445,47 @@ function Entry() {
     return user ? <Home /> : <Navigate to="/admin" replace />;
 }
 
+/* ── the premium dashboard: the premium sections, and this student's own activity ── */
+function PremiumDashboardPage() {
+    const { user } = useAuth();
+    const { p } = React.useContext(ProgressCtx);
+    const answered = p.s.split('').filter((c) => c !== '0').length;
+    const right = p.s.split('').filter((c) => c === '1').length;
+    const wrong = p.s.split('').filter((c) => c === '2').length;
+    const certs = user ? db.certs().filter((c) => c.uid === user.id).length : 0;
+    const videos = db.videos().length;
+    const tiles: [string, string, string, string][] = [
+        ['/bank', 'The specialties bank', `${Q.length} questions, every answer explained`, `${answered} answered`],
+        ['/exam', 'Exams and certificates', 'Timed or untimed, with a certificate to print', `${p.e.length} taken`],
+        ['/flashcards', 'Flashcards', 'Every question as a card, marked known or not yet', ''],
+        ['/videos', 'Videos', 'Every lesson, the premium ones included', `${videos} on the site`],
+        ['/mistakes', 'Mistakes', 'The questions you got wrong, until you get them right', `${wrong} to fix`],
+        ['/leaderboard', 'Leaderboard', 'Where this account sits against every student', ''],
+        ['/saved', 'Saved questions', 'The questions you kept with the Save button', ''],
+        ['/files', 'Library', 'The PDF that goes with each video', ''],
+    ];
+    return <Shell>
+        <main className="fn-main fn-plan-page"><div className="fn-plan-inner">
+            <p className="fn-plan-eyebrow">Premium</p>
+            <h1 className="fn-plan-title">Your premium dashboard</h1>
+            <p className="fn-plan-lede">{answered} answered · {right} right · {p.e.length} exam{p.e.length === 1 ? '' : 's'} · {certs} certificate{certs === 1 ? '' : 's'}</p>
+            <ul className="fn-plan-tiles">
+                {tiles.map(([to, name, desc, stat]) => <li key={to}>
+                    <Link className="fn-plan-tile" to={to}>
+                        <span className="fn-plan-tile-name">{name}</span>
+                        <span className="fn-plan-tile-desc">{desc}</span>
+                        {stat ? <span className="fn-plan-tile-stat">{stat}</span> : null}
+                    </Link>
+                </li>)}
+            </ul>
+            <div className="fn-plan-actions">
+                <Link className="fn-plan-btn fn-plan-btn-line" to="/subscription">My subscription</Link>
+                <Link className="fn-plan-btn fn-plan-btn-line" to="/payments">Payment history</Link>
+            </div>
+        </div></main>
+    </Shell>;
+}
+
 export function App() {
     return <FileCard dir="ltr" lang="en">
         <SessionProvider><AuthProvider><ProgressProvider>
@@ -1454,6 +1512,11 @@ export function App() {
                 <Route path="/specialties" element={<NeedPremium><SpecialtiesPage /></NeedPremium>} />
                 <Route path="/videos" element={<NeedPremium><VideosPage /></NeedPremium>} />
                 <Route path="/plan" element={<PlanPage />} />
+                <Route path="/pricing" element={<PlanPage />} />
+                <Route path="/upgrade" element={<UpgradePage />} />
+                <Route path="/subscription" element={<SubscriptionPage />} />
+                <Route path="/payments" element={<PaymentHistoryPage />} />
+                <Route path="/premium" element={<NeedPremium><PremiumDashboardPage /></NeedPremium>} />
                 <Route path="/files" element={<FilesPage />} />
                 <Route path="/files/:id" element={<FileViewPage />} />
                 <Route path="/contact" element={<ContactPage />} />

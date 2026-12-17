@@ -392,3 +392,11 @@ export const BUILT_IN_VIDEOS: ChannelVideo[] = [
     { id: 'yt-im-short', title: 'IM injection: the short', subject: 'Clinical skills', yt: 'PfstYBc7b1s', liveAt: Date.parse('2026-12-19T21:00:00+02:00') },
     { id: 'yt-pharm', title: 'Pharmacology: questions and answers', subject: 'Pharmacology', yt: 'EHhl9a8B-xw', liveAt: Date.parse('2026-12-25T20:00:00+02:00') },
 ];
+
+/* One student's own premium record: the plan they are on and every unlock on it. The
+   database path reads it live; the browser-only build has no plan record, so it answers
+   null and the pages fall back to the account on this browser. */
+export async function myPremiumDetail() {
+    if (REMOTE) return remote.myPremiumDetail();
+    return null;
+}

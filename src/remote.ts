@@ -486,3 +486,38 @@ export async function pullSpecialties(): Promise<Specialty[]> {
         }));
     } catch (e) { warn('pullSpecialties', e); return []; }
 }
+
+/* ── one student's own premium record: the plan, and every unlock on it ──
+   Read as the signed-in student, so the database decides what comes back: the profile row
+   is their own, and premium_codes only returns the code they used. */
+export type PremiumRecord = {
+    premium: boolean;
+    since: number | null;
+    until: number | null;
+    source: 'code' | 'admin' | null;
+    codes: { code: string; usedAt: number }[];
+};
+
+export async function myPremiumDetail(): Promise<PremiumRecord | null> {
+    try {
+        const client = await sb();
+        const { data: auth } = await client.auth.getUser();
+        const uid = auth.user ? auth.user.id : null;
+        if (!uid) return null;
+        const [profile, codes] = await Promise.all([
+            client.from('profiles').select('premium,premium_at,premium_until,premium_source').eq('id', uid).maybeSingle(),
+            client.from('premium_codes').select('code,used_at').eq('used_by', uid).order('used_at', { ascending: false }),
+        ]);
+        if (profile.error) warn('myPremiumDetail profile', profile.error);
+        if (codes.error) warn('myPremiumDetail codes', codes.error);
+        const row = profile.data as { premium: boolean; premium_at: string | null; premium_until: string | null; premium_source: string | null } | null;
+        const list = (codes.data || []) as { code: string; used_at: string | null }[];
+        return {
+            premium: !!(row && row.premium),
+            since: row && row.premium_at ? Date.parse(row.premium_at) : null,
+            until: row && row.premium_until ? Date.parse(row.premium_until) : null,
+            source: row && row.premium_source === 'admin' ? 'admin' : row && row.premium_source === 'code' ? 'code' : null,
+            codes: list.map((c) => ({ code: c.code, usedAt: c.used_at ? Date.parse(c.used_at) : 0 })),
+        };
+    } catch (e) { warn('myPremiumDetail', e); return null; }
+}

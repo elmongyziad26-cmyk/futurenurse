@@ -29,6 +29,12 @@ export const TIER_FREE: string[] = [
     'The files reader: every topic PDF',
     'Your own quiz saved as a PDF',
 ];
+/* What the free plan does not open, listed crossed on its card. */
+export const TIER_FREE_LOCKED: string[] = [
+    'The specialties bank',
+    'Exams and a certificate',
+    'Flashcards',
+];
 export const TIER_PREMIUM: string[] = [
     'The specialties bank',
     'Exams and a certificate',
@@ -123,6 +129,12 @@ function Tick() {
     </svg>;
 }
 
+function Cross() {
+    return <svg className="fn-plan-tick" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+        <path d="M3.4 3.4 10.6 10.6M10.6 3.4 3.6 10.6" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+    </svg>;
+}
+
 function Price({ amount, period, note }: { amount: string; period: string; note?: string }) {
     return <React.Fragment>
         <p className="fn-plan-price"><span className="fn-plan-amount">{amount}</span><span className="fn-plan-cur">{PRICE.currency}</span></p>
@@ -173,7 +185,7 @@ export function PlanPage() {
             <div className="fn-plan-inner">
                 <p className="fn-plan-eyebrow">Premium</p>
                 <h1 className="fn-plan-title">Two plans. One goal.</h1>
-                <p className="fn-plan-lede">The free area stays free. Premium opens the whole bank, every video and every exam. Prices are in Egyptian pounds, and payment is not open yet: a code from the founder turns premium on.</p>
+                <p className="fn-plan-lede">The free area stays free. Premium opens the whole bank, every video and every exam.</p>
                 {premium ? <p className="fn-plan-on">Premium is on for this account.</p> : null}
 
                 <div className="fn-plan-grid">
@@ -183,13 +195,14 @@ export function PlanPage() {
                         <Price amount={PRICE.free} period="forever, no card needed" />
                         <ul className="fn-plan-feats">
                             {TIER_FREE.map((f) => <li key={f}><Tick />{f}</li>)}
+                            {TIER_FREE_LOCKED.map((f) => <li key={f} className="fn-plan-off"><Cross />{f}</li>)}
                         </ul>
                         <Link className="fn-plan-btn fn-plan-btn-gold" to="/">Keep using Free</Link>
                     </article>
 
                     <article className="fn-plan-card fn-plan-card-mid">
-                        <p className="fn-plan-flag">Most popular</p>
-                        <h2 className="fn-plan-name">Monthly</h2>
+                        <p className="fn-plan-flag">POPULAR</p>
+                        <h2 className="fn-plan-name">Premium</h2>
                         <p className="fn-plan-tag">The whole site, paid monthly.</p>
                         <Price amount={PRICE.month} period="a month" />
                         <ul className="fn-plan-feats">
@@ -199,7 +212,7 @@ export function PlanPage() {
                     </article>
 
                     <article className="fn-plan-card">
-                        <h2 className="fn-plan-name">Yearly</h2>
+                        <h2 className="fn-plan-name">Premium yearly</h2>
                         <p className="fn-plan-tag">The same, paid once a year.</p>
                         <Price amount={PRICE.year} period="a year" note={yearlySaving()} />
                         <ul className="fn-plan-feats">
@@ -208,6 +221,8 @@ export function PlanPage() {
                         <button type="button" className="fn-plan-btn fn-plan-btn-gold" onClick={unlock}>Unlock with a code</button>
                     </article>
                 </div>
+
+                <p className="fn-plan-note-line">Prices are the platform's own, in Egyptian pounds, and payment is not live yet: a code from the founder turns premium on.</p>
 
                 <div className="fn-plan-extra">
                     <section className="fn-plan-panel" id="fn-unlock">
@@ -230,8 +245,138 @@ export function PlanPage() {
                     </section>
                 </div>
 
-                <p className="fn-plan-foot">Nothing to buy yet: there is no checkout and no card on this site. Premium is switched on with a code from the founder until payment opens.</p>
             </div>
         </main>
+    </Shell>;
+}
+
+/* ── a date the way the site writes dates ──────────────── */
+function longDate(ms: number) {
+    try { return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (_e) { return ''; }
+}
+
+type Rec = Awaited<ReturnType<typeof db.myPremiumDetail>>;
+
+/* The plan record is read once per page, from the database when there is one. */
+function usePremiumRecord(uid: string) {
+    const [rec, setRec] = React.useState<Rec | 'loading'>('loading');
+    React.useEffect(() => {
+        let live = true;
+        db.myPremiumDetail().then((r) => { if (live) setRec(r); });
+        return () => { live = false; };
+    }, [uid]);
+    return rec;
+}
+
+/* ── upgrade: the one highlighted offer, and the code as the only way in ── */
+export function UpgradePage() {
+    const auth = useAuth();
+    const { user } = auth;
+    const premium = usePremium();
+    const [code, setCode] = React.useState(''); const [msg, setMsg] = React.useState(''); const [bad, setBad] = React.useState(false);
+    const [busy, setBusy] = React.useState(false);
+    if (!user) return <Landing />;
+    const redeem = async () => {
+        setBusy(true);
+        const r = await auth.redeem(code);
+        setBusy(false);
+        if (r === 'ok') { setBad(false); setMsg('Premium is on. Everything is open now.'); }
+        else { setBad(true); setMsg(r === 'used' ? 'That code was already used.' : 'That code is not valid.'); }
+    };
+    return <Shell>
+        <main className="fn-main fn-plan-page"><div className="fn-plan-inner fn-plan-narrow">
+            <p className="fn-plan-eyebrow">Upgrade</p>
+            <h1 className="fn-plan-title">Upgrade to Premium</h1>
+            <p className="fn-plan-lede">One account, the whole site: every question, every exam, every video.</p>
+            <div className="fn-plan-offer">
+                <p className="fn-plan-flag">POPULAR</p>
+                <p className="fn-plan-price"><span className="fn-plan-amount">{PRICE.month}</span><span className="fn-plan-cur">{PRICE.currency}</span><span className="fn-plan-per">a month</span></p>
+                <p className="fn-plan-save">or {PRICE.year} {PRICE.currency} a year, {yearlySaving().toLowerCase()}</p>
+                <h2 className="fn-plan-h2">What premium unlocks</h2>
+                <ul className="fn-plan-feats">
+                    {TIER_PREMIUM.map((f) => <li key={f}><Tick />{f}</li>)}
+                </ul>
+                {premium ? <p className="fn-plan-on">Premium is on for this account.</p> : <React.Fragment>
+                    <h2 className="fn-plan-h2">Have an invitation code?</h2>
+                    <p className="fn-plan-line">Payment is not live yet. A code from the founder is the only way to switch premium on today.</p>
+                    <label className="fn-plan-field"><span>Invitation code</span><input className="fn-plan-input" value={code} placeholder="FN-XXXX-XXXX" onChange={(e) => setCode(e.target.value)} /></label>
+                    <button type="button" className="fn-plan-btn fn-plan-btn-gold" disabled={!code.trim() || busy} onClick={redeem}>{busy ? 'Checking...' : 'Unlock with this code'}</button>
+                    {msg ? <p className={bad ? 'fn-plan-err' : 'fn-plan-ok'} role="status">{msg}</p> : null}
+                </React.Fragment>}
+            </div>
+            <p className="fn-plan-note-line">Prices are the platform's own, in Egyptian pounds. There is no checkout and no card on this site.</p>
+            <p className="fn-plan-line"><Link className="fn-plan-link" to="/pricing">See all three plans</Link></p>
+        </div></main>
+    </Shell>;
+}
+
+/* ── my subscription: the plan, since when, when it ends, what it opens ── */
+export function SubscriptionPage() {
+    const { user } = useAuth();
+    const premium = usePremium();
+    const rec = usePremiumRecord(user ? user.id : '');
+    if (!user) return <Landing />;
+    const known = rec !== 'loading' ? rec : null;
+    const since = known && known.since ? known.since : premium ? null : user.createdAt;
+    const until = known && known.until ? known.until : null;
+    const source = known ? known.source : null;
+    return <Shell>
+        <main className="fn-main fn-plan-page"><div className="fn-plan-inner fn-plan-narrow">
+            <p className="fn-plan-eyebrow">My subscription</p>
+            <h1 className="fn-plan-title">{premium ? 'Premium' : 'Free'}</h1>
+            <p className="fn-plan-lede">{premium ? 'Every section of the site is open on this account.' : 'The free area is open. Premium opens the rest.'}</p>
+            <dl className="fn-plan-facts">
+                <div><dt>Plan</dt><dd>{premium ? 'Premium' : 'Free'}</dd></div>
+                <div><dt>On this plan since</dt><dd>{since ? longDate(since) : rec === 'loading' ? 'Reading...' : 'Not recorded'}</dd></div>
+                <div><dt>Ends</dt><dd>{premium ? (until ? longDate(until) : 'No end date set') : 'Never'}</dd></div>
+                <div><dt>How it was unlocked</dt><dd>{premium ? (source === 'admin' ? 'Granted by the founder' : source === 'code' ? 'A redeemed invitation code' : 'Not recorded') : 'Nothing to unlock'}</dd></div>
+            </dl>
+            <h2 className="fn-plan-h2">What this plan includes</h2>
+            <ul className="fn-plan-feats">
+                {(premium ? TIER_PREMIUM : TIER_FREE).map((f) => <li key={f}><Tick />{f}</li>)}
+            </ul>
+            {premium ? null : <React.Fragment>
+                <h2 className="fn-plan-h2">Locked on this plan</h2>
+                <ul className="fn-plan-feats">
+                    {TIER_FREE_LOCKED.map((f) => <li key={f} className="fn-plan-off"><Cross />{f}</li>)}
+                </ul>
+            </React.Fragment>}
+            <div className="fn-plan-actions">
+                <Link className="fn-plan-btn fn-plan-btn-gold" to={premium ? '/premium' : '/pricing'}>{premium ? 'Open the premium dashboard' : 'See the plans'}</Link>
+                <Link className="fn-plan-btn fn-plan-btn-line" to="/payments">Payment history</Link>
+            </div>
+        </div></main>
+    </Shell>;
+}
+
+/* ── payment history: every unlock or grant on this account ── */
+export function PaymentHistoryPage() {
+    const { user } = useAuth();
+    const premium = usePremium();
+    const rec = usePremiumRecord(user ? user.id : '');
+    if (!user) return <Landing />;
+    const rows: { t: number; what: string; detail: string }[] = [];
+    if (rec !== 'loading' && rec) {
+        rec.codes.forEach((c) => rows.push({ t: c.usedAt, what: 'Invitation code redeemed', detail: c.code }));
+        if (rec.source === 'admin' && rec.since) rows.push({ t: rec.since, what: 'Granted by the founder', detail: 'Premium switched on for this account' });
+        if (rec.source === 'code' && rec.since && rec.codes.length === 0) rows.push({ t: rec.since, what: 'Invitation code redeemed', detail: 'The code is no longer on record' });
+    }
+    rows.sort((a, b) => b.t - a.t);
+    return <Shell>
+        <main className="fn-main fn-plan-page"><div className="fn-plan-inner fn-plan-narrow">
+            <p className="fn-plan-eyebrow">Payment history</p>
+            <h1 className="fn-plan-title">Every unlock on this account</h1>
+            <p className="fn-plan-lede">{premium ? 'Premium is on. Here is how it was switched on.' : 'Nothing has been unlocked on this account yet.'}</p>
+            {rows.length === 0 ? <p className="fn-plan-line">{rec === 'loading' ? 'Reading the record...' : 'No unlocks yet.'}</p>
+                : <ul className="fn-plan-rows">
+                    {rows.map((r, i) => <li key={`${r.t}-${i}`}>
+                        <span className="fn-plan-row-date">{r.t ? longDate(r.t) : 'Date not recorded'}</span>
+                        <span className="fn-plan-row-what">{r.what}</span>
+                        <span className="fn-plan-row-detail">{r.detail}</span>
+                    </li>)}
+                </ul>}
+            <p className="fn-plan-note-line">Real payment is not connected yet, so there are no card payments to show. Premium is switched on by an invitation code from the founder, or granted by the founder directly.</p>
+            <p className="fn-plan-line"><Link className="fn-plan-link" to="/subscription">Back to my subscription</Link></p>
+        </div></main>
     </Shell>;
 }
