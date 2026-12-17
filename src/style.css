@@ -1025,3 +1025,8 @@ body { top: 0 !important; }
 .fn-spec-pill:hover { background: var(--fn-blue); }
 [dir="rtl"] .fn-rail-nav { transform: scaleX(-1); }
 @media (min-width: 880px) { .fn-rail { padding-inline: 4%; scroll-padding-inline: 4%; } }
+
+/* ── the illustration inside a question card ── */
+.fn-qfig { margin: 14px 0 4px; padding: 0; }
+.fn-qfig img { display: block; width: 100%; height: auto; max-width: 520px; margin: 0 auto; border-radius: 14px; background: #FFFFFF; border: 1px solid var(--fn-soft); }
+.fn-qfig-cap { margin: 8px 0 0; font-size: 12.5px; color: var(--fn-muted); text-align: center; }

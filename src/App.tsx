@@ -2,6 +2,7 @@ import React from 'react';
 import { FileCard, Link, NavLink, Navigate, Route, Routes, useNavigate, useParams, useLocation } from './files';
 
 import founderPhoto from './photos/founder.png';
+import q8Wound from './photos/q8-wound.webp';
 import specFoundations from './specs/foundations.webp';
 import specAdult from './specs/adult.webp';
 import specFamily from './specs/family.webp';
@@ -257,7 +258,7 @@ function SpeakButton({ text }: { text: string }) {
 }
 
 /* ── question card (bank + exam review) ─────────────────── */
-function QCard({ q, num, picked, onPick, compact, cta, seed, onRefresh, answeredBefore }: { q: BankQ; num?: number; picked?: number; onPick?: (k: number) => void; compact?: boolean; cta?: React.ReactNode; seed?: string; onRefresh?: () => void; answeredBefore?: boolean }) {
+function QCard({ q, num, picked, onPick, compact, cta, seed, onRefresh, answeredBefore, figure }: { q: BankQ; num?: number; picked?: number; onPick?: (k: number) => void; compact?: boolean; cta?: React.ReactNode; seed?: string; onRefresh?: () => void; answeredBefore?: boolean; figure?: React.ReactNode }) {
     const [asking, setAsking] = React.useState(false);
     const [ar, setAr] = React.useState(true);
     const [ownSeed] = React.useState(newSeed);
@@ -283,6 +284,7 @@ function QCard({ q, num, picked, onPick, compact, cta, seed, onRefresh, answered
             </span>
         </div>
         <p className="fn-question">{q.s}</p>
+        {figure || null}
         <ul className="fn-options">
             {order.map((idx, pos) => {
                 const text = q.o[idx];
@@ -1614,6 +1616,45 @@ function CertificatePage() {
 /* One generated hero image per specialty, the same set: one object, one navy-to-teal ground,
    one camera. A specialty added from the control room has no image yet, so its card keeps the
    plain ground rather than borrowing someone else's picture. */
+
+/* ── one illustrated question, exactly as a student meets it ──
+   A preview page: the adult health volume's question 8 with its wound illustration,
+   drawn with the same card, the same options and the same reasons as the bank, so
+   what is on this page is what the bank will look like once questions carry pictures. */
+const Q8: BankQ = {
+    i: 'ah008', t: 'Perioperative care', l: 'medium',
+    s: 'Which sign suggests a wound infection after surgery?',
+    o: [
+        'A pulse of 122 with a blood pressure of 92/58 and cold hands.',
+        'No urine passed for nine hours with a full bladder and a swollen lower abdomen.',
+        'Increasing pain, redness, warmth and discharge with a fever.',
+        'A dressing soaked through with fresh blood and a pulse that is rising.',
+    ],
+    k: 2,
+    r: 'These signs suggest infection, so they are reported and the wound reviewed.',
+    n: [
+        'A fast pulse with a low pressure and cold hands is lost volume, and the wound is not what is causing it.',
+        'Nine hours without urine and a full bladder is retention, which sits low in the abdomen and not in the wound.',
+        '',
+        'Fresh blood through the dressing is bleeding, which is a different problem from infection.',
+    ],
+    as: '', ao: [], ar: '', an: [],
+};
+
+function PreviewPage() {
+    const [picked, setPicked] = React.useState<number | undefined>(undefined);
+    return <Shell>
+        <main className="fn-main"><Head eyebrow="Question bank" title="One question, illustrated" sub="Adult Health and Medical-Surgical Nursing, question 8. Tap an answer to see the reason." /><div className="fn-main-inner fn-narrow">
+            <QCard q={Q8} num={8} picked={picked} onPick={(k) => setPicked(k)} figure={
+                <figure className="fn-qfig">
+                    <img src={q8Wound} alt="Cross-section of a sutured surgical wound with red, inflamed skin edges and discharge in the deeper layers." width={900} height={900} loading="lazy" decoding="async" />
+                    <figcaption className="fn-qfig-cap">A sutured surgical wound, in section.</figcaption>
+                </figure>
+            } />
+        </div></main>
+    </Shell>;
+}
+
 const SPEC_IMG: Record<string, string> = {
     foundations: specFoundations,
     adult: specAdult,
@@ -2029,6 +2070,7 @@ export function App() {
                 <Route path="/set-password" element={<LinkPasswordPage />} />
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/certificate/:id" element={<NeedPremium><CertificatePage /></NeedPremium>} />
+                <Route path="/preview" element={<PreviewPage />} />
                 <Route path="/fundamentals" element={<FundPage />} />
                 <Route path="/fundamentals/quiz/:topic" element={<FundQuizRoute />} />
                 <Route path="/fundamentals/:topic" element={<FundTopicPage />} />
