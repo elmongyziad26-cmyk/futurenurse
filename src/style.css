@@ -400,6 +400,13 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-spec-desc { margin: 6px 0 0; font-size: 14.5px; line-height: 1.6; } .fn-spec-subs { margin: 10px 0 0; }
 /* admin */
 .fn-devbanner { margin-bottom: 16px; padding: 12px 14px; border-radius: 14px; background: var(--fn-blue-wash); border-left: 3px solid var(--fn-blue); font-size: 14px; }
+/* a name that opens a record */
+.fn-linkbtn { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: var(--fn-blue-2); font-weight: 600; text-align: left; cursor: pointer; }
+.fn-linkbtn:hover, .fn-linkbtn:focus-visible { text-decoration: underline; }
+/* one student's record: plain rows, no charts */
+.fn-record { margin: 6px 0 18px; border-top: 1px solid rgba(23, 43, 67, 0.1); }
+.fn-record li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 2px; border-bottom: 1px solid rgba(23, 43, 67, 0.1); font-size: 14px; }
+.fn-record li span:last-child { color: var(--fn-muted); text-align: right; }
 .fn-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
 .fn-tabs button { flex: none; min-height: 40px; padding: 0 13px; border: 1px solid var(--fn-soft); border-radius: 999px; background: var(--fn-white); color: var(--fn-body); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .fn-tabs button.is-on { background: var(--fn-navy); border-color: var(--fn-navy); color: var(--fn-white); }

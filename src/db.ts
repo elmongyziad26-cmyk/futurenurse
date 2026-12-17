@@ -171,6 +171,18 @@ export function patchUser(id: string, patch: Partial<User>) {
     if (REMOTE && typeof patch.premium === 'boolean') void (patch.premium ? remote.grantPremium(id) : remote.revokePremium(id));
 }
 
+/* One student's record, for the founder's control room. The database path reads it live;
+   the browser-only build has nothing to read, so it answers empty. */
+export async function studentRecord(uid: string) {
+    if (REMOTE) return remote.studentRecord(uid);
+    const p = read<{ m: Record<string, '1' | '2'>; e: ExamRec[] }>(`progress.${uid}`, { m: {}, e: [] });
+    return {
+        answers: Object.keys(p.m || {}).map((k) => ({ bank: 'premium', questionId: k, correct: p.m[k] === '2', at: 0 })),
+        exams: (p.e || []).map((x) => ({ takenAt: Date.parse(x.d), mode: x.mode, questions: x.n, correct: x.c, seconds: x.sec, timed: false })),
+        certs: [], visits: [], code: null,
+    };
+}
+
 /* premium codes */
 export const codes = () => read<PremiumCode[]>('codes', []);
 /* Kill a code that has not been used. The database decides whether this caller may: the

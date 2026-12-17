@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, Navigate } from './files';
 import * as db from './db';
 import { Q, TOPICS, countBy, SPECS, BASE, QBYID } from './data';
+import { FQ } from './fundamentals';
 import { useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay } from './common';
 import { ADMIN_ROLE } from './flags';
 import * as remote from './remote';
@@ -203,9 +204,74 @@ function PremiumRequestsCard({ onChange }: { onChange: () => void }) {
     </div>;
 }
 
+/* ── one student's record: how this student is doing, read live from the database ── */
+type Rec = Awaited<ReturnType<typeof db.studentRecord>>;
+
+function StudentRecordView({ uid, onBack }: { uid: string; onBack: () => void }) {
+    const u = db.users().find((x) => x.id === uid);
+    const [rec, setRec] = React.useState<Rec | null>(null);
+    React.useEffect(() => { let gone = false; db.studentRecord(uid).then((r) => { if (!gone) setRec(r); }); return () => { gone = true; }; }, [uid]);
+
+    const topicOf = (bank: string, qid: string) => {
+        if (bank === 'fundamentals') { const q = FQ.find((x) => x.i === qid); return q ? q.t : 'Fundamentals'; }
+        const i = QBYID[qid];
+        return i === undefined ? 'Other' : Q[i].t;
+    };
+    const answers = rec ? rec.answers : [];
+    const right = answers.filter((a) => a.correct).length;
+    const wrong = answers.length - right;
+    const acc = answers.length ? Math.round((right / answers.length) * 100) : 0;
+    const byTopic: Record<string, { n: number; r: number }> = {};
+    answers.forEach((a) => { const t = topicOf(a.bank, a.questionId); byTopic[t] = byTopic[t] || { n: 0, r: 0 }; byTopic[t].n += 1; if (a.correct) byTopic[t].r += 1; });
+    const topics = Object.keys(byTopic).map((t) => ({ t, n: byTopic[t].n, r: byTopic[t].r, acc: Math.round((byTopic[t].r / byTopic[t].n) * 100) })).sort((a, b) => a.acc - b.acc || b.n - a.n);
+    const lastVisit = rec && rec.visits.length ? rec.visits[rec.visits.length - 1].at : 0;
+    const examAvg = rec && rec.exams.length ? Math.round((rec.exams.reduce((s, e) => s + (e.questions ? e.correct / e.questions : 0), 0) / rec.exams.length) * 100) : 0;
+
+    return <div>
+        <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={onBack}>Back to students</button>
+        <h2 className="fn-h3">{u ? `${u.first} ${u.family}` : 'Student'}</h2>
+        <p className="fn-sub">{u ? u.email : ''}</p>
+        {!rec ? <p className="fn-tools-count">Reading the record...</p> : <React.Fragment>
+            <ul className="fn-recent fn-record">
+                <li><span>Joined</span><span>{u ? fmtDate(u.createdAt) : ''}</span></li>
+                <li><span>Plan</span><span>{u && u.premium ? 'Premium' : 'Free'}</span></li>
+                <li><span>Invitation code used</span><span>{rec.code ? rec.code.code : 'none'}</span></li>
+                <li><span>Last active</span><span>{lastVisit ? fmtDate(lastVisit) : 'no visits recorded'}</span></li>
+                <li><span>Daily-question streak</span><span>not tracked by the app</span></li>
+            </ul>
+
+            <h3 className="fn-h3 fn-tight">Questions</h3>
+            <ul className="fn-recent fn-record">
+                <li><span>Answered</span><span>{answers.length}</span></li>
+                <li><span>Right</span><span>{right}</span></li>
+                <li><span>Wrong</span><span>{wrong}</span></li>
+                <li><span>Accuracy</span><span>{answers.length ? `${acc}%` : 'no answers yet'}</span></li>
+            </ul>
+
+            <h3 className="fn-h3 fn-tight">By topic</h3>
+            {topics.length === 0 ? <p className="fn-tools-count">No answers yet, so nothing to split.</p> : <ul className="fn-recent fn-record">
+                {topics.map((t) => <li key={t.t}><span>{t.t}</span><span>{t.r} of {t.n} right · {t.acc}%</span></li>)}
+            </ul>}
+
+            <h3 className="fn-h3 fn-tight">Exams</h3>
+            {rec.exams.length === 0 ? <p className="fn-tools-count">No exams taken.</p> : <ul className="fn-recent fn-record">
+                <li><span>Exams taken</span><span>{rec.exams.length}</span></li>
+                <li><span>Average score</span><span>{examAvg}%</span></li>
+                {rec.exams.slice().reverse().slice(0, 8).map((e, i) => <li key={i}><span>{fmtDate(e.takenAt)} · {e.mode}{e.timed ? ' · timed' : ''}</span><span>{e.correct}/{e.questions}</span></li>)}
+            </ul>}
+
+            <h3 className="fn-h3 fn-tight">Certificates</h3>
+            {rec.certs.length === 0 ? <p className="fn-tools-count">None printed.</p> : <ul className="fn-recent fn-record">
+                {rec.certs.slice().reverse().slice(0, 6).map((c) => <li key={c.id}><span>{c.name} · {c.mode}</span><span>{c.correct}/{c.questions} · {fmtDate(c.issuedAt)}</span></li>)}
+            </ul>}
+        </React.Fragment>}
+    </div>;
+}
+
 function AdminStudents({ onChange }: { onChange: () => void }) {
     const [text, setText] = React.useState(''); const [open, setOpen] = React.useState<string | null>(null);
     const [confirm, setConfirm] = React.useState('');
+    const [record, setRecord] = React.useState<string | null>(null);
     const us = db.users().filter((u) => u.role === 'student').sort((a, b) => b.createdAt - a.createdAt);
     const term = text.trim().toLowerCase();
     const list = us.filter((u) => !term || `${u.first} ${u.family} ${u.email}`.toLowerCase().indexOf(term) !== -1);
@@ -233,6 +299,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
         db.saveCodes(next); setCodes(next); setMade(code);
     };
     const lastSeen = (id: string) => { const v = db.visits().filter((x) => x.u === id).pop(); return v ? fmtDate(v.t) : 'no visits yet'; };
+    if (record) return <StudentRecordView uid={record} onBack={() => setRecord(null)} />;
     return <div>
         <div className="fn-card fn-codebox">
             <h2 className="fn-h3 fn-tight">Premium invitation codes</h2>
@@ -247,7 +314,10 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
             {codes.length ? <ul className="fn-recent fn-codes">{codes.slice(0, 8).map((c) => <li key={c.code}>
                 <span className="fn-code">{c.code}</span>
                 <span className="fn-codeside">
-                    <span>{c.revoked ? 'revoked' : c.usedBy ? `used ${fmtDate(c.usedAt || 0)}` : 'not used'}</span>
+                    {c.usedBy
+                        ? <button type="button" className="fn-linkbtn" onClick={() => setRecord(c.usedBy!)}>{(() => { const w = db.users().find((x) => x.id === c.usedBy); return w ? `${w.first} ${w.family} · ${w.email}` : c.usedBy; })()}</button>
+                        : <span>{c.revoked ? 'revoked' : 'not used'}</span>}
+                    {c.usedBy ? <span className="fn-tools-count">used {fmtDate(c.usedAt || 0)}</span> : null}
                     {c.usedBy ? <span className="fn-tools-count">A used code cannot be revoked.</span>
                         : c.revoked ? null
                             : <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={revoking === c.code} onClick={async () => { setRevoking(c.code); const done = await db.revokeCode(c.code); setRevoking(''); if (!done) setMsg('That code could not be revoked. Try again.'); else setCodes(db.codes()); }}>{revoking === c.code ? 'Revoking...' : 'Revoke'}</button>}
@@ -263,7 +333,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                 const st = studentStats(u.id);
                 return <div key={u.id} className="fn-subject fn-invite">
                     <div className="fn-card-meta"><span className="fn-chip">{u.premium ? 'Premium' : 'Free'}</span>{u.demo ? <span className="fn-chip fn-chip-demo">Demo</span> : null}</div>
-                    <h3 className="fn-subject-name">{u.first} {u.family}</h3>
+                    <button type="button" className="fn-linkbtn fn-subject-name" onClick={() => setRecord(u.id)}>{u.first} {u.family}</button>
                     <p className="fn-subject-ar fn-wrapword">{u.email}</p>
                     <p className="fn-subject-meta">Joined {fmtDate(u.createdAt)} · last visit {lastSeen(u.id)}</p>
                     <div className="fn-invitecard"><span className="fn-invitecard-l">Invitation card</span><span className="fn-code">{u.code}</span><CopyButton text={u.code} /></div>

@@ -180,6 +180,42 @@ export async function pushCert(cert: Cert): Promise<void> {
     } catch (e) { warn('pushCert', e); }
 }
 
+/* ── one student's record, for the control room ─────────── */
+export type StudentRecord = {
+    answers: { bank: string; questionId: string; correct: boolean; at: number }[];
+    exams: { takenAt: number; mode: string; questions: number; correct: number; seconds: number; timed: boolean }[];
+    certs: { id: string; name: string; mode: string; questions: number; correct: number; issuedAt: number }[];
+    visits: { at: number; path: string }[];
+    code: { code: string; usedAt: number | null } | null;
+};
+
+export async function studentRecord(uid: string): Promise<StudentRecord> {
+    const empty: StudentRecord = { answers: [], exams: [], certs: [], visits: [], code: null };
+    try {
+        const client = await sb();
+        const [a, e, c, v, k] = await Promise.all([
+            client.from('answers').select('bank,question_id,correct,answered_at').eq('user_id', uid),
+            client.from('exams').select('taken_at,mode,questions,correct,seconds,timed').eq('user_id', uid).order('taken_at'),
+            client.from('certificates').select('id,name,mode,questions,correct,issued_at').eq('user_id', uid).order('issued_at'),
+            client.from('visits').select('at,path').eq('user_id', uid).order('at'),
+            client.from('premium_codes').select('code,used_at').eq('used_by', uid).limit(1),
+        ]);
+        if (a.error) warn('studentRecord answers', a.error);
+        if (e.error) warn('studentRecord exams', e.error);
+        if (c.error) warn('studentRecord certs', c.error);
+        if (v.error) warn('studentRecord visits', v.error);
+        if (k.error) warn('studentRecord code', k.error);
+        const row = (k.data || [])[0] as { code: string; used_at: string | null } | undefined;
+        return {
+            answers: (a.data || []).map((r: { bank: string; question_id: string; correct: boolean; answered_at: string }) => ({ bank: r.bank, questionId: r.question_id, correct: r.correct, at: Date.parse(r.answered_at) })),
+            exams: (e.data || []).map((r: { taken_at: string; mode: string; questions: number; correct: number; seconds: number; timed: boolean }) => ({ takenAt: Date.parse(r.taken_at), mode: r.mode, questions: r.questions, correct: r.correct, seconds: r.seconds, timed: r.timed })),
+            certs: (c.data || []).map((r: { id: string; name: string; mode: string; questions: number; correct: number; issued_at: string }) => ({ id: r.id, name: r.name, mode: r.mode, questions: r.questions, correct: r.correct, issuedAt: Date.parse(r.issued_at) })),
+            visits: (v.data || []).map((r: { at: string; path: string }) => ({ at: Date.parse(r.at), path: r.path })),
+            code: row ? { code: row.code, usedAt: row.used_at ? Date.parse(row.used_at) : null } : null,
+        };
+    } catch (e) { warn('studentRecord', e); return empty; }
+}
+
 /* ── premium codes ──────────────────────────────────────── */
 export async function pullCodes(): Promise<PremiumCode[]> {
     try {
