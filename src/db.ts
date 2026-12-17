@@ -211,6 +211,11 @@ export async function studentRecord(uid: string) {
     };
 }
 
+/* Forgotten password: files a request for the founder, sends nothing. */
+export async function requestResetLink(email: string): Promise<void> {
+    if (!REMOTE) return;
+    await remote.requestResetLink(email);
+}
 /* A one-time set-password link: made in the control room, redeemed on the site. */
 export async function makePasswordLink(uid: string): Promise<string | null> {
     if (!REMOTE) return null;

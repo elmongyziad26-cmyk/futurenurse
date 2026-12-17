@@ -1207,6 +1207,27 @@ function RegisterPage() {
 function LoginPage() {
     const auth = useAuth(); const nav = useNavigate();
     const [f, setF] = React.useState({ email: '', pw: '' }); const [err, setErr] = React.useState(''); const [busy, setBusy] = React.useState(false);
+    /* Forgotten password files a request for the founder instead of sending mail. The same
+       sentence comes back whether or not that address has an account. */
+    const [forgot, setForgot] = React.useState(false); const [asked, setAsked] = React.useState(false);
+    const ask = async (e: React.FormEvent) => {
+        e.preventDefault(); setErr(''); setBusy(true);
+        await db.requestResetLink(f.email);
+        setBusy(false); setAsked(true);
+    };
+    if (forgot) return <Shell>
+        <main className="fn-main"><Head eyebrow="Sign in" title="Forgotten your password?" sub="Write the email on your account. Ask your teacher for the link: he sends it to you himself." /><div className="fn-main-inner fn-narrow">
+            {asked ? <div className="fn-empty">
+                <p>Your request is with your teacher. Ask him for the link, and open it to choose a new password.</p>
+                <button type="button" className="fn-btn fn-btn-line" onClick={() => { setForgot(false); setAsked(false); }}>Back to sign in</button>
+            </div> : <form className="fn-form" onSubmit={ask}>
+                <label className="fn-field"><span>Email on your account</span><input className="fn-input" type="email" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></label>
+                {err ? <p className="fn-error" role="alert">{err}</p> : null}
+                <button type="submit" className="fn-btn" disabled={busy}>{busy ? 'Sending...' : 'Ask my teacher for the link'}</button>
+                <button type="button" className="fn-btn fn-btn-line" onClick={() => setForgot(false)}>Back to sign in</button>
+            </form>}
+        </div></main>
+    </Shell>;
     const submit = async (e: React.FormEvent) => { e.preventDefault(); setErr(''); setBusy(true); const r = await auth.login(f.email, f.pw); setBusy(false); if (r) setErr(r); else nav('/account'); };
     return <Shell>
         <main className="fn-main"><Head eyebrow="Sign in" title="Welcome back" sub="Your progress, certificates and saved questions are on your account." /><div className="fn-main-inner fn-narrow">
@@ -1215,6 +1236,7 @@ function LoginPage() {
                 <label className="fn-field"><span>Password</span><input className="fn-input" type="password" autoComplete="current-password" value={f.pw} onChange={(e) => setF({ ...f, pw: e.target.value })} required /></label>
                 {err ? <p className="fn-error" role="alert">{err}</p> : null}
                 <button type="submit" className="fn-btn" disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button>
+                <button type="button" className="fn-btn fn-btn-line" onClick={() => { setErr(''); setForgot(true); }}>Forgotten your password?</button>
                 <p className="fn-tools-count">New here? <Link to="/register">Create an account</Link></p>
             </form>
         </div></main>

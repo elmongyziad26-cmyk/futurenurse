@@ -646,6 +646,59 @@ function StudentDesk({ u, onChange }: { u: db.User; onChange: () => void }) {
     </div>;
 }
 
+/* ── reset requests ───────────────────────────────────────
+   "Forgotten your password?" on the sign-in screen files one of these instead of sending
+   mail. Newest first, with the name and the time; the founder makes a one-time link beside
+   it, sends it himself, and the request closes when he copies the link. */
+function ResetRequests({ onChange }: { onChange: () => void }) {
+    const [rows, setRows] = React.useState<remote.ResetRequest[]>([]);
+    const [busy, setBusy] = React.useState(0);
+    const [link, setLink] = React.useState<{ id: number; url: string } | null>(null);
+    const [msg, setMsg] = React.useState('');
+    const load = React.useCallback(async () => { setRows(await remote.adminResetRequests()); }, []);
+    React.useEffect(() => { void load(); }, [load]);
+    const open = rows.filter((r) => !r.handledAt);
+    const done = rows.filter((r) => r.handledAt);
+    const mint = async (id: number, uid: string) => {
+        setMsg(''); setBusy(id);
+        const token = await db.makePasswordLink(uid);
+        setBusy(0);
+        if (!token) { setMsg('The link could not be made. Try again.'); return; }
+        setLink({ id, url: `${window.location.origin}${window.location.pathname}#/set-password?t=${encodeURIComponent(token)}` });
+        await remote.closeResetRequest(id, false);
+        await load(); onChange();
+    };
+    const close = async (id: number, dismiss: boolean) => {
+        setBusy(id);
+        const ok = await remote.closeResetRequest(id, dismiss);
+        setBusy(0);
+        if (!ok) { setMsg('That request could not be closed. Try again.'); return; }
+        if (link && link.id === id) setLink(null);
+        await load();
+    };
+    return <div className="fn-card fn-codebox">
+        <h2 className="fn-h3 fn-tight">Password reset requests</h2>
+        <p className="fn-sub">From "Forgotten your password?" on the sign-in screen. No mail is sent: make the one-time link and send it to them yourself. It works once and lasts 24 hours.</p>
+        {open.length === 0 ? <p className="fn-tools-count">No open requests.</p> : <ul className="fn-recent">
+            {open.map((r) => <li key={r.id}>
+                <span>{r.name || r.email}<br /><span className="fn-tools-count">{r.email} · {fmtDate(r.at)} {new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></span>
+                <span className="fn-codeside">
+                    {r.uid
+                        ? <button type="button" className="fn-btn fn-btn-sm" disabled={busy === r.id} onClick={() => mint(r.id, r.uid!)}>{busy === r.id ? 'Making...' : 'One-time link'}</button>
+                        : <span className="fn-tools-count">no account with this address</span>}
+                    <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={busy === r.id} onClick={() => close(r.id, true)}>Dismiss</button>
+                </span>
+            </li>)}
+        </ul>}
+        {link ? <div className="fn-made" role="status">
+            <span>One-time link, 24 hours, one use. Send it on WhatsApp: <span className="fn-code" style={{ wordBreak: 'break-all' }}>{link.url}</span></span>
+            <CopyButton text={link.url} label="Copy link" />
+        </div> : null}
+        {msg ? <p className="fn-error" role="alert">{msg}</p> : null}
+        {done.length ? <p className="fn-tools-count">{done.length} handled, newest {fmtDate(done[0].at)}.</p> : null}
+    </div>;
+}
+
 function AdminStudents({ onChange }: { onChange: () => void }) {
     const [text, setText] = React.useState(''); const [open, setOpen] = React.useState<string | null>(null);
     const [record, setRecord] = React.useState<string | null>(null);
@@ -720,6 +773,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
     const lastSeen = (id: string) => { const v = db.visits().filter((x) => x.u === id).pop(); return v ? fmtDate(v.t) : 'no visits yet'; };
     if (record) return <StudentRecordView uid={record} onBack={() => setRecord(null)} onDeleted={() => { setRecord(null); onChange(); }} />;
     return <div>
+        <ResetRequests onChange={onChange} />
         <div className="fn-card fn-codebox">
             <h2 className="fn-h3 fn-tight">Premium invitation codes</h2>
             <p className="fn-sub">Premium cannot be self-assigned. Make a code, send it to the student, and they redeem it on their account page. Or grant premium straight from a student's card below.</p>

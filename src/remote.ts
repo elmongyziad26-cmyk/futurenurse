@@ -752,6 +752,38 @@ export async function sendToStudent(uid: string, body: string, kind: 'founder' |
     } catch (e) { warn('sendToStudent', e); return 'Could not send.'; }
 }
 
+/* ── "forgotten your password" ────────────────────────────
+   No mail is sent. The request is filed and the founder answers it from the control room
+   with a one-time link he sends himself. The answer here is the same sentence whether or not
+   the address has an account, so this screen cannot be used to find out who is registered. */
+export async function requestResetLink(email: string): Promise<void> {
+    try {
+        await (await sb()).rpc('request_password_reset', { p_email: email.trim() });
+    } catch (e) { warn('requestResetLink', e); }
+}
+
+export type ResetRequest = { id: number; email: string; name: string; uid: string | null; at: number; handledAt: number | null };
+
+export async function adminResetRequests(): Promise<ResetRequest[]> {
+    try {
+        const { data, error } = await (await sb()).rpc('admin_password_requests');
+        if (error) { warn('adminResetRequests', error); return []; }
+        return ((data || []) as { id: number; email: string; name: string; user_id: string | null; created_at: string; handled_at: string | null }[]).map((r) => ({
+            id: r.id, email: r.email || '', name: r.name || '', uid: r.user_id || null,
+            at: r.created_at ? Date.parse(r.created_at) : Date.now(),
+            handledAt: r.handled_at ? Date.parse(r.handled_at) : null,
+        }));
+    } catch (e) { warn('adminResetRequests', e); return []; }
+}
+
+export async function closeResetRequest(id: number, dismiss = false): Promise<boolean> {
+    try {
+        const { error } = await (await sb()).rpc('admin_request_done', { p_id: id, p_dismiss: dismiss });
+        if (error) { warn('closeResetRequest', error); return false; }
+        return true;
+    } catch (e) { warn('closeResetRequest', e); return false; }
+}
+
 /* ── a one-time set-password link ─────────────────────────
    For when mail cannot be sent: the founder makes a link for one account and sends it
    himself. The student opens it and chooses their own password; the link works once. */
