@@ -21,6 +21,7 @@ export const FREE_EXAM_SIZE = 10;
 export { usePremium };
 
 import { useResetWait, WaitCard } from './resetwait';
+import { LangBar } from './lang';
 export function PlanChip() {
     const premium = usePremium();
     const { user } = useAuth();
@@ -62,6 +63,8 @@ export function Landing() {
         <header className="fn-bar"><div className="fn-bar-inner">
             <span className="fn-brand"><span className="fn-brand-name">Future Nurse</span></span>
         </div></header>
+        {/* the front door carries the same language picker as every other student screen */}
+        <LangBar />
         <main className="fn-land">
             <div className="fn-land-inner">
                 <h1 className="fn-land-title">Master Nursing.<br />Pass Every Exam.</h1>
