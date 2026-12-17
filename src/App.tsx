@@ -250,7 +250,7 @@ const TILES: [string, string, string][] = [
     ['/dictionary', 'Medical dictionary', `${DICT.length} terms from the questions, each with an Arabic meaning.`],
     ['/daily', 'Daily question', 'One question a day, the same for every student. Answer it, then see the reason.'],
     ['/exam', 'Practice exam', 'Mixed or by subject, timed or not, with a score and a review at the end.'],
-    ['/profile', 'Your profile', 'What you did this visit, your weakest subject and the questions you saved.'],
+    ['/profile', 'Your profile', 'Your answers, your weakest subject and the questions you saved.'],
 ];
 
 function Home() {
@@ -920,7 +920,7 @@ function DailyPage() {
                 <Link className="fn-btn" to="/bank" onClick={() => { preset.subject = q.t; }}>More {q.t}</Link>
                 <Link className="fn-btn fn-btn-line" to="/flashcards">Flashcards</Link>
             </div> : <div className="fn-actions"><Link className="fn-btn" to="/plan">Unlock the rest</Link></div>) : null}
-            <p className="fn-note">There is no streak or history yet. Keeping those between visits needs sign-in, which is not built.</p>
+            <p className="fn-note">There is no streak yet. Every answer you give is saved to your account.</p>
             <TelegramCard />
         </div></main>
     </Shell>;
@@ -944,13 +944,14 @@ function SavedPage() {
     </Shell>;
 }
 
-/* ── profile (this visit) ───────────────────────────────── */
+/* ── profile: what the account has recorded ─────────────── */
 function ProfilePage() {
     const sess = React.useContext(SessionCtx);
-    const ids = Object.keys(sess.ans);
-    const right = ids.filter((id) => sess.ans[id]).length;
+    const { m, p } = React.useContext(ProgressCtx);
+    const ids = Object.keys(m).filter((id) => QBYID[id] !== undefined);
+    const right = ids.filter((id) => m[id] === '1').length;
     const by: Record<string, [number, number]> = {};
-    ids.forEach((id) => { const t = Q[QBYID[id]].t; by[t] = by[t] || [0, 0]; by[t][1] += 1; if (sess.ans[id]) by[t][0] += 1; });
+    ids.forEach((id) => { const t = Q[QBYID[id]].t; by[t] = by[t] || [0, 0]; by[t][1] += 1; if (m[id] === '1') by[t][0] += 1; });
     const rows = Object.keys(by).map((t) => ({ t, c: by[t][0], n: by[t][1], pct: Math.round((by[t][0] / by[t][1]) * 100) })).sort((a, b) => a.pct - b.pct || b.n - a.n);
     const weakest = rows.filter((r) => r.n >= 2)[0];
     const marks = Object.keys(sess.marks);
@@ -959,7 +960,7 @@ function ProfilePage() {
     const dailyDone = sess.daily[day] !== undefined;
     const dailyRight = dailyDone && sess.daily[day] === Q[dailyIndex(day)].k;
     return <Shell>
-        <main className="fn-main"><Head eyebrow="Profile" title="Your visit" sub="What you have done since you opened the site. It is kept in this page only, so it is gone when you close or reload it." /><div className="fn-main-inner fn-narrow">
+        <main className="fn-main"><Head eyebrow="Profile" title="Your profile" sub="What your account has recorded so far." /><div className="fn-main-inner fn-narrow">
             <div className="fn-stats">
                 <div className="fn-stat"><span className="fn-stat-n">{ids.length}</span><span className="fn-stat-l">questions answered</span></div>
                 <div className="fn-stat"><span className="fn-stat-n">{ids.length ? `${Math.round((right / ids.length) * 100)}%` : '-'}</span><span className="fn-stat-l">score ({right} right)</span></div>
@@ -968,9 +969,9 @@ function ProfilePage() {
             <div className="fn-stats">
                 <div className="fn-stat"><span className="fn-stat-n">{known}<small> / {marks.length}</small></span><span className="fn-stat-l">flashcards known</span></div>
                 <div className="fn-stat"><span className="fn-stat-n">{dailyDone ? (dailyRight ? 'Right' : 'Missed') : 'Open'}</span><span className="fn-stat-l">today's question</span></div>
-                <div className="fn-stat"><span className="fn-stat-n">{DICT.length}</span><span className="fn-stat-l">terms to look up</span></div>
+                <div className="fn-stat"><span className="fn-stat-n">{p.e.length}</span><span className="fn-stat-l">exams recorded</span></div>
             </div>
-            {weakest ? <div className="fn-next"><p><strong>Weakest subject this visit: {weakest.t}</strong> ({weakest.c} of {weakest.n} right).</p>
+            {weakest ? <div className="fn-next"><p><strong>Weakest subject so far: {weakest.t}</strong> ({weakest.c} of {weakest.n} right).</p>
                 <Link className="fn-btn fn-btn-sm" to="/bank" onClick={() => { preset.subject = weakest.t; }}>Practise it</Link></div>
                 : <div className="fn-next"><p>{ids.length ? 'Answer at least two questions in a subject to see your weakest one.' : 'Answer some questions and your weakest subject shows up here.'}</p>
                     <Link className="fn-btn fn-btn-sm" to="/bank">Start</Link></div>}
@@ -992,7 +993,7 @@ function ProfilePage() {
                 <Link className="fn-btn fn-btn-line fn-btn-sm" to="/subjects">Subjects</Link>
                 <Link className="fn-btn fn-btn-line fn-btn-sm" to="/account">My account</Link>
             </div>
-            <p className="fn-note">There are no accounts yet, so this profile does not follow you to another visit or device.</p>
+            <p className="fn-note">Answers and exam scores are saved to your account, so they follow you to any device you sign in on. Saved questions and flashcard marks last for this visit.</p>
         </div></main>
     </Shell>;
 }

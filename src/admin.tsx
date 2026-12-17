@@ -741,7 +741,7 @@ function AdminFiles({ onChange }: { onChange: () => void }) {
             <label className="fn-field"><span>PDF file</span><input className="fn-input" type="file" accept="application/pdf,.pdf" onChange={(e) => setFile(e.target.files && e.target.files[0] ? e.target.files[0] : null)} /></label>
             {err ? <p className="fn-error" role="alert">{err}</p> : null}
             <button type="button" className="fn-btn fn-btn-sm" disabled={!f.title.trim() || busy} onClick={add}>{busy ? 'Saving...' : 'Add the file'}</button>
-            <p className="fn-tools-count">Demo build: an uploaded file stays in this browser. With the database it is stored once and everyone downloads it.</p>
+            <p className="fn-tools-count">An uploaded file stays in this browser for now, so students cannot open it yet.</p>
         </div>
         <h2 className="fn-h3">Files on the site</h2>
         {db.allPdfs().length === 0 ? <p className="fn-sub">No files yet. Add one above and it shows on the Files page.</p> : null}

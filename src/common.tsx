@@ -193,20 +193,20 @@ const icon = (name: string) => `${import.meta.env.BASE_URL}badges/${name}`;
 export const DONATE = { vodafoneCash: '01010847593', paypalUrl: 'https://paypal.me/ziadelmongy' };
 
 /* The quiet band at the bottom of every screen, the sign-up screen included: a visitor who
-   never signs in still sees where to follow. The founder build carries none of the links. */
+   never signs in still sees where to follow. Every route shows the same set. */
 export function SiteFooter() {
     return <footer className="fn-foot">
         <div className="fn-foot-inner">
             <p className="fn-foot-brand">Future Nurse</p>
             <p className="fn-foot-line fn-foot-line-sm">Questions with Arabic explanations.</p>
-            {__ADMIN__ ? null : <ul className="fn-foot-links">
+            <ul className="fn-foot-links">
                 {SOCIAL.map((s) => <li key={s.label}><a className="fn-foot-link" href={s.href} target="_blank" rel="noopener noreferrer"><img className="fn-foot-icon" src={icon(s.icon)} alt="" />{s.label}</a></li>)}
-            </ul>}
-            {__ADMIN__ || !DONATE.paypalUrl ? null : <ul className="fn-foot-links fn-foot-donate">
+            </ul>
+            {!DONATE.paypalUrl ? null : <ul className="fn-foot-links fn-foot-donate">
                 <li><a className="fn-foot-link fn-foot-cash" href={CASH_MENU}><img className="fn-badge" src={icon('vodafone.svg')} alt="" />Vodafone Cash {DONATE.vodafoneCash}</a></li>
                 <li><img className="fn-badge" src={icon('paypal.svg')} alt="" /><a className="fn-foot-link" href={DONATE.paypalUrl} target="_blank" rel="noopener noreferrer">PayPal</a></li>
             </ul>}
-            {__ADMIN__ ? null : <p className="fn-foot-line fn-foot-line-sm fn-foot-contact"><Link className="fn-foot-link" to="/contact">Contact</Link></p>}
+            <p className="fn-foot-line fn-foot-line-sm fn-foot-contact"><Link className="fn-foot-link" to="/contact">Contact</Link></p>
         </div>
     </footer>;
 }
