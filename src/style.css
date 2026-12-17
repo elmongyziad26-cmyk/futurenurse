@@ -1030,3 +1030,9 @@ body { top: 0 !important; }
 .fn-qfig { margin: 14px 0 4px; padding: 0; }
 .fn-qfig img { display: block; width: 100%; height: auto; max-width: 520px; margin: 0 auto; border-radius: 14px; background: #FFFFFF; border: 1px solid var(--fn-soft); }
 .fn-qfig-cap { margin: 8px 0 0; font-size: 12.5px; color: var(--fn-muted); text-align: center; }
+
+/* the in-page wait for a route chunk: nothing for 300 ms, then a quiet bar */
+.fn-route-wait { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 64px 20px; }
+.fn-route-wait-bar { display: block; width: 168px; height: 4px; border-radius: 999px; background: var(--fn-soft); overflow: hidden; position: relative; }
+.fn-route-wait-bar::after { content: ''; position: absolute; inset: 0; width: 40%; border-radius: 999px; background: var(--fn-blue); animation: fn-boot-slide 1.1s ease-in-out infinite; }
+.fn-route-wait-text { font-size: 13px; color: var(--fn-muted); }
