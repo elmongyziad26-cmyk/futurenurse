@@ -18,87 +18,106 @@
 <meta name="twitter:image" content="https://elmongyziad26-cmyk.github.io/futurenurse/og.png" />
 <style>html,body{margin:0;background:#172B43;color:#FFFFFF}</style>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <script type="module" crossorigin src="/futurenurse/demo/assets/index-IufICBO8.js"></script>
+  <script type="module" crossorigin src="/futurenurse/demo/assets/index-BuXl8YhB.js"></script>
   <link rel="stylesheet" crossorigin href="/futurenurse/demo/assets/index-BfcpCLhU.css">
 </head>
 <body>
 <div id="root"></div>
 <!-- the splash: inline HTML, CSS and one small script, so it paints before any bundle.
-     The photo is a separate file so it can be replaced without touching this markup.
-     The follower figure is in ONE constant below: FN_FOLLOWERS. -->
+     The photo is a separate file (webp with a jpg fallback) so it can be swapped without
+     touching this markup. The follower figure is ONE constant: FN_TARGET. -->
 <div id="fn-boot" aria-hidden="true">
-    <div class="fn-boot-photo"><img src="./splash-photo.webp" alt="" width="640" height="816" /></div>
-    <div class="fn-boot-body">
-        <p class="fn-boot-brand">Future Nurse</p>
-        <div class="fn-boot-count" id="fn-boot-count"></div>
-        <p class="fn-boot-label">FOLLOWERS</p>
-    </div>
+    <div class="fn-boot-photo"><picture><source srcset="./splash-photo.webp" type="image/webp" /><img src="./splash-photo.jpg" alt="" width="720" height="1280" /></picture></div>
+    <div class="fn-boot-brand">Future Nurse</div>
+    <div class="fn-boot-count" id="fn-boot-count"></div>
+    <div class="fn-boot-label">FOLLOWERS</div>
     <div class="fn-boot-bar"><span id="fn-boot-fill"></span></div>
 </div>
 <style>
-    html, body { margin: 0; background: #0E1B2A; }
+    html, body { margin: 0; background: #0A0F1C; }
     #root { opacity: 0; transition: opacity .3s ease; }
     html.fn-app-in #root { opacity: 1; }
-    #fn-boot { position: fixed; inset: 0; z-index: 9999; background: #0E1B2A; color: #fff; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; transition: transform .3s ease, opacity .3s ease; transform-origin: 50% 40%; }
+    #fn-boot { position: fixed; inset: 0; z-index: 9999; background: #0A0F1C; color: #fff; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; transition: transform .3s ease, opacity .3s ease; transform-origin: 50% 45%; }
     #fn-boot.is-out { transform: scale(1.04); opacity: 0; }
-    #fn-boot.is-done { display: none; }
-    .fn-boot-photo { position: absolute; inset: 0 0 auto 0; height: 56%; }
-    .fn-boot-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; animation: fn-zoom 2.8s ease-out forwards; will-change: transform; }
-    .fn-boot-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(14,27,42,0) 42%, rgba(14,27,42,.8) 76%, #0E1B2A 100%); }
-    .fn-boot-body { position: absolute; left: 0; right: 0; top: 60%; text-align: center; padding: 0 16px; }
-    .fn-boot-brand { margin: 0 0 6px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
-    .fn-boot-count { display: flex; align-items: flex-start; justify-content: center; gap: 2px; height: 118px; overflow: hidden; font-size: clamp(64px, 23vw, 112px); font-weight: 800; letter-spacing: -0.03em; line-height: 118px; color: #38BDF8; font-variant-numeric: tabular-nums; }
-    .fn-boot-count .sep { font-size: 84px; line-height: 118px; color: #38BDF8; }
-    .fn-boot-count .col { display: block; height: 118px; overflow: hidden; }
+    .fn-boot-photo { position: absolute; left: 0; right: 0; top: 0; height: 73%; }
+    .fn-boot-photo picture, .fn-boot-photo img { display: block; width: 100%; height: 100%; }
+    .fn-boot-photo img { object-fit: cover; object-position: 50% 28%; animation: fn-zoom 1.4s ease-out forwards; will-change: transform; }
+    .fn-boot-photo::after { content: ""; position: absolute; inset: 31.4% 0 0 0; background: linear-gradient(to bottom, rgba(10,15,28,0) 0%, rgba(10,15,28,.55) 55%, #0A0F1C 100%); }
+    .fn-boot-brand { position: absolute; left: 0; right: 0; top: 72%; transform: translateY(-50%); text-align: center; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+    .fn-boot-count { position: absolute; left: 0; right: 0; top: 78%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; gap: 1px; height: 6.5vh; font-size: 6.5vh; line-height: 6.5vh; font-weight: 800; letter-spacing: -0.03em; color: #38BDF8; font-variant-numeric: tabular-nums; }
+    .fn-boot-count .sep { color: #38BDF8; }
+    .fn-boot-count .col { display: block; height: 6.5vh; overflow: hidden; }
     .fn-boot-count .strip { display: block; will-change: transform; }
-    .fn-boot-count .strip b { display: block; height: 118px; font-weight: 800; }
-    .fn-boot-label { margin: 6px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .28em; color: #7887A0; }
-    .fn-boot-bar { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); width: 180px; height: 3px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }
-    .fn-boot-bar span { display: block; width: 0; height: 100%; border-radius: 999px; background: #38BDF8; transition: width 1.5s cubic-bezier(.2,.8,.2,1); }
+    .fn-boot-count .strip b { display: block; height: 6.5vh; font-weight: 800; }
+    .fn-boot-label { position: absolute; left: 0; right: 0; top: 86%; transform: translateY(-50%); text-align: center; font-size: 11px; font-weight: 600; letter-spacing: .3em; color: #8C9BB2; }
+    .fn-boot-bar { position: absolute; left: 50%; top: 91%; transform: translateX(-50%); width: 32%; height: 3px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }
+    .fn-boot-bar span { display: block; width: 0; height: 100%; border-radius: 999px; background: #38BDF8; }
     @keyframes fn-zoom { from { transform: scale(1); } to { transform: scale(1.02); } }
-    @media (max-width: 380px) { .fn-boot-count { font-size: 86px; height: 100px; line-height: 100px; } .fn-boot-count .col, .fn-boot-count .strip b { height: 100px; } .fn-boot-count .sep { font-size: 70px; line-height: 100px; } }
     @media (prefers-reduced-motion: reduce) { .fn-boot-photo img { animation: none; } #fn-boot { transition: opacity .2s linear; } #fn-boot.is-out { transform: none; } }
 </style>
 <script>
-    /* The number is the motion: each digit is a column of 0-9 that rolls like a slot,
-       so the figure climbs from zero to the target instead of swapping. */
-    window.__fnBootAt = Date.now();
+    /* Everything about the splash lives here: the rolling count, the bar, and the exit.
+       The app tells us when it is up; the splash decides when to go. */
     (function () {
-        var TARGET = 150000; /* FN_FOLLOWERS: the one constant to change */
+        var FN_TARGET = 150000;        /* FN_TARGET: the one constant to change */
+        var COUNT_MS = 800, EXIT_AT = 1100, CAP_MS = 1800;
+        var boot = document.getElementById('fn-boot');
         var host = document.getElementById('fn-boot-count');
         var fill = document.getElementById('fn-boot-fill');
-        if (!host) return;
-        var digits = String(TARGET).length;
+        var t0 = 0, ready = false, gone = false;
+
+        /* the digits: a column of 0-9 per place, so the number rolls instead of swapping */
         var cols = [];
-        for (var p = digits - 1; p >= 0; p--) {
-            if (p !== digits - 1 && (p + 1) % 3 === 0) {
-                var sep = document.createElement('span'); sep.className = 'sep'; sep.textContent = ','; host.appendChild(sep);
+        if (host) {
+            var digits = String(FN_TARGET).length;
+            for (var p = digits - 1; p >= 0; p--) {
+                if (p !== digits - 1 && (p + 1) % 3 === 0) {
+                    var sep = document.createElement('span'); sep.className = 'sep'; sep.textContent = ','; host.appendChild(sep);
+                }
+                var col = document.createElement('span'); col.className = 'col';
+                var strip = document.createElement('span'); strip.className = 'strip';
+                for (var d = 0; d <= 10; d++) { var b = document.createElement('b'); b.textContent = d % 10; strip.appendChild(b); }
+                col.appendChild(strip); host.appendChild(col);
+                cols.push({ p: p, strip: strip });
             }
-            var col = document.createElement('span'); col.className = 'col';
-            var strip = document.createElement('span'); strip.className = 'strip';
-            for (var d = 0; d <= 10; d++) { var b = document.createElement('b'); b.textContent = d % 10; strip.appendChild(b); }
-            col.appendChild(strip); host.appendChild(col);
-            cols.push({ p: p, strip: strip });
         }
-        var CELL = 118, t0 = 0, DUR = 800, done = false;
-        function cellFor() { return host.clientHeight || CELL; }
+        function cell() { return host ? host.clientHeight : 0; }
         function frame(ts) {
             if (!t0) t0 = ts;
-            var prog = Math.min(1, (ts - t0) / DUR);
+            var prog = Math.min(1, (ts - t0) / COUNT_MS);
             var eased = 1 - Math.pow(1 - prog, 3);
-            var v = TARGET * eased;
-            var cell = cellFor();
+            var v = FN_TARGET * eased, c = cell();
             for (var i = 0; i < cols.length; i++) {
-                var unit = Math.pow(10, cols[i].p);
-                var rot = v / unit;
-                var off = (rot % 10) * cell;
-                cols[i].strip.style.transform = 'translateY(-' + off + 'px)';
+                var rot = v / Math.pow(10, cols[i].p);
+                cols[i].strip.style.transform = 'translateY(-' + ((rot % 10) * c) + 'px)';
             }
-            if (prog < 1) { requestAnimationFrame(frame); }
-            else if (!done) { done = true; for (var j = 0; j < cols.length; j++) { cols[j].strip.style.transform = 'translateY(-' + (Math.floor(TARGET / Math.pow(10, cols[j].p)) % 10) * cell + 'px)'; } }
+            /* it starts slightly oversized and settles, so the figure lands rather than stops */
+            if (host) host.style.transform = 'translateY(-50%) scale(' + (1.08 - 0.08 * eased) + ')';
+            if (fill) fill.style.width = (90 * Math.min(1, (ts - t0) / COUNT_MS)) + '%';
+            if (prog < 1) requestAnimationFrame(frame);
+            else for (var j = 0; j < cols.length; j++) {
+                var final = Math.floor(FN_TARGET / Math.pow(10, cols[j].p)) % 10;
+                cols[j].strip.style.transform = 'translateY(-' + (final * c) + 'px)';
+            }
         }
         requestAnimationFrame(frame);
-        if (fill) requestAnimationFrame(function () { fill.style.width = '90%'; });
+
+        function leave() {
+            if (gone) return;
+            gone = true;
+            document.documentElement.classList.add('fn-app-in');
+            if (!boot) return;
+            boot.classList.add('is-out');
+            window.setTimeout(function () { if (boot && boot.parentNode) boot.parentNode.removeChild(boot); }, 320);
+        }
+        function ready2go() {
+            ready = true;
+            if (Date.now() - (window.__fnBootAt || Date.now()) >= EXIT_AT) leave();
+        }
+        window.__fnBootAt = Date.now();
+        window.__fnSplashReady = ready2go;
+        window.setTimeout(function () { if (ready) leave(); }, EXIT_AT);
+        window.setTimeout(leave, CAP_MS);
     })();
 </script>
 </body>
