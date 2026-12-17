@@ -1089,7 +1089,7 @@ function AccountPage() {
                 <Link className="fn-btn fn-btn-line fn-btn-sm" to="/progress">{user.premium ? 'Exam history' : 'My progress'}</Link>
                 <button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={() => { auth.logout(); nav('/'); }}>Sign out</button>
             </div>
-            <p className="fn-note">Development build: accounts are kept in this browser only. They become real, on every device, when the online database is connected.</p>
+            <p className="fn-note">Your progress is saved to your account.</p>
         </div></main>
     </Shell>;
 }
