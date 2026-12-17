@@ -83,7 +83,7 @@ export function Landing() {
         <main className="fn-land">
             <div className="fn-land-inner">
                 <h1 className="fn-land-title">Master Nursing.<br />Pass Every Exam.</h1>
-                <p className="fn-land-line">Try it free.</p>
+                <p className="fn-land-line">500 fundamentals questions. Free.</p>
                 {mode === 'forgot' && sent ? <React.Fragment>
                     <p className="fn-land-line">Ask the founder and he will set a new password for you.</p>
                     <button type="button" className="fn-land-alt" onClick={() => { setMode('in'); setSent(false); setErr(''); }}>Back to sign in</button>
