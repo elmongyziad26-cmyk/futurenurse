@@ -7,9 +7,10 @@ import { useAuth, usePremium, EMAIL_RE, Head, Shell, SiteFooter } from './common
 import { ADMIN_ROLE } from './flags';
 
 /* ── the price ──────────────────────────────────────────
-   Ziad's proposal, pending his approval. Change the numbers here and nowhere else:
-   this is the only place the site states a price. */
-export const PREMIUM_PRICE = { month: 5, year: 35, currency: 'USD' };
+   Ziad's numbers, agreed on 17 December 2026: 100 Egyptian pounds a month, 800 a year.
+   This is the only place the site states a price. Change the numbers here and the cards,
+   the yearly saving and the wording all follow. */
+export const PRICE = { currency: 'EGP', free: '0', month: '100', year: '800' };
 
 /* ── what the two plans actually are ────────────────────── */
 export const FREE_PER_SUBJECT = 6;
@@ -20,25 +21,23 @@ export const FREE_IDS = free;
 export const FREE_COUNT = free.size;
 export const FREE_EXAM_SIZE = 10;
 
-/* the table Ziad reads and can change: one line per item */
+/* the table Ziad reads and can change: one line per item, exactly what each card lists */
 export const TIER_FREE: string[] = [
-    `${FCOUNT()} fundamentals questions, all free`,
-    `${FREE_PER_SUBJECT} questions in each of the ${TOPICS.length} subjects, to try them`,
-    'Every answer explained, with the Arabic explanation',
-    'The medical dictionary, all 310 terms',
+    `${FCOUNT()} fundamentals questions`,
     'The daily question',
-    'Flashcards for the free questions',
-    `One ${FREE_EXAM_SIZE}-question exam a day, untimed`,
-    'Progress for the subjects you have practised',
+    'The dictionary, with Arabic meanings',
+    'The files reader: every topic PDF',
+    'Your own quiz saved as a PDF',
 ];
 export const TIER_PREMIUM: string[] = [
-    `All ${Q.length} questions in the ${TOPICS.length} subjects, and every new batch`,
-    'Flashcards for every question',
-    'Unlimited exams, 10 to 50 questions, timed or untimed',
-    'A certificate to print after any exam',
-    'All videos, including the premium lessons',
-    'Premium notes and announcements',
-    'Progress for every subject, weakest first',
+    'The specialties bank',
+    'Exams and a certificate',
+    'Flashcards',
+    'Videos',
+    'Mistakes',
+    'Leaderboard',
+    'Saved questions',
+    'Library PDF download',
 ];
 
 /* usePremium lives in common.tsx now, so the shell can pick a menu without a circular import. */
@@ -110,10 +109,37 @@ export function Landing() {
     </React.Fragment>;
 }
 
-/* ── the plan screen: free now, premium with a code ─────── */
-/* The premium page. Premium is announced as coming soon: nothing here can be bought,
-   there is no checkout and no payment route anywhere in the app. A student who already
-   has a code from Ziad can redeem it here. */
+/* ── the plan screen ───────────────────────────────────── */
+/* The one dark page on the site: navy ground, gold accents, three cards. That is the look
+   Ziad pointed at for this screen, and every rule for it is scoped under .fn-plan-page,
+   so no other screen changes.
+
+   Nothing here can be bought: there is no checkout and no card anywhere in the app. A code
+   from the founder turns premium on, and that is the only action the cards offer. */
+
+function Tick() {
+    return <svg className="fn-plan-tick" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+        <path d="M2.4 7.3 5.6 10.5 11.6 3.9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>;
+}
+
+function Price({ amount, period, note }: { amount: string; period: string; note?: string }) {
+    return <React.Fragment>
+        <p className="fn-plan-price"><span className="fn-plan-amount">{amount}</span><span className="fn-plan-cur">{PRICE.currency}</span></p>
+        <p className="fn-plan-per">{period}</p>
+        {note ? <p className="fn-plan-save">{note}</p> : null}
+    </React.Fragment>;
+}
+
+/* The yearly saving, worked out from the two prices so it cannot drift away from them. */
+function yearlySaving() {
+    const month = Number(PRICE.month); const year = Number(PRICE.year);
+    if (!month || !year) return '';
+    const pct = Math.round((1 - year / (month * 12)) * 100);
+    const months = Math.round(year / month);
+    return `Saves ${pct}%: ${months} months' price for twelve`;
+}
+
 export function PlanPage() {
     const auth = useAuth(); const nav = useNavigate();
     const { user } = auth;
@@ -143,41 +169,73 @@ export function PlanPage() {
             <div className="fn-actions"><Link className="fn-btn" to="/">Back to the app</Link></div>
         </div></main>
     </Shell>;
+    const unlock = () => {
+        const el = document.getElementById('fn-unlock');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
     return <Shell>
-        <main className="fn-main"><Head eyebrow="Premium" title="Premium is coming soon" sub="The free area stays free. Premium opens the rest when it launches." /><div className="fn-main-inner fn-narrow">
-            <div className="fn-card">
-                <h2 className="fn-h3 fn-tight">What premium opens</h2>
-                <ul className="fn-plan-list">
-                    <li>Every specialty</li>
-                    <li>The full question bank beyond fundamentals</li>
-                    <li>Unlimited exams, timed or untimed</li>
-                    <li>A certificate to print after any exam</li>
-                    <li>The videos</li>
-                    <li>Mistakes and the leaderboard</li>
-                </ul>
+        <main className="fn-main fn-plan-page">
+            <div className="fn-plan-inner">
+                <p className="fn-plan-eyebrow">Premium</p>
+                <h1 className="fn-plan-title">Two plans. One goal.</h1>
+                <p className="fn-plan-lede">The free area stays free. Premium opens the whole bank, every video and every exam. Prices are in Egyptian pounds, and payment is not open yet: a code from the founder turns premium on.</p>
+
+                <div className="fn-plan-grid">
+                    <article className="fn-plan-card">
+                        <h2 className="fn-plan-name">Free</h2>
+                        <p className="fn-plan-tag">What every visitor gets.</p>
+                        <Price amount={PRICE.free} period="forever, no card needed" />
+                        <ul className="fn-plan-feats">
+                            {TIER_FREE.map((f) => <li key={f}><Tick />{f}</li>)}
+                        </ul>
+                        <Link className="fn-plan-btn fn-plan-btn-gold" to="/">Keep using Free</Link>
+                    </article>
+
+                    <article className="fn-plan-card fn-plan-card-mid">
+                        <p className="fn-plan-flag">Most popular</p>
+                        <h2 className="fn-plan-name">Monthly</h2>
+                        <p className="fn-plan-tag">The whole site, paid monthly.</p>
+                        <Price amount={PRICE.month} period="a month" />
+                        <ul className="fn-plan-feats">
+                            {TIER_PREMIUM.map((f) => <li key={f}><Tick />{f}</li>)}
+                        </ul>
+                        <button type="button" className="fn-plan-btn fn-plan-btn-gold" onClick={unlock}>Unlock with a code</button>
+                    </article>
+
+                    <article className="fn-plan-card">
+                        <h2 className="fn-plan-name">Yearly</h2>
+                        <p className="fn-plan-tag">The same, paid once a year.</p>
+                        <Price amount={PRICE.year} period="a year" note={yearlySaving()} />
+                        <ul className="fn-plan-feats">
+                            {TIER_PREMIUM.map((f) => <li key={f}><Tick />{f}</li>)}
+                        </ul>
+                        <button type="button" className="fn-plan-btn fn-plan-btn-gold" onClick={unlock}>Unlock with a code</button>
+                    </article>
+                </div>
+
+                <div className="fn-plan-extra">
+                    <section className="fn-plan-panel" id="fn-unlock">
+                        <h2 className="fn-plan-h2">Have an invitation code?</h2>
+                        <p className="fn-plan-line">Payment is not open yet. A code from the founder turns premium on today.</p>
+                        <label className="fn-plan-field"><span>Invitation code</span><input className="fn-plan-input" value={code} placeholder="FN-XXXX-XXXX" onChange={(e) => setCode(e.target.value)} /></label>
+                        <button type="button" className="fn-plan-btn fn-plan-btn-gold fn-plan-btn-sm" disabled={!code.trim()} onClick={redeem}>Unlock</button>
+                        {msg ? <p className={bad ? 'fn-plan-err' : 'fn-plan-ok'} role="status">{msg}</p> : null}
+                    </section>
+                    <section className="fn-plan-panel">
+                        <h2 className="fn-plan-h2">Ask for premium</h2>
+                        {asked ? <p className="fn-plan-line">Your request is with the founder. You will get a code by email.</p>
+                            : <React.Fragment>
+                                <p className="fn-plan-line">No code yet? Send a request and the founder will email you one.</p>
+                                <label className="fn-plan-field"><span>Email</span><input className="fn-plan-input" type="email" autoComplete="email" value={ask.email} onChange={(e) => setAsk({ ...ask, email: e.target.value })} /></label>
+                                <label className="fn-plan-field"><span>A note (optional)</span><input className="fn-plan-input" maxLength={120} placeholder="One line, if it helps" value={ask.note} onChange={(e) => setAsk({ ...ask, note: e.target.value })} /></label>
+                                {askErr ? <p className="fn-plan-err" role="alert">{askErr}</p> : null}
+                                <button type="button" className="fn-plan-btn fn-plan-btn-line fn-plan-btn-sm" disabled={asking} onClick={askForPremium}>{asking ? 'Sending...' : 'Ask for premium'}</button>
+                            </React.Fragment>}
+                    </section>
+                </div>
+
+                <p className="fn-plan-foot">Nothing to buy yet: there is no checkout and no card on this site. Premium is switched on with a code from the founder until payment opens.</p>
             </div>
-            <div className="fn-card fn-pricecard">
-                <p className="fn-price-line"><strong>{PREMIUM_PRICE.month} {PREMIUM_PRICE.currency} a month</strong>, or {PREMIUM_PRICE.year} {PREMIUM_PRICE.currency} a year.</p>
-                <p className="fn-sub">Nothing to buy yet. When it opens, an invitation code unlocks it.</p>
-            </div>
-            <div className="fn-card">
-                <h2 className="fn-h3 fn-tight">Ask for premium</h2>
-                {asked ? <p className="fn-sub">Your request is with the founder. You will get a code by email.</p>
-                    : <React.Fragment>
-                        <p className="fn-sub">Send a request and the founder will email you a code.</p>
-                        <label className="fn-field"><span>Email</span><input className="fn-input" type="email" autoComplete="email" value={ask.email} onChange={(e) => setAsk({ ...ask, email: e.target.value })} /></label>
-                        <label className="fn-field"><span>A note (optional)</span><input className="fn-input" maxLength={120} placeholder="One line, if it helps" value={ask.note} onChange={(e) => setAsk({ ...ask, note: e.target.value })} /></label>
-                        {askErr ? <p className="fn-error" role="alert">{askErr}</p> : null}
-                        <button type="button" className="fn-btn fn-btn-line" disabled={asking} onClick={askForPremium}>{asking ? 'Sending...' : 'Ask for premium'}</button>
-                    </React.Fragment>}
-            </div>
-            <div className="fn-card">
-                <h2 className="fn-h3 fn-tight">Have an invitation code?</h2>
-                <label className="fn-field"><span>Invitation code</span><input className="fn-input" value={code} placeholder="FN-XXXX-XXXX" onChange={(e) => setCode(e.target.value)} /></label>
-                <button type="button" className="fn-btn" disabled={!code.trim()} onClick={redeem}>Unlock</button>
-                {msg ? <p className={bad ? 'fn-error' : 'fn-tools-count'} role="status">{msg}</p> : null}
-            </div>
-            <div className="fn-actions"><Link className="fn-btn fn-btn-line" to="/">Continue with the free area</Link></div>
-        </div></main>
+        </main>
     </Shell>;
 }
