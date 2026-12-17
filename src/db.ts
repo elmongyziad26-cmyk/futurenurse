@@ -211,6 +211,15 @@ export async function studentRecord(uid: string) {
     };
 }
 
+/* read receipts: the student's chat loaded it, and the student had it open */
+export async function chatDelivered(): Promise<void> {
+    if (!REMOTE) return;
+    await remote.markDelivered();
+}
+export async function chatSeen(): Promise<void> {
+    if (!REMOTE) return;
+    await remote.markSeen();
+}
 /* The founder's conversation with one student: the thread, what was sent, and who is waiting. */
 export async function thread(uid: string) {
     if (!REMOTE) return [];

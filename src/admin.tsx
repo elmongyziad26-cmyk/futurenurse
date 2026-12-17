@@ -476,7 +476,7 @@ function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
 
     React.useEffect(() => { void load(); }, [u.id]);
     React.useEffect(() => {
-        const t = window.setInterval(() => { void load(); }, 12000);
+        const t = window.setInterval(() => { void load(); }, 6000);
         return () => window.clearInterval(t);
     }, [load]);
     React.useEffect(() => { const el = boxRef.current; if (el) el.scrollTop = el.scrollHeight; }, [turns]);
@@ -545,7 +545,9 @@ function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
                         {t.mediaPath && t.mediaKind === 'voice' && urls[t.mediaPath] ? <audio className="fn-thr-audio" controls src={urls[t.mediaPath]} /> : null}
                         {t.mediaPath && t.mediaKind === 'file' && urls[t.mediaPath] ? <a className="fn-thr-file" href={urls[t.mediaPath]} target="_blank" rel="noopener noreferrer">{t.mediaName || 'File'}</a> : null}
                         {t.body ? <p>{t.body}</p> : null}
-                        <span className="fn-thr-time">{fmtDay(t.at)} {new Date(t.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        <span className="fn-thr-time">{fmtDay(t.at)} {new Date(t.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {t.me ? <span className={`fn-tick${t.seenAt ? ' is-seen' : ''}`} aria-label={t.seenAt ? 'read' : t.deliveredAt ? 'delivered' : 'sent'}>{t.seenAt || t.deliveredAt ? '\u2713\u2713' : '\u2713'}</span> : null}
+                        </span>
                     </div>
                 </div>)}
         </div>

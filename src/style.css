@@ -929,3 +929,5 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-wa-sendbtn:disabled { opacity: .5; }
 .fn-askbox { display: grid; gap: 8px; justify-items: start; padding: 10px 12px; border-radius: 12px; background: #FDF3D7; border: 1px solid #E4C97A; }
 .fn-askbox .fn-tools-count { color: #6B4A00; }
+.fn-tick { margin-left: 6px; font-size: 12px; letter-spacing: -2px; color: var(--fn-muted); }
+.fn-tick.is-seen { color: #2E7DF7; }

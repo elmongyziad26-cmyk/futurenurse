@@ -634,7 +634,7 @@ export async function myWeek(): Promise<MyWeek | null> {
    Every student sees their own questions and answers plus the messages that belong to
    everyone (a broadcast from the founder, the automatic quiz announcement). Unread is
    counted from the last time they opened the chat. */
-export type ChatTurn = { id: string; me: boolean; body: string; at: number; kind: string; helpId?: string; mediaPath?: string; mediaKind?: string; mediaName?: string };
+export type ChatTurn = { id: string; me: boolean; body: string; at: number; kind: string; helpId?: string; mediaPath?: string; mediaKind?: string; mediaName?: string; deliveredAt?: number; seenAt?: number };
 
 export async function pullChat(uid: string): Promise<{ turns: ChatTurn[]; lastRead: number } | null> {
     try {
@@ -828,13 +828,22 @@ export async function setTempPassword(uid: string, password: string): Promise<st
     } catch (e) { warn('setTempPassword', e); return 'Could not set the password.'; }
 }
 
+/* The student's side of the ticks: the chat has loaded the message, and the chat is open
+   with it on screen. Nothing is shown to the student. */
+export async function markDelivered(): Promise<void> {
+    try { await (await sb()).rpc('chat_mark_delivered'); } catch (e) { warn('markDelivered', e); }
+}
+export async function markSeen(): Promise<void> {
+    try { await (await sb()).rpc('chat_mark_seen'); } catch (e) { warn('markSeen', e); }
+}
+
 /* The founder's side of one conversation: the same rows, read the other way round, so a
    message he sent shows on the right and the student's answer on the left. Broadcasts are
    left out: this is the private thread with one person. */
 export async function pullThread(uid: string): Promise<ChatTurn[]> {
     try {
         const { data, error } = await (await sb()).from('chat_messages')
-            .select('id,direction,kind,body,meta,created_at,media_path,media_kind,media_name')
+            .select('id,direction,kind,body,meta,created_at,media_path,media_kind,media_name,delivered_at,seen_at')
             .eq('user_id', uid)
             .order('created_at', { ascending: true })
             .limit(400);
@@ -843,6 +852,8 @@ export async function pullThread(uid: string): Promise<ChatTurn[]> {
             id: String(r.id), me: r.direction === 'in', body: r.body, at: Date.parse(r.created_at), kind: r.kind,
             helpId: r.meta && r.meta.helpId ? r.meta.helpId : undefined,
             mediaPath: r.media_path || undefined, mediaKind: r.media_kind || undefined, mediaName: r.media_name || undefined,
+            deliveredAt: (r as { delivered_at?: string | null }).delivered_at ? Date.parse(String((r as { delivered_at?: string | null }).delivered_at)) : undefined,
+            seenAt: (r as { seen_at?: string | null }).seen_at ? Date.parse(String((r as { seen_at?: string | null }).seen_at)) : undefined,
         }));
     } catch (e) { warn('pullThread', e); return []; }
 }

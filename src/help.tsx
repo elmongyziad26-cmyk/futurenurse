@@ -128,15 +128,21 @@ export function HelpDock() {
         }));
         setTurns(shown);
         setUnread(rows.filter((r) => !r.me && r.at > lastRead).length);
+        /* the chat has the messages now; and if it is open, the student is looking at them */
+        void db.chatDelivered();
+        if (openRef.current) void db.chatSeen();
         if (mark) { await db.chatMarkRead(); setUnread(0); }
     }, []);
     React.useEffect(() => {
         void load(false);
         return db.onChatChange(() => { void load(false); });
     }, [load]);
+    const openRef = React.useRef(false);
     React.useEffect(() => {
+        openRef.current = open;
         if (!open) return;
         void db.chatMarkRead();
+        void db.chatSeen();
         setUnread(0);
     }, [open]);
 
