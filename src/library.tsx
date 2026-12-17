@@ -138,15 +138,16 @@ export function LeaderboardPage() {
     const week = Date.now() - 7 * 86400000;
     const me = db.session();
     /* Position first, then the two numbers behind it: the percentage right and how many
-       questions the student answered to get there. Ordered by questions answered right,
-       with the higher percentage breaking a tie. */
+       questions the student answered to get there. The board is ordered by that percentage,
+       so the position always matches the number printed beside it; a student who answered
+       more questions wins a tie. */
     const all = db.users().filter((u) => u.role === 'student').map((u) => {
         const p = db.progress(u.id);
         const thisWeek = p.e.filter((x) => new Date(x.d).getTime() >= week);
         const correct = thisWeek.reduce((a, x) => a + x.c, 0);
         const answered = thisWeek.reduce((a, x) => a + x.n, 0);
         return { id: u.id, name: `${u.first} ${u.family}`, correct, answered, pct: answered ? Math.round((correct / answered) * 100) : 0, me: me === u.id };
-    }).sort((a, b) => b.correct - a.correct || b.pct - a.pct || b.answered - a.answered || a.name.localeCompare(b.name));
+    }).sort((a, b) => b.pct - a.pct || b.answered - a.answered || a.name.localeCompare(b.name));
     const rows = all.slice(0, 10);
     const mineAt = all.findIndex((r) => r.me);
     const mine = mineAt >= 0 ? all[mineAt] : null;
