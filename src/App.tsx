@@ -398,21 +398,54 @@ function Home() {
    so the whole set can be replaced when the full fundamentals bank arrives. */
 
 function FundPage() {
-    const { m } = React.useContext(ProgressCtx);
+    const { m, saveIds, c: kept } = React.useContext(ProgressCtx);
     const answered = FQ.filter((q) => m[q.i] === '1' || m[q.i] === '2').length;
     const right = FQ.filter((q) => m[q.i] === '1').length;
+    /* The two controls the paid bank has, on the screen free students actually open: one chip
+       per topic with its count, and a search that reads the question, the options, the reason
+       for each option and the Arabic. */
+    const [topic, setTopic] = React.useState('all');
+    const [text, setText] = React.useState('');
+    const [picks, setPicks] = React.useState<Record<string, number>>({});
+    const pickedOf = (id: string) => (picks[id] !== undefined ? picks[id] : kept[id]);
+    const answeredBefore = (id: string) => pickedOf(id) === undefined && m[id] !== undefined;
+    const pick = (q: BankQ, k: number) => {
+        if (pickedOf(q.i) !== undefined) return;
+        setPicks({ ...picks, [q.i]: k });
+        saveIds([{ id: q.i, ok: k === q.k, pick: k }]);
+    };
+    const term = text.trim().toLowerCase();
+    const found = FQ.filter((q) => (topic === 'all' || q.t === topic)
+        && (!term || [q.s, q.o.join(' '), q.t, q.as, q.ao.join(' '), q.r, (q.n || []).join(' '), q.ar, (q.an || []).join(' ')].join(' ').toLowerCase().indexOf(term) !== -1));
+    const filtering = topic !== 'all' || term !== '';
+    const reset = () => { setText(''); setTopic('all'); };
     return <Shell>
         <main className="fn-main"><Head eyebrow="Fundamentals" title="Fundamentals" sub="The base of nursing, topic by topic, in the order it is taught. Every question here is free, with the reason behind each option." /><div className="fn-main-inner fn-narrow">
             <Link className="fn-btn fn-land-cta" to="/fundamentals/quiz/all">Start a 10-question quiz</Link>
             {answered > 0 ? <p className="fn-tiny">{answered} of {FCOUNT()} answered · {Math.round((right / answered) * 100)}% right</p> : null}
-            <ul className="fn-list fn-nolist fn-ftopics">
+            <div className="fn-tools">
+                <input className="fn-input" type="search" placeholder="Search a question, a word, or a topic" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search" />
+                <p className="fn-tools-count">It looks inside the questions, the answers, the reason for each option, and the Arabic, so a word from any of them finds the question.</p>
+                <div className="fn-topics" role="group" aria-label="Topic">
+                    <button type="button" className={`fn-topic${topic === 'all' ? ' is-on' : ''}`} onClick={() => setTopic('all')}>All {FQ.length}</button>
+                    {FTOPICS.map((t) => <button key={t.id} type="button" className={`fn-topic${topic === t.name ? ' is-on' : ''}`} onClick={() => setTopic(t.name)}>{t.name} {t.n}</button>)}
+                </div>
+            </div>
+            {filtering ? <React.Fragment>
+                <p className="fn-tools-count">{found.length} question{found.length === 1 ? '' : 's'}</p>
+                {found.length === 0 ? <div className="fn-empty">
+                    <p>Nothing here matches that. Try a word from the question, the answer, or the reason.</p>
+                    <button type="button" className="fn-btn fn-btn-sm" onClick={reset}>Show every topic</button>
+                </div> : <div className="fn-list">{found.map((q) => <QCard key={q.i} q={q} picked={pickedOf(q.i)} answeredBefore={answeredBefore(q.i)} onPick={(k) => pick(q, k)} />)}</div>}
+                <div className="fn-actions"><button type="button" className="fn-btn fn-btn-line fn-btn-sm" onClick={reset}>Back to the topics</button></div>
+            </React.Fragment> : <ul className="fn-list fn-nolist fn-ftopics">
                 {FTOPICS.map((t) => <li key={t.id}>
                     <Link className="fn-ftopic" to={`/fundamentals/${t.id}`}>
                         <span className="fn-ftopic-name">{t.name}{t.ar ? <span className="fn-ftopic-ar" dir="rtl" lang="ar">{t.ar}</span> : null}</span>
                         <span className="fn-ftopic-meta">{t.n} questions · {t.easy} easy · {t.medium} medium · {t.hard} hard</span>
                     </Link>
                 </li>)}
-            </ul>
+            </ul>}
         </div></main>
     </Shell>;
 }
@@ -422,10 +455,13 @@ function FundTopicPage() {
     const t = FTOPICS.find((x) => x.id === topic);
     const { saveIds, c: kept, m: marks, clear } = React.useContext(ProgressCtx);
     const [level, setLevel] = React.useState('all');
+    const [text, setText] = React.useState('');
     const [picks, setPicks] = React.useState<Record<string, number>>({});
     if (!t) return <Shell><main className="fn-main"><Head eyebrow="Fundamentals" title="Topic not found" /><div className="fn-main-inner fn-narrow"><div className="fn-empty"><p>That topic is not here.</p><Link className="fn-btn" to="/fundamentals">All topics</Link></div></div></main></Shell>;
     const list = byTopic(t.id);
-    const shown = list.filter((q) => level === 'all' || q.l === level);
+    const term = text.trim().toLowerCase();
+    const shown = list.filter((q) => (level === 'all' || q.l === level)
+        && (!term || [q.s, q.o.join(' '), q.as, q.ao.join(' '), q.r, (q.n || []).join(' '), q.ar, (q.an || []).join(' ')].join(' ').toLowerCase().indexOf(term) !== -1));
     /* Same rule as the bank: the answer and the option picked stay on the account, and only
        Refresh on the card takes them away. */
     const pickedOf = (id: string) => (picks[id] !== undefined ? picks[id] : kept[id]);
@@ -449,6 +485,7 @@ function FundTopicPage() {
                         <option value="all">All levels ({list.length})</option>
                         {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_NAME[l]} ({list.filter((q) => q.l === l).length})</option>)}
                     </select>
+                    <input className="fn-input" type="search" placeholder="Search this topic" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search this topic" />
                 </div>
                 <p className="fn-tools-count">{shown.length} question{shown.length === 1 ? '' : 's'}</p>
             </div>
@@ -602,7 +639,7 @@ function QuizBlock() {
             : <React.Fragment>
                 <div className="fn-stats">
                     <div className="fn-stat"><span className="fn-stat-n">{week.pct}%</span><span className="fn-stat-l">right this week</span></div>
-                    <div className="fn-stat"><span className="fn-stat-n">{week.answered}</span><span className="fn-stat-l">questions answered</span></div>
+                    <div className="fn-stat"><span className="fn-stat-n">{week.answered}</span><span className="fn-stat-l">{week.answered === 1 ? 'question answered' : 'questions answered'}</span></div>
                     <div className="fn-stat"><span className="fn-stat-n">{week.ranked ? `#${week.pos}` : '-'}</span><span className="fn-stat-l">{week.ranked ? 'on the board' : 'needs ten answers'}</span></div>
                 </div>
                 <div className="fn-actions"><Link className="fn-btn fn-btn-sm fn-btn-line" to="/leaderboard">Open the leaderboard</Link></div>
@@ -650,7 +687,7 @@ function FreeProgressPage() {
                 : <React.Fragment>
                     <div className="fn-stats">
                         <div className="fn-stat"><span className="fn-stat-n">{week.pct}%</span><span className="fn-stat-l">right this week</span></div>
-                        <div className="fn-stat"><span className="fn-stat-n">{week.answered}</span><span className="fn-stat-l">questions answered</span></div>
+                        <div className="fn-stat"><span className="fn-stat-n">{week.answered}</span><span className="fn-stat-l">{week.answered === 1 ? 'question answered' : 'questions answered'}</span></div>
                         <div className="fn-stat"><span className="fn-stat-n">{week.ranked ? `#${week.pos}` : '-'}</span><span className="fn-stat-l">{week.ranked ? 'on the board' : 'needs ten answers'}</span></div>
                     </div>
                     <div className="fn-actions"><Link className="fn-btn fn-btn-sm fn-btn-line" to="/leaderboard">Open the leaderboard</Link></div>
@@ -1007,7 +1044,7 @@ function ProgressPage() {
             </div> : <React.Fragment>
                 <div className="fn-stats">
                     <div className="fn-stat"><span className="fn-stat-n">{p.e.length}</span><span className="fn-stat-l">exams taken</span></div>
-                    <div className="fn-stat"><span className="fn-stat-n">{seen}<small> / {Q.length}</small></span><span className="fn-stat-l">questions answered</span></div>
+                    <div className="fn-stat"><span className="fn-stat-n">{seen}<small> / {Q.length}</small></span><span className="fn-stat-l">{seen === 1 ? 'question answered' : 'questions answered'}</span></div>
                     <div className="fn-stat"><span className="fn-stat-n">{acc}%</span><span className="fn-stat-l">latest-answer accuracy</span></div>
                 </div>
                 {weakest ? <div className="fn-next"><p><strong>Weakest so far: {weakest.name}</strong> ({weakest.pct}% of {weakest.seen}).</p>
@@ -1252,7 +1289,7 @@ function ProfilePage() {
     return <Shell>
         <main className="fn-main"><Head eyebrow="Profile" title="Your profile" sub="What your account has recorded so far." /><div className="fn-main-inner fn-narrow">
             <div className="fn-stats">
-                <div className="fn-stat"><span className="fn-stat-n">{ids.length}</span><span className="fn-stat-l">questions answered</span></div>
+                <div className="fn-stat"><span className="fn-stat-n">{ids.length}</span><span className="fn-stat-l">{ids.length === 1 ? 'question answered' : 'questions answered'}</span></div>
                 <div className="fn-stat"><span className="fn-stat-n">{ids.length ? `${Math.round((right / ids.length) * 100)}%` : '-'}</span><span className="fn-stat-l">score ({right} right)</span></div>
                 <div className="fn-stat"><span className="fn-stat-n">{sess.bm.length}</span><span className="fn-stat-l">saved questions</span></div>
             </div>
