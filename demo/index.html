@@ -16,8 +16,9 @@
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:image" content="https://elmongyziad26-cmyk.github.io/futurenurse/og.png" />
+<style>html,body{margin:0;background:#172B43;color:#FFFFFF}</style>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <script type="module" crossorigin src="/futurenurse/demo/assets/index-CQw5QQoG.js"></script>
+  <script type="module" crossorigin src="/futurenurse/demo/assets/index-C9jg0Mpp.js"></script>
   <link rel="stylesheet" crossorigin href="/futurenurse/demo/assets/index-BfcpCLhU.css">
 </head>
 <body>
@@ -34,8 +35,10 @@
     </div>
 </div>
 <style>
-    #fn-boot { position: fixed; inset: 0; display: grid; place-items: center; background: #172B43; color: #FFFFFF; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; z-index: 9999; }
+    #fn-boot { position: fixed; inset: 0; display: grid; place-items: center; background: #172B43; color: #FFFFFF; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; z-index: 9999; opacity: 0; animation: fn-boot-in .25s ease .3s forwards; }
+    @keyframes fn-boot-in { to { opacity: 1; } }
     #fn-boot.is-done { display: none; }
+    @media (prefers-reduced-motion: reduce) { #fn-boot { animation: none; opacity: 1; } }
     .fn-boot-in { text-align: center; padding: 0 24px; }
     .fn-boot-brand { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
     .fn-boot-sub { margin: 4px 0 22px; font-size: 13.5px; color: #A9BCD0; }
