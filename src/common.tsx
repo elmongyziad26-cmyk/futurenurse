@@ -176,6 +176,7 @@ function Shell({ children }: { children: React.ReactNode }) {
    does not. Adding the YouTube channel later is one more line here. */
 const SOCIAL: { label: string; href: string }[] = [
     { label: 'Facebook', href: 'https://www.facebook.com/share/14y4Po8FxGA/' },
+    { label: 'YouTube', href: 'https://youtube.com/@ziadfuture_nurse' },
 ];
 
 const PAGE_NAME: Record<string, string> = { '/': 'Home', '/fundamentals': 'Fundamentals', '/bank': 'Questions', '/flashcards': 'Flashcards', '/dictionary': 'Dictionary', '/daily': 'Daily question', '/exam': 'Exam', '/saved': 'Saved', '/profile': 'Profile', '/subjects': 'Subjects', '/progress': 'Progress', '/specialties': 'Specialties', '/videos': 'Videos', '/account': 'My account', '/register': 'Register', '/login': 'Sign in', '/admin': 'Control room' };
