@@ -1,10 +1,56 @@
-/* The service worker: it receives a push and shows it, and a tap opens the chat.
+/* The service worker: it shows pushes, opens the chat when one is tapped, and makes sure a
+   new build is never hidden behind an old copy.
 
-   Nothing secret lives here. The push arrives already encrypted by the sender, and this
-   file only turns it into a notification and decides where a tap lands. */
+   Nothing secret lives here. The push arrives already encrypted by the sender, and this file
+   only turns it into a notification and decides where a tap lands.
 
-self.addEventListener('install', () => { self.skipWaiting(); });
-self.addEventListener('activate', (event) => { event.waitUntil(self.clients.claim()); });
+   The page itself is fetched from the network first, never from a stale cache: a student who
+   reloads gets the build that is live now, not the one their browser saw last week. The
+   cache is only a fallback for when the phone is offline. */
+
+const VERSION = '20261217065458';
+const CACHE = `fn-${VERSION}`;
+const SHELL = ['./', './index.html'];
+
+self.addEventListener('install', (event) => {
+    event.waitUntil((async () => {
+        try { const c = await caches.open(CACHE); await c.addAll(SHELL); } catch (_e) { /* first visit offline */ }
+        await self.skipWaiting();
+    })());
+});
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil((async () => {
+        const names = await caches.keys();
+        await Promise.all(names.filter((n) => n !== CACHE).map((n) => caches.delete(n)));
+        await self.clients.claim();
+    })());
+});
+
+self.addEventListener('fetch', (event) => {
+    const req = event.request;
+    if (req.method !== 'GET') return;
+    const url = new URL(req.url);
+    if (url.origin !== self.location.origin) return;
+    const isPage = req.mode === 'navigate';
+    const isBuild = /\/assets\/.*\.(js|css)$/.test(url.pathname);
+    if (!isPage && !isBuild) return;
+    event.respondWith((async () => {
+        try {
+            /* no-store: ask the server every time, so a new bundle is picked up at once */
+            const fresh = await fetch(req, { cache: 'no-store' });
+            if (fresh && fresh.ok) {
+                const c = await caches.open(CACHE);
+                c.put(req, fresh.clone());
+            }
+            return fresh;
+        } catch (_e) {
+            const hit = await caches.match(req);
+            if (hit) return hit;
+            throw _e;
+        }
+    })());
+});
 
 self.addEventListener('push', (event) => {
     let data = {};
