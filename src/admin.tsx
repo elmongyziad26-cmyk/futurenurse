@@ -467,7 +467,7 @@ function FounderThread({ uid, name, onSent, onBack, focus }: { uid: string; name
     const [ask, setAsk] = React.useState(false);
     /* the waiting page's ticket for this student's open request, if he filed one from the
        forgotten-password screen: the link carries it so his page opens by itself */
-    const [waiter, setWaiter] = React.useState<{ token: string; email: string } | null>(null);
+    const [waiter, setWaiter] = React.useState<{ token: string; email: string; id: number } | null>(null);
     const boxRef = React.useRef<HTMLDivElement | null>(null);
     const fileRef = React.useRef<HTMLInputElement | null>(null);
     const taRef = React.useRef<HTMLTextAreaElement | null>(null);
@@ -487,7 +487,7 @@ function FounderThread({ uid, name, onSent, onBack, focus }: { uid: string; name
         const open = await remote.adminResetRequests();
         const mine = open.find((r) => !r.handledAt && r.uid === uid);
         setAsk(!!mine);
-        setWaiter(mine && mine.waiter ? { token: mine.waiter, email: mine.email } : null);
+        setWaiter(mine ? { token: mine.waiter || '', email: mine.email, id: mine.id } : null);
     }, [uid, urls]);
 
     React.useEffect(() => { void load(); }, [uid]);
@@ -514,12 +514,14 @@ function FounderThread({ uid, name, onSent, onBack, focus }: { uid: string; name
     const sendResetLink = async () => {
         setMsg('');
         setBusy('link');
-        const token = await db.makePasswordLink(uid, waiter ? waiter.token : null);
+        const token = await db.makePasswordLink(uid, waiter && waiter.token ? waiter.token : null);
         if (!token) { setBusy(''); setMsg('The link could not be made. Try again.'); return; }
         const url = setPasswordUrl(token, waiter ? waiter.email : null);
         const problem = await db.threadSend(uid, `Forgotten password link. Open this and choose a new password. It works once and lasts 24 hours: ${url}`);
         setBusy('');
         if (problem) { setMsg(`The link was made but the message did not go: ${problem}`); return; }
+        /* the request is answered, so it leaves the requests list */
+        if (waiter) { await remote.closeResetRequest(waiter.id, false); setWaiter(null); }
         setAsk(false); await load(); onSent();
     };
 
