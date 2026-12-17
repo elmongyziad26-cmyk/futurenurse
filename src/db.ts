@@ -311,7 +311,7 @@ export function clearDemo() {
 }
 
 /* ── the PDF library: files the founder uploads to go with the videos ── */
-export type Pdf = { id: string; title: string; desc: string; subject: string; video: string; path?: string; fileName?: string; t: number };
+export type Pdf = { id: string; title: string; desc: string; subject: string; video: string; videoUrl?: string; path?: string; fileName?: string; t: number };
 export const addedPdfs = () => read<Pdf[]>('pdfs', []);
 export const saveAddedPdfs = (p: Pdf[]) => write('pdfs', p);
 export const allPdfs = () => addedPdfs();

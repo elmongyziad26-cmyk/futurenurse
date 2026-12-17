@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useParams } from './files';
 import * as db from './db';
+import { publishedHandouts } from './handouts';
 import { Q, TOPICS } from './data';
 import { Head, Shell, fmtDate } from './common';
 import { usePremium, FREE_IDS, FREE_COUNT } from './plans';
@@ -21,7 +22,19 @@ function DownloadButton({ f }: { f: db.Pdf }) {
 }
 
 export function FilesPage() {
-    const all = db.allPdfs();
+    /* the PDFs that ship with the site, each with the video it goes with; only the ones
+       whose video is already public are listed (see src/handouts.ts) */
+    const shipped: db.Pdf[] = publishedHandouts().map((h) => ({
+        id: `handout-${h.id}`,
+        title: h.title,
+        desc: h.desc,
+        subject: h.subject,
+        video: h.videoTitle,
+        videoUrl: h.videoUrl,
+        path: `${import.meta.env.BASE_URL}files/${h.file}`,
+        t: 0,
+    }));
+    const all = [...shipped, ...db.allPdfs()];
     const groups: Record<string, db.Pdf[]> = {};
     all.forEach((f) => { (groups[f.subject] = groups[f.subject] || []).push(f); });
     const subjects = Object.keys(groups).sort();
@@ -34,7 +47,9 @@ export function FilesPage() {
                     {groups[s].map((f) => <li key={f.id} className="fn-card fn-filecard">
                         <h3 className="fn-video-t">{f.title}</h3>
                         <p className="fn-video-d">{f.desc}</p>
-                        {f.video ? <p className="fn-card-count">From the video: {f.video}</p> : null}
+                        {f.video ? <p className="fn-card-count">From the video: {f.videoUrl
+                            ? <a className="fn-foot-link" href={f.videoUrl} target="_blank" rel="noopener noreferrer">{f.video}</a>
+                            : f.video}</p> : null}
                         <div className="fn-actions"><DownloadButton f={f} /></div>
                     </li>)}
                 </ul>
