@@ -3,7 +3,7 @@
    the flashcards or the member area first. */
 import React from 'react';
 import { Shell, Head } from '../common';
-import { QCard } from '../App';
+import { QCard } from '../qcard';
 import type { BankQ } from '../data';
 import q8Wound from '../photos/q8-wound.webp';
 
