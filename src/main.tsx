@@ -32,14 +32,22 @@ async function start() {
         const { App } = await import('./App');
         createRoot(document.getElementById('root')!).render(<FileRouter><App /></FileRouter>);
         mounted();
-        void data.loadBank().then(() => {
-            window.dispatchEvent(new Event('fn:bank'));
-            /* a tab that moves off the preview before the bank arrives needs the whole
-               app to be built against the loaded data, so it reloads once */
-            if (!previewRoute()) {
-                try { if (!sessionStorage.getItem('fn.bankReload')) { sessionStorage.setItem('fn.bankReload', '1'); window.location.reload(); } } catch (_e) { /* ignore */ }
-            }
-        }).catch(() => undefined);
+        /* Nothing is prefetched here on purpose: a visitor who only reads the preview
+           should not pay for 844 KB of questions they never opened. The bank is fetched
+           the moment this tab leaves the preview, and until it lands the loading screen
+           is back, because a bank screen with no questions in it is worse than a wait. */
+        window.addEventListener('hashchange', () => {
+            if (previewRoute() || data.bankReady()) return;
+            const boot = document.getElementById('fn-boot');
+            if (boot) boot.classList.remove('is-done');
+            void data.loadBank().then(() => {
+                window.dispatchEvent(new Event('fn:bank'));
+                try {
+                    if (!sessionStorage.getItem('fn.bankReload')) { sessionStorage.setItem('fn.bankReload', '1'); window.location.reload(); }
+                    else { const b = document.getElementById('fn-boot'); if (b) b.classList.add('is-done'); }
+                } catch (_e) { /* ignore */ }
+            }).catch(() => { const b = document.getElementById('fn-boot'); if (b) b.classList.add('is-done'); });
+        });
         return;
     }
     try { await data.loadBank(); } catch (_e) { /* the app shows its own empty state */ }
