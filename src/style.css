@@ -219,7 +219,7 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-contact-row { display: flex; align-items: center; gap: 10px; padding: 15px 2px; font-size: 15px; color: var(--fn-blue-2); font-weight: 500; text-decoration: none; }
 .fn-contact-row:hover, .fn-contact-row:focus-visible { text-decoration: underline; }
 .fn-contact-icon, .fn-contact-row .fn-badge { width: 16px; height: 16px; border-radius: 3px; flex: none; }
-.fn-foot-cash { text-decoration: none; }
+.fn-foot-cash { text-decoration: none; white-space: nowrap; }
 .fn-foot-cash:hover, .fn-foot-cash:focus-visible { text-decoration: underline; }
 
 .fn-card-link { color: var(--fn-blue-2); font-weight: 500; }
