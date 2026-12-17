@@ -10,6 +10,7 @@ import { ADMIN_ROLE } from './flags';
 import { Landing, PlanPage, PlanChip, usePremium, FREE_IDS, FREE_COUNT, FREE_EXAM_SIZE, FREE_PER_SUBJECT } from './plans';
 import { FilesPage, FileViewPage, HandoutPage, LeaderboardPage } from './library';
 import { FQ, FCOUNT, FTOPICS, byTopic } from './fundamentals';
+import { saveAttempt, loadAttempt, itemOf } from './attempt';
 import { orderFor, newSeed } from './shuffle';
 import { AuthProvider, useAuth, Head, Shell, Bar, PAGE_NAME, fmtDate, fmtDay, ContactPage } from './common';
 import dictionary from './data/dictionary.json';
@@ -363,6 +364,7 @@ function FundQuizPage({ topic }: { topic?: string }) {
         return <Shell>
             <main className="fn-main"><Head eyebrow="Fundamentals" title={`${right} of ${qs.length} right`} sub={t ? t.name : 'Mixed, every topic'} /><div className="fn-main-inner fn-narrow">
                 <div className="fn-score"><span className="fn-score-n">{Math.round((right / qs.length) * 100)}%</span><Bar pct={(right / qs.length) * 100} /></div>
+                <AttemptButton title={t ? `${t.name} quiz` : 'Fundamentals quiz, every topic'} items={qs.map((q, i) => itemOf(q, picks[i] === undefined ? -1 : picks[i]))} />
                 <div className="fn-list">{qs.map((q, i) => <QCard key={q.i} q={q} num={i + 1} picked={picks[i] === undefined ? -1 : picks[i]} />)}</div>
                 <div className="fn-actions">
                     <Link className="fn-btn" to={`/fundamentals/quiz/${topic || 'all'}`}>Another quiz</Link>
@@ -1127,6 +1129,65 @@ function StartPage() {
     </Shell>;
 }
 
+/* ── the attempt sheet: a printable PDF of one quiz or exam ───── */
+function AttemptButton({ title, items }: { title: string; items: import('./attempt').AttemptItem[] }) {
+    const premium = usePremium();
+    const { user } = useAuth();
+    const nav = useNavigate();
+    if (!premium) return null;
+    const make = () => {
+        saveAttempt({ title, when: Date.now(), name: user ? `${user.first} ${user.family}`.trim() : 'Student', items });
+        nav('/attempt');
+    };
+    return <div className="fn-actions"><button type="button" className="fn-btn" onClick={make}>Save this attempt as a PDF</button></div>;
+}
+
+function AttemptPage() {
+    const a = loadAttempt();
+    React.useEffect(() => { if (a) { const t = window.setTimeout(() => window.print(), 600); return () => window.clearTimeout(t); } return undefined; }, []);
+    if (!a) return <Shell><main className="fn-main"><Head eyebrow="Attempt" title="Nothing to print" sub="Finish a quiz or an exam first." /><div className="fn-main-inner fn-narrow"><Link className="fn-btn" to="/">Back to the app</Link></div></main></Shell>;
+    const right = a.items.filter((i) => i.chosen === i.correct).length;
+    const wrong = a.items.filter((i) => i.chosen !== i.correct).length;
+    const pct = a.items.length ? Math.round((right / a.items.length) * 100) : 0;
+    const letter = (k: number) => (k >= 0 ? String.fromCharCode(65 + k) : '—');
+    const mistakes = a.items.filter((i) => i.chosen !== i.correct);
+    return <div className="fn-sheet">
+        <header className="fn-sheet-head">
+            <p className="fn-sheet-brand">Future Nurse</p>
+            <p className="fn-sheet-title">{a.title}</p>
+            <p className="fn-sheet-meta">{fmtDate(a.when)} · {a.name}</p>
+        </header>
+        <section className="fn-sheet-sum">
+            <p><strong>{pct}%</strong> · {right} right · {wrong} wrong · {a.items.length} questions</p>
+        </section>
+        <ol className="fn-sheet-list">
+            {a.items.map((it, n) => <li key={n} className="fn-sheet-q">
+                <p className="fn-sheet-stem">{n + 1}. {it.stem}</p>
+                {it.arStem ? <p className="fn-sheet-ar" dir="rtl" lang="ar">{it.arStem}</p> : null}
+                <ul className="fn-sheet-opts">
+                    {it.options.map((o, k) => <li key={k} className={k === it.correct ? 'is-right' : k === it.chosen ? 'is-wrong' : ''}>
+                        <span className="fn-sheet-letter">{letter(k)}</span>{o}
+                        {it.arOptions[k] ? <span className="fn-sheet-ar" dir="rtl" lang="ar"> {it.arOptions[k]}</span> : null}
+                    </li>)}
+                </ul>
+                <p className={it.chosen === it.correct ? 'fn-sheet-mark fn-sheet-ok' : 'fn-sheet-mark fn-sheet-no'}>
+                    {it.chosen === it.correct
+                        ? `Your answer: ${letter(it.chosen)} (correct)`
+                        : it.chosen < 0 ? `Not answered · correct: ${letter(it.correct)}` : `Your answer: ${letter(it.chosen)} (wrong) · correct: ${letter(it.correct)}`}
+                </p>
+                {it.why ? <p className="fn-sheet-why">{it.why}</p> : null}
+                {it.arWhy ? <p className="fn-sheet-ar" dir="rtl" lang="ar">{it.arWhy}</p> : null}
+            </li>)}
+        </ol>
+        <section className="fn-sheet-revise">
+            <h2>To revise: the questions you got wrong</h2>
+            {mistakes.length === 0 ? <p>Nothing wrong in this attempt.</p> : <ol>
+                {mistakes.map((it, n) => <li key={n}>{it.stem} <span className="fn-sheet-mark fn-sheet-no">correct: {letter(it.correct)}</span></li>)}
+            </ol>}
+        </section>
+    </div>;
+}
+
 /* ── certificate ────────────────────────────────────────── */
 function CertButton({ mode, c, n }: { mode: string; c: number; n: number }) {
     const { user } = useAuth(); const nav = useNavigate(); const [made, setMade] = React.useState('');
@@ -1386,6 +1447,7 @@ export function App() {
                 <Route path="/files" element={<FilesPage />} />
                 <Route path="/files/:id" element={<FileViewPage />} />
                 <Route path="/contact" element={<ContactPage />} />
+                <Route path="/attempt" element={<AttemptPage />} />
                 <Route path="/leaderboard" element={<NeedPremium><LeaderboardPage /></NeedPremium>} />
                 <Route path="/handout/:subject" element={<NeedPremium><HandoutPage /></NeedPremium>} />
                 <Route path="/handout" element={<NeedPremium><HandoutPage /></NeedPremium>} />

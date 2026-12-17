@@ -400,6 +400,34 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-spec-desc { margin: 6px 0 0; font-size: 14.5px; line-height: 1.6; } .fn-spec-subs { margin: 10px 0 0; }
 /* admin */
 .fn-devbanner { margin-bottom: 16px; padding: 12px 14px; border-radius: 14px; background: var(--fn-blue-wash); border-left: 3px solid var(--fn-blue); font-size: 14px; }
+/* the attempt sheet: a plain printable page, the same on screen and on paper */
+.fn-sheet { max-width: 720px; margin: 0 auto; padding: 24px 18px 40px; background: #FFFFFF; color: #172B43; font-family: var(--fn-latin); }
+.fn-sheet-head { border-bottom: 2px solid #172B43; padding-bottom: 10px; margin-bottom: 14px; }
+.fn-sheet-brand { margin: 0; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #3979A8; font-weight: 600; }
+.fn-sheet-title { margin: 4px 0 2px; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.fn-sheet-meta { margin: 0; font-size: 13px; color: #6F7F92; }
+.fn-sheet-sum { margin: 0 0 18px; font-size: 15px; }
+.fn-sheet-list { list-style: none; margin: 0; padding: 0; }
+.fn-sheet-q { padding: 14px 0; border-bottom: 1px solid #DCE4EC; page-break-inside: avoid; }
+.fn-sheet-stem { margin: 0 0 6px; font-weight: 600; font-size: 15px; }
+.fn-sheet-opts { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 3px; font-size: 14px; }
+.fn-sheet-letter { display: inline-block; width: 18px; color: #6F7F92; font-weight: 600; }
+.fn-sheet-opts .is-right { color: #1F6B3A; }
+.fn-sheet-opts .is-wrong { color: #A8331F; }
+.fn-sheet-mark { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.fn-sheet-ok { color: #1F6B3A; }
+.fn-sheet-no { color: #A8331F; }
+.fn-sheet-why { margin: 0 0 4px; font-size: 14px; color: #3C4E64; }
+.fn-sheet-ar { margin: 0; font-size: 14.5px; line-height: 1.9; color: #3C4E64; }
+.fn-sheet-revise { margin-top: 22px; border-top: 2px solid #172B43; padding-top: 12px; }
+.fn-sheet-revise h2 { font-size: 16px; margin: 0 0 8px; }
+.fn-sheet-revise ol { margin: 0; padding-left: 18px; font-size: 14px; }
+.fn-sheet-revise li { margin-bottom: 6px; }
+@media print {
+    .fn-bar, footer, .fn-pager, .fn-actions { display: none !important; }
+    body, html, #root { background: #FFFFFF !important; }
+    .fn-sheet { padding: 0; max-width: none; }
+}
 /* a name that opens a record */
 .fn-linkbtn { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: var(--fn-blue-2); font-weight: 600; text-align: left; cursor: pointer; }
 .fn-linkbtn:hover, .fn-linkbtn:focus-visible { text-decoration: underline; }
