@@ -443,6 +443,110 @@ function PremiumControls({ u, codes, setCodes, onChange }: { u: db.User; codes: 
     </React.Fragment>;
 }
 
+/* ── the conversation with one student ────────────────────
+   The whole history between the founder and this student: their questions, his broadcasts
+   and prizes, and everything he has sent. Text, a voice note recorded here, a picture or a
+   file all land in that student's own chat with the bot. Nothing here is visible to any
+   other student. */
+function FounderThread({ u, onSent }: { u: db.User; onSent: () => void }) {
+    const [turns, setTurns] = React.useState<Awaited<ReturnType<typeof db.thread>>>([]);
+    const [urls, setUrls] = React.useState<Record<string, string>>({});
+    const [draft, setDraft] = React.useState('');
+    const [busy, setBusy] = React.useState('');
+    const [msg, setMsg] = React.useState('');
+    const [rec, setRec] = React.useState<MediaRecorder | null>(null);
+    const boxRef = React.useRef<HTMLDivElement | null>(null);
+    const fileRef = React.useRef<HTMLInputElement | null>(null);
+
+    const load = React.useCallback(async () => {
+        const rows = await db.thread(u.id);
+        setTurns(rows);
+        /* a picture or a voice note is fetched through a short-lived signed link */
+        const need = rows.filter((r) => r.mediaPath && !urls[r.mediaPath]);
+        if (need.length) {
+            const found: Record<string, string> = {};
+            for (const r of need) { const url = await db.mediaUrl(r.mediaPath!); if (url) found[r.mediaPath!] = url; }
+            if (Object.keys(found).length) setUrls((old) => ({ ...old, ...found }));
+        }
+        void db.threadRead(u.id);
+    }, [u.id, urls]);
+
+    React.useEffect(() => { void load(); }, [u.id]);
+    React.useEffect(() => {
+        const t = window.setInterval(() => { void load(); }, 12000);
+        return () => window.clearInterval(t);
+    }, [load]);
+    React.useEffect(() => { const el = boxRef.current; if (el) el.scrollTop = el.scrollHeight; }, [turns]);
+
+    const sendText = async () => {
+        setMsg('');
+        const text = draft.trim();
+        if (!text) return;
+        setBusy('text');
+        const problem = await db.threadSend(u.id, text);
+        setBusy('');
+        if (problem) { setMsg(problem); return; }
+        setDraft(''); await load(); onSent();
+    };
+
+    const sendFile = async (file: File) => {
+        setMsg(''); setBusy('file');
+        const r = await db.threadSendMedia(u.id, 'founder', draft.trim(), file);
+        setBusy('');
+        if (r.problem) { setMsg(r.problem); return; }
+        setDraft(''); await load(); onSent();
+    };
+
+    /* a voice note recorded here, on whatever device the founder is using */
+    const startRec = async () => {
+        setMsg('');
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const r = new MediaRecorder(stream);
+            const chunks: BlobPart[] = [];
+            r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+            r.onstop = () => {
+                stream.getTracks().forEach((t) => t.stop());
+                const blob = new Blob(chunks, { type: r.mimeType || 'audio/webm' });
+                const file = new File([blob], `voice-${Date.now()}.webm`, { type: blob.type });
+                void sendFile(file);
+            };
+            r.start();
+            setRec(r);
+        } catch (_e) { setMsg('The microphone is not available here. Attach a recording instead.'); }
+    };
+    const stopRec = () => { if (rec) { rec.stop(); setRec(null); } };
+
+    return <div className="fn-thr">
+        <p className="fn-desk-head">Conversation with {u.first || u.email}</p>
+        <div className="fn-thr-body" ref={boxRef}>
+            {turns.length === 0 ? <p className="fn-tools-count">Nothing yet. Whatever you send lands in their chat with the bot, and their answers show here.</p>
+                : turns.map((t) => <div key={t.id} className={`fn-thr-msg ${t.me ? 'is-me' : 'is-them'}`}>
+                    <div className="fn-thr-bubble">
+                        {t.mediaPath && t.mediaKind === 'image' && urls[t.mediaPath] ? <img className="fn-thr-img" src={urls[t.mediaPath]} alt={t.mediaName || 'Picture'} /> : null}
+                        {t.mediaPath && t.mediaKind === 'voice' && urls[t.mediaPath] ? <audio className="fn-thr-audio" controls src={urls[t.mediaPath]} /> : null}
+                        {t.mediaPath && t.mediaKind === 'file' && urls[t.mediaPath] ? <a className="fn-thr-file" href={urls[t.mediaPath]} target="_blank" rel="noopener noreferrer">{t.mediaName || 'File'}</a> : null}
+                        {t.body ? <p>{t.body}</p> : null}
+                        <span className="fn-thr-time">{fmtDay(t.at)} {new Date(t.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    </div>
+                </div>)}
+        </div>
+        <textarea className="fn-input fn-ta" rows={3} value={draft} placeholder={`Message ${u.first || 'this student'}`} aria-label={`Message ${u.first || 'this student'}`} onChange={(e) => setDraft(e.target.value)} />
+        <div className="fn-actions">
+            <button type="button" className="fn-btn fn-btn-sm" disabled={busy === 'text' || !draft.trim()} onClick={sendText}>{busy === 'text' ? 'Sending...' : 'Send'}</button>
+            <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={busy === 'file'} onClick={() => fileRef.current && fileRef.current.click()}>{busy === 'file' ? 'Sending...' : 'Picture or file'}</button>
+            {rec ? <button type="button" className="fn-btn fn-btn-sm fn-btn-danger" onClick={stopRec}>Stop and send</button>
+                : <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={busy === 'file'} onClick={startRec}>Record a voice note</button>}
+        </div>
+        <input ref={fileRef} type="file" accept="image/*,audio/*,.pdf,.doc,.docx" style={{ display: 'none' }} onChange={(e) => {
+            const f = e.target.files && e.target.files[0];
+            if (f) void sendFile(f);
+            e.target.value = '';
+        }} />
+        {msg ? <p className="fn-error" role="alert">{msg}</p> : null}
+    </div>;
+}
+
 /* ── the desk under one student ───────────────────────────
    What this student got wrong next to what they got right, a message the founder writes and
    sends into their chat, and a prize: days of premium with the last day written out, which
@@ -589,13 +693,7 @@ function StudentDesk({ u, onChange }: { u: db.User; onChange: () => void }) {
         </React.Fragment>}
 
         <div className="fn-desk-box">
-            <p className="fn-desk-head">Message {u.first || 'this student'}</p>
-            <p className="fn-tools-count">It arrives in their chat, the same panel as the daily quiz announcement.</p>
-            <textarea className="fn-input fn-ta" rows={7} value={draft} placeholder="Write the message, or fill it from their numbers" aria-label={`Message to ${u.first || 'the student'}`} onChange={(e) => { setDraft(e.target.value); setTouched(true); }} />
-            <div className="fn-actions">
-                <button type="button" className="fn-btn fn-btn-sm fn-btn-line" disabled={!rec} onClick={() => { setDraft(buildDraft()); setTouched(true); setSent(''); setMsg(''); }}>Fill from their progress</button>
-                <button type="button" className="fn-btn fn-btn-sm" disabled={busy === 'send' || !touched} onClick={send}>{busy === 'send' ? 'Sending...' : 'Send to their chat'}</button>
-            </div>
+            <FounderThread u={u} onSent={onChange} />
         </div>
 
         <div className="fn-desk-box">
@@ -706,6 +804,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
     const [delId, setDelId] = React.useState('');
     const [who, setWho] = React.useState<'all' | 'free' | 'premium'>('all');
     const [week, setWeek] = React.useState<db.AdminStudent[]>([]);
+    const [unread, setUnread] = React.useState<Record<string, number>>({});
     const real = useAllProgress();
     /* The premium flag and the code list are read again when this tab opens: a student can
        redeem a code from their own phone after the founder signed in, and a stale copy here
@@ -738,6 +837,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                 db.saveUsers(merged);
             }
             if (fresh.length) { db.saveCodes(fresh); setCodes(fresh); }
+            setUnread(await db.unreadThreads());
             onChange();
         })();
         return () => { gone = true; };
@@ -837,7 +937,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                 const liveAcc = live.answered ? Math.round((live.right / live.answered) * 100) : 0;
                 return <div key={u.id} className="fn-subject fn-invite">
                     <div className="fn-card-meta"><span className="fn-chip">{u.premium ? 'Premium' : 'Free'}</span>{u.premium && u.premiumUntil ? <span className="fn-chip">until {fmtDate(u.premiumUntil)}</span> : null}{u.demo ? <span className="fn-chip fn-chip-demo">Demo</span> : null}</div>
-                    <button type="button" className="fn-linkbtn fn-subject-name" onClick={() => setRecord(u.id)}>{[u.first, u.family].filter(Boolean).join(' ') || u.email || 'Student'}</button>
+                    <button type="button" className="fn-linkbtn fn-subject-name" onClick={() => setRecord(u.id)}>{[u.first, u.family].filter(Boolean).join(' ') || u.email || 'Student'}{unread[u.id] ? <span className="fn-unread">{unread[u.id] > 9 ? '9+' : unread[u.id]} waiting</span> : null}</button>
                     {(() => {
                         const w = week.find((x) => x.id === u.id);
                         if (!w) return null;
@@ -850,7 +950,7 @@ function AdminStudents({ onChange }: { onChange: () => void }) {
                     <p className="fn-subject-meta">{!real.ready ? 'Reading their activity...' : live.answered === 0 && live.exams === 0 ? 'No activity yet' : `${live.answered} answered · ${liveAcc}% right · ${live.exams} exam${live.exams === 1 ? '' : 's'}`}{st.weakest && live.answered ? ` · weakest: ${st.weakest.t}` : ''}</p>
                     <div className="fn-subject-actions">
                         <PremiumControls u={u} codes={codes} setCodes={setCodes} onChange={onChange} />
-                        <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setOpen(open === u.id ? null : u.id)}>{open === u.id ? 'Hide progress' : 'Progress'}</button>
+                        <button type="button" className="fn-btn fn-btn-sm fn-btn-line" onClick={() => setOpen(open === u.id ? null : u.id)}>{open === u.id ? 'Hide chat' : 'Chat'}</button>
                         <button type="button" className="fn-btn fn-btn-sm fn-btn-danger" aria-label={`Delete ${u.first} ${u.family}`} onClick={() => setDelId(delId === u.id ? '' : u.id)}>{delId === u.id ? 'Cancel delete' : 'Delete'}</button>
                     </div>
                     {delId === u.id ? <div className="fn-deletebox">

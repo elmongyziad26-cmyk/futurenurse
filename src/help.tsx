@@ -11,7 +11,7 @@ import * as db from './db';
    sends the student to the row on the plans page where the number lives. */
 
 type Help = { id: string; q: string; short: string; a: React.ReactNode };
-type Turn = { id: string; me: boolean; body: React.ReactNode; at?: number; kind?: string; label?: string };
+type Turn = { id: string; me: boolean; body: React.ReactNode; at?: number; kind?: string; label?: string; media?: React.ReactNode };
 
 const ANSWERS: Help[] = [
     {
@@ -109,12 +109,22 @@ export function HelpDock() {
         const { turns: rows, lastRead } = await db.chatLoad();
         /* A message from the control room carries its own label, and a prize carries a badge,
            so a student can tell the founder's words from the site's own answers. */
-        const shown = rows.map((r) => {
+        const shown = await Promise.all(rows.map(async (r) => {
             const help = r.helpId ? ANSWERS.find((h) => h.id === r.helpId) : undefined;
             const label = r.kind === 'prize' ? 'Prize' : r.kind === 'founder' ? 'From your teacher' : '';
             const lines = String(r.body || '').split('\n');
-            return { id: r.id, me: r.me, at: r.at, kind: r.kind, label, body: help ? help.a : <React.Fragment>{lines.map((ln, i) => <p key={i}>{ln}</p>)}</React.Fragment> } as Turn;
-        });
+            /* a voice note or a picture arrives through a short-lived signed link */
+            let media: React.ReactNode = null;
+            if (r.mediaPath) {
+                const url = await db.mediaUrl(r.mediaPath);
+                if (url) media = r.mediaKind === 'image'
+                    ? <img className="fn-wa-media" src={url} alt={r.mediaName || 'Picture'} />
+                    : r.mediaKind === 'voice'
+                        ? <audio controls src={url} />
+                        : <a className="fn-help-link" href={url} target="_blank" rel="noopener noreferrer">{r.mediaName || 'File'}</a>;
+            }
+            return { id: r.id, me: r.me, at: r.at, kind: r.kind, label, media, body: help ? help.a : <React.Fragment>{lines.filter((l) => l !== '').map((ln, i) => <p key={i}>{ln}</p>)}</React.Fragment> } as Turn;
+        }));
         setTurns(shown);
         setUnread(rows.filter((r) => !r.me && r.at > lastRead).length);
         if (mark) { await db.chatMarkRead(); setUnread(0); }
@@ -169,6 +179,7 @@ export function HelpDock() {
                     {turns.map((t) => <div key={t.id} className={`fn-wa-msg ${t.me ? 'is-me' : 'is-in'}`}>
                         <div className="fn-wa-bubble">{t.me ? <p>{t.body}</p> : <React.Fragment>
                             {t.label ? <span className={`fn-wa-tag${t.kind === 'prize' ? ' is-prize' : ''}`}>{t.label}</span> : null}
+                            {t.media}
                             {t.body}
                         </React.Fragment>}</div>
                     </div>)}

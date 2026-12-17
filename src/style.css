@@ -907,3 +907,19 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 /* a control inside the white sign-in card: the site's blue, underlined, big enough to tap */
 .fn-land-forgot { justify-self: start; padding: 8px 0; background: none; border: 0; color: var(--fn-blue-2); font: inherit; font-size: 14.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .fn-land-forgot:active { color: var(--fn-navy); }
+
+/* the conversation with one student, in the control room */
+.fn-thr { display: grid; gap: 10px; }
+.fn-thr-body { max-height: 46vh; overflow-y: auto; display: grid; gap: 8px; padding: 10px; background: var(--fn-ivory); border: 1px solid var(--fn-soft); border-radius: 12px; }
+.fn-thr-msg { display: flex; }
+.fn-thr-msg.is-me { justify-content: flex-end; }
+.fn-thr-bubble { max-width: 86%; padding: 8px 10px; border-radius: 12px; background: var(--fn-white); border: 1px solid var(--fn-soft); font-size: 14px; line-height: 1.45; color: var(--fn-ink); }
+.fn-thr-msg.is-me .fn-thr-bubble { background: var(--fn-blue-wash); border-color: var(--fn-blue); }
+.fn-thr-bubble p { margin: 0 0 4px; }
+.fn-thr-bubble p:last-of-type { margin-bottom: 0; }
+.fn-thr-time { display: block; margin-top: 4px; font-size: 11px; color: var(--fn-muted); }
+.fn-thr-img { display: block; max-width: 100%; border-radius: 8px; margin-bottom: 6px; }
+.fn-thr-audio { display: block; width: 100%; margin-bottom: 6px; }
+.fn-thr-file { display: inline-block; margin-bottom: 6px; color: var(--fn-blue-2); font-weight: 600; }
+.fn-unread { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #B3261E; color: #fff; font-size: 11px; font-weight: 700; }
+.fn-wa-media { display: block; max-width: 100%; border-radius: 8px; margin-bottom: 4px; }

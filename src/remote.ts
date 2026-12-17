@@ -634,21 +634,22 @@ export async function myWeek(): Promise<MyWeek | null> {
    Every student sees their own questions and answers plus the messages that belong to
    everyone (a broadcast from the founder, the automatic quiz announcement). Unread is
    counted from the last time they opened the chat. */
-export type ChatTurn = { id: string; me: boolean; body: string; at: number; kind: string; helpId?: string };
+export type ChatTurn = { id: string; me: boolean; body: string; at: number; kind: string; helpId?: string; mediaPath?: string; mediaKind?: string; mediaName?: string };
 
 export async function pullChat(uid: string): Promise<{ turns: ChatTurn[]; lastRead: number } | null> {
     try {
         const client = await sb();
         const { data, error } = await client.from('chat_messages')
-            .select('id,direction,kind,body,meta,created_at')
+            .select('id,direction,kind,body,meta,created_at,media_path,media_kind,media_name')
             .or(`user_id.eq.${uid},user_id.is.null`)
             .order('created_at', { ascending: true })
             .limit(300);
         if (error) { warn('pullChat', error); return null; }
         const read = await client.from('chat_reads').select('last_read_at').eq('user_id', uid).maybeSingle();
         const lastRead = read.data && read.data.last_read_at ? Date.parse(read.data.last_read_at) : 0;
-        const turns = (data || []).map((r: { id: number; direction: string; kind: string; body: string; meta: { helpId?: string } | null; created_at: string }) => ({
+        const turns = (data || []).map((r: { id: number; direction: string; kind: string; body: string; meta: { helpId?: string } | null; created_at: string; media_path: string | null; media_kind: string | null; media_name: string | null }) => ({
             id: String(r.id), me: r.direction === 'out', body: r.body, at: Date.parse(r.created_at), kind: r.kind, helpId: r.meta && r.meta.helpId ? r.meta.helpId : undefined,
+            mediaPath: r.media_path || undefined, mediaKind: r.media_kind || undefined, mediaName: r.media_name || undefined,
         }));
         return { turns, lastRead };
     } catch (e) { warn('pullChat', e); return null; }
@@ -825,6 +826,73 @@ export async function setTempPassword(uid: string, password: string): Promise<st
         if (error) return error.message;
         return null;
     } catch (e) { warn('setTempPassword', e); return 'Could not set the password.'; }
+}
+
+/* The founder's side of one conversation: the same rows, read the other way round, so a
+   message he sent shows on the right and the student's answer on the left. Broadcasts are
+   left out: this is the private thread with one person. */
+export async function pullThread(uid: string): Promise<ChatTurn[]> {
+    try {
+        const { data, error } = await (await sb()).from('chat_messages')
+            .select('id,direction,kind,body,meta,created_at,media_path,media_kind,media_name')
+            .eq('user_id', uid)
+            .order('created_at', { ascending: true })
+            .limit(400);
+        if (error) { warn('pullThread', error); return []; }
+        return ((data || []) as { id: number; direction: string; kind: string; body: string; meta: { helpId?: string } | null; created_at: string; media_path: string | null; media_kind: string | null; media_name: string | null }[]).map((r) => ({
+            id: String(r.id), me: r.direction === 'in', body: r.body, at: Date.parse(r.created_at), kind: r.kind,
+            helpId: r.meta && r.meta.helpId ? r.meta.helpId : undefined,
+            mediaPath: r.media_path || undefined, mediaKind: r.media_kind || undefined, mediaName: r.media_name || undefined,
+        }));
+    } catch (e) { warn('pullThread', e); return []; }
+}
+
+/* ── media in the conversation ────────────────────────────
+   A voice note, a picture or a file goes to the private bucket under the student's own
+   folder. Nothing is public: the student can read their own folder and the founder can read
+   all of it, and a link to look at one is signed and short-lived. */
+export async function uploadChatMedia(uid: string, file: File): Promise<{ path?: string; kind?: string; problem?: string }> {
+    try {
+        const kind = file.type.startsWith('audio') ? 'voice' : file.type.startsWith('image') ? 'image' : 'file';
+        const clean = file.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-60) || 'file';
+        const path = `${uid}/${Date.now()}-${clean}`;
+        const { error } = await (await sb()).storage.from('chat-media').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+        if (error) return { problem: error.message };
+        return { path, kind };
+    } catch (e) { warn('uploadChatMedia', e); return { problem: 'Could not upload that.' }; }
+}
+
+export async function chatMediaUrl(path: string): Promise<string | null> {
+    try {
+        const { data, error } = await (await sb()).storage.from('chat-media').createSignedUrl(path, 3600);
+        if (error) { warn('chatMediaUrl', error); return null; }
+        return data && data.signedUrl ? data.signedUrl : null;
+    } catch (e) { warn('chatMediaUrl', e); return null; }
+}
+
+export async function sendToStudentMedia(uid: string, kind: string, body: string, media: { path: string; kind: string; name: string }): Promise<string | null> {
+    try {
+        const { error } = await (await sb()).from('chat_messages').insert({
+            user_id: uid, direction: 'in', kind, body: body || '', media_path: media.path, media_kind: media.kind, media_name: media.name,
+        });
+        if (error) return error.message;
+        return null;
+    } catch (e) { warn('sendToStudentMedia', e); return 'Could not send.'; }
+}
+
+/* who is waiting on an answer: messages the student sent that the founder has not opened */
+export async function adminUnreadThreads(): Promise<Record<string, number>> {
+    try {
+        const { data, error } = await (await sb()).rpc('admin_unread_threads');
+        if (error) { warn('adminUnreadThreads', error); return {}; }
+        const out: Record<string, number> = {};
+        ((data || []) as { user_id: string; unread: number }[]).forEach((r) => { out[r.user_id] = r.unread; });
+        return out;
+    } catch (e) { warn('adminUnreadThreads', e); return {}; }
+}
+
+export async function markThreadRead(uid: string): Promise<void> {
+    try { await (await sb()).rpc('admin_mark_thread_read', { p_uid: uid }); } catch (e) { warn('markThreadRead', e); }
 }
 
 /* A prize is days of premium plus the same news in the chat as a badge, in one call in the

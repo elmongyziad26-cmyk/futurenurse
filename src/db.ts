@@ -211,6 +211,34 @@ export async function studentRecord(uid: string) {
     };
 }
 
+/* The founder's conversation with one student: the thread, what was sent, and who is waiting. */
+export async function thread(uid: string) {
+    if (!REMOTE) return [];
+    return remote.pullThread(uid);
+}
+export async function threadSend(uid: string, body: string) {
+    if (!REMOTE) return 'Only the online build can send.';
+    return remote.sendToStudent(uid, body);
+}
+export async function threadSendMedia(uid: string, kind: string, body: string, file: File) {
+    if (!REMOTE) return { problem: 'Only the online build can send.' };
+    const up = await remote.uploadChatMedia(uid, file);
+    if (up.problem || !up.path) return { problem: up.problem || 'Could not upload that.' };
+    const problem = await remote.sendToStudentMedia(uid, kind, body, { path: up.path, kind: up.kind || 'file', name: file.name });
+    return problem ? { problem } : {};
+}
+export async function unreadThreads(): Promise<Record<string, number>> {
+    if (!REMOTE) return {};
+    return remote.adminUnreadThreads();
+}
+export async function threadRead(uid: string): Promise<void> {
+    if (!REMOTE) return;
+    await remote.markThreadRead(uid);
+}
+export async function mediaUrl(path: string): Promise<string | null> {
+    if (!REMOTE) return null;
+    return remote.chatMediaUrl(path);
+}
 /* Forgotten password: files a request for the founder, sends nothing. */
 export async function requestResetLink(email: string): Promise<void> {
     if (!REMOTE) return;
