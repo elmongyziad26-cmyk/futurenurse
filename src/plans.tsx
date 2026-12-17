@@ -224,7 +224,7 @@ export function PlanPage() {
                     </article>
                 </div>
 
-                <p className="fn-plan-note-line">Prices are the platform's own, in Egyptian pounds.</p>
+                <p className="fn-plan-note-line">Prices are the platform's own, in dollars, with the Egyptian equivalent shown for anyone paying locally.</p>
 
                 <PaymentBlock />
 
@@ -309,7 +309,7 @@ function PaymentBlock() {
             </li>)}
         </ul>
         <ol className="fn-pay-steps">
-            <li><span>1</span><p>Pay {PAY.egp.month} {PRICE.currency} for one month or {PAY.egp.year} {PRICE.currency} for a year on the wallet or InstaPay, or {PAY.usd.month} USD or {PAY.usd.year} USD by PayPal from outside Egypt.</p></li>
+            <li><span>1</span><p>Pay {PAY.egp.month} EGP for one month or {PAY.egp.year} EGP for a year on the wallet or InstaPay, or {PAY.usd.month} USD or {PAY.usd.year} USD by PayPal from outside Egypt.</p></li>
             <li><span>2</span><p>Send the receipt on WhatsApp, with the email on your account.</p></li>
             <li><span>3</span><p>The account is switched on after the payment is checked.</p></li>
         </ol>
@@ -373,7 +373,7 @@ export function UpgradePage() {
                 </React.Fragment>}
             </div>
             <PaymentBlock />
-            <p className="fn-plan-note-line">Prices are the platform's own, in Egyptian pounds. There is no checkout and no card on this site.</p>
+            <p className="fn-plan-note-line">Prices are the platform's own, in dollars, with the Egyptian equivalent for anyone paying locally. There is no checkout and no card on this site.</p>
             <p className="fn-plan-line"><Link className="fn-plan-link" to="/pricing">See all three plans</Link></p>
         </div></main>
     </Shell>;
