@@ -1143,7 +1143,6 @@ function AttemptButton({ title, items }: { title: string; items: import('./attem
 
 function AttemptPage() {
     const a = loadAttempt();
-    React.useEffect(() => { if (a) { const t = window.setTimeout(() => window.print(), 600); return () => window.clearTimeout(t); } return undefined; }, []);
     if (!a) return <Shell><main className="fn-main"><Head eyebrow="Attempt" title="Nothing to print" sub="Finish a quiz or an exam first." /><div className="fn-main-inner fn-narrow"><Link className="fn-btn" to="/">Back to the app</Link></div></main></Shell>;
     const right = a.items.filter((i) => i.chosen === i.correct).length;
     const wrong = a.items.filter((i) => i.chosen !== i.correct).length;
@@ -1151,6 +1150,10 @@ function AttemptPage() {
     const letter = (k: number) => (k >= 0 ? String.fromCharCode(65 + k) : '—');
     const mistakes = a.items.filter((i) => i.chosen !== i.correct);
     return <div className="fn-sheet">
+        <div className="fn-sheet-actions">
+            <button type="button" className="fn-btn fn-btn-sm" onClick={() => window.print()}>Print or save as PDF</button>
+            <Link className="fn-filerow-a" to="/fundamentals">Back to the topics</Link>
+        </div>
         <header className="fn-sheet-head">
             <p className="fn-sheet-brand">Future Nurse</p>
             <p className="fn-sheet-title">{a.title}</p>

@@ -401,6 +401,7 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 /* admin */
 .fn-devbanner { margin-bottom: 16px; padding: 12px 14px; border-radius: 14px; background: var(--fn-blue-wash); border-left: 3px solid var(--fn-blue); font-size: 14px; }
 /* the attempt sheet: a plain printable page, the same on screen and on paper */
+.fn-sheet-actions { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .fn-sheet { max-width: 720px; margin: 0 auto; padding: 24px 18px 40px; background: #FFFFFF; color: #172B43; font-family: var(--fn-latin); }
 .fn-sheet-head { border-bottom: 2px solid #172B43; padding-bottom: 10px; margin-bottom: 14px; }
 .fn-sheet-brand { margin: 0; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #3979A8; font-weight: 600; }
@@ -424,7 +425,7 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
 .fn-sheet-revise ol { margin: 0; padding-left: 18px; font-size: 14px; }
 .fn-sheet-revise li { margin-bottom: 6px; }
 @media print {
-    .fn-bar, footer, .fn-pager, .fn-actions { display: none !important; }
+    .fn-bar, footer, .fn-pager, .fn-actions, .fn-sheet-actions { display: none !important; }
     body, html, #root { background: #FFFFFF !important; }
     .fn-sheet { padding: 0; max-width: none; }
 }
