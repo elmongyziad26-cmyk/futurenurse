@@ -334,7 +334,7 @@ function StudentRecordView({ uid, onBack, onDeleted }: { uid: string; onBack: ()
             </ul>
 
             <h3 className="fn-h3 fn-tight">Delete this student</h3>
-            <p className="fn-sub">This removes the account itself, and with it their answers, exams and certificates. Any invitation code they used becomes free again. There is no undo.</p>
+            <p className="fn-sub">This removes the account itself, and with it their answers, exams, certificates and the record of the pages they opened. Any invitation code they used becomes free again. There is no undo.</p>
             {!sure
                 ? <div className="fn-actions"><button type="button" className="fn-btn fn-btn-sm fn-btn-danger" onClick={() => { setSure(true); setTyped(''); setProblem(''); }}>Delete this student</button></div>
                 : <React.Fragment>

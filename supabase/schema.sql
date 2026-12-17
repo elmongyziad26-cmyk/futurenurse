@@ -111,6 +111,33 @@ revoke all on function public.revoke_premium(uuid) from public;
 grant execute on function public.grant_premium(uuid, timestamptz) to authenticated;
 grant execute on function public.revoke_premium(uuid) to authenticated;
 
+-- ── deleting a student ────────────────────────────────────
+-- Only the founder. It frees the invitation code they used, removes the record of the
+-- pages they opened, then removes the account itself, which takes their answers, exams
+-- and certificates with it. There is no undo, so the app asks for their invitation code
+-- before it calls this.
+create or replace function public.delete_student(p_user uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare
+    n_codes int;
+    n_visits int;
+    v_email text;
+begin
+    if not public.is_admin() then raise exception 'only the founder can delete a student'; end if;
+    if p_user = auth.uid() then raise exception 'you cannot delete your own account'; end if;
+    select email into v_email from auth.users where id = p_user;
+    if v_email is null then raise exception 'no such student'; end if;
+    select count(*) into n_codes from public.premium_codes where used_by = p_user;
+    update public.premium_codes set used_by = null, used_at = null where used_by = p_user;
+    delete from public.visits where user_id = p_user;
+    get diagnostics n_visits = row_count;
+    delete from auth.users where id = p_user;
+    return v_email || ' deleted, ' || n_codes || ' code(s) freed, ' || n_visits || ' visit(s) removed';
+end;
+$$;
+revoke all on function public.delete_student(uuid) from public;
+grant execute on function public.delete_student(uuid) to authenticated;
+
 -- ── visits (who came, when, which page) ───────────────────
 create table public.visits (
     id bigserial primary key,
