@@ -3,7 +3,7 @@ import { Link, useNavigate } from './files';
 import * as db from './db';
 import { Q, TOPICS } from './data';
 import { FCOUNT } from './fundamentals';
-import { useAuth, usePremium, EMAIL_RE, Head, Shell, SiteFooter } from './common';
+import { useAuth, usePremium, EMAIL_RE, Shell, SiteFooter } from './common';
 import { ADMIN_ROLE } from './flags';
 
 /* ── the price ──────────────────────────────────────────
@@ -164,11 +164,6 @@ export function PlanPage() {
         if (r === 'ok') { setBad(false); setMsg('Premium is on.'); window.setTimeout(() => nav('/'), 700); }
         else { setBad(true); setMsg(r === 'used' ? 'That code was already used.' : 'That code is not valid.'); }
     };
-    if (premium) return <Shell>
-        <main className="fn-main"><Head eyebrow="Premium" title="Premium is on" sub="Everything is open on this account." /><div className="fn-main-inner fn-narrow">
-            <div className="fn-actions"><Link className="fn-btn" to="/">Back to the app</Link></div>
-        </div></main>
-    </Shell>;
     const unlock = () => {
         const el = document.getElementById('fn-unlock');
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -179,6 +174,7 @@ export function PlanPage() {
                 <p className="fn-plan-eyebrow">Premium</p>
                 <h1 className="fn-plan-title">Two plans. One goal.</h1>
                 <p className="fn-plan-lede">The free area stays free. Premium opens the whole bank, every video and every exam. Prices are in Egyptian pounds, and payment is not open yet: a code from the founder turns premium on.</p>
+                {premium ? <p className="fn-plan-on">Premium is on for this account.</p> : null}
 
                 <div className="fn-plan-grid">
                     <article className="fn-plan-card">

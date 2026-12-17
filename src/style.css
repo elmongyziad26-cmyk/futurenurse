@@ -713,3 +713,4 @@ html, body, #root { margin: 0; min-height: 100%; background: #F7F6F2; }
     .fn-plan-card-mid { transform: translateY(-8px); }
     .fn-plan-title { font-size: 42px; }
 }
+.fn-plan-on { display: inline-block; margin: 14px 0 0; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(232, 181, 75, 0.5); color: var(--plan-gold); font-size: 13px; font-weight: 600; }
