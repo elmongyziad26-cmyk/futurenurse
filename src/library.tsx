@@ -37,7 +37,8 @@ export function FilesPage() {
     const all = [...shipped, ...db.allPdfs()];
     const groups: Record<string, db.Pdf[]> = {};
     all.forEach((f) => { (groups[f.subject] = groups[f.subject] || []).push(f); });
-    const subjects = Object.keys(groups).sort();
+    /* in the order the files are listed, not alphabetically */
+    const subjects = Object.keys(groups);
     return <Shell>
         <main className="fn-main"><Head eyebrow="Files" title="Files from the videos" sub="The PDF that goes with each video." /><div className="fn-main-inner fn-narrow">
             {subjects.length === 0 ? <div className="fn-empty"><p>No files yet.</p><p className="fn-sub">A PDF appears here with each video that has one.</p></div> : null}
@@ -54,7 +55,7 @@ export function FilesPage() {
                     </li>)}
                 </ul>
             </section>)}
-            <p className="fn-tools-count">Files are added as videos are published.</p>
+            <p className="fn-tools-count">Free to download, one PDF for each topic.</p>
         </div></main>
     </Shell>;
 }
