@@ -1,27 +1,28 @@
-/* Future Nurse: always open the newest build.
+/* The service worker: it shows pushes, opens the chat when one is tapped, and makes sure a
+   new build is never hidden behind an old copy.
 
-   GitHub Pages serves index.html with cache-control max-age=600, so for ten minutes after a
-   deploy a normal refresh keeps the old page: the site looks unchanged, or worse, looks broken.
-   This worker makes the page itself network-first (the newest HTML whenever the device is
-   online, the cached copy only when it is not) while the hashed files under assets/ stay
-   cache-first, because their names change with every build.
+   Nothing secret lives here. The push arrives already encrypted by the sender, and this file
+   only turns it into a notification and decides where a tap lands.
 
-   Nothing here touches the API calls to the database: only same-origin GET requests for the
-   page and its own files are handled. */
+   The page itself is fetched from the network first, never from a stale cache: a student who
+   reloads gets the build that is live now, not the one their browser saw last week. The
+   cache is only a fallback for when the phone is offline. */
 
-const VERSION = 'fn-v2';
-const SHELL = VERSION + '-shell';
-const ASSETS = VERSION + '-assets';
+const VERSION = '20261218010107';
+const CACHE = `fn-${VERSION}`;
+const SHELL = ['./', './index.html'];
 
 self.addEventListener('install', (event) => {
-    self.skipWaiting();
-    event.waitUntil(caches.open(SHELL).then((c) => c.addAll(['./'])).catch(() => undefined));
+    event.waitUntil((async () => {
+        try { const c = await caches.open(CACHE); await c.addAll(SHELL); } catch (_e) { /* first visit offline */ }
+        await self.skipWaiting();
+    })());
 });
 
 self.addEventListener('activate', (event) => {
     event.waitUntil((async () => {
         const names = await caches.keys();
-        await Promise.all(names.filter((n) => n.indexOf(VERSION) !== 0).map((n) => caches.delete(n)));
+        await Promise.all(names.filter((n) => n !== CACHE).map((n) => caches.delete(n)));
         await self.clients.claim();
     })());
 });
@@ -31,39 +32,52 @@ self.addEventListener('fetch', (event) => {
     if (req.method !== 'GET') return;
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
-    /* our own cache-busting fetch below: let it go straight to the network */
-    if (url.searchParams.has('_fnv')) return;
-
-    /* the page itself: the network first, every time, so a deploy shows up on the next load */
-    if (req.mode === 'navigate') {
-        event.respondWith((async () => {
-            try {
-                /* A plain request can still be answered from the host's own edge cache, which
-                   holds the page for ten minutes. A unique query string is a different URL to
-                   that cache, so it is always the newest build. The app reads its route from
-                   the hash, so the parameter changes nothing for it. */
-                const u = new URL(req.url);
-                u.searchParams.set('_fnv', String(Date.now()));
-                const fresh = await fetch(u.toString(), { cache: 'no-store' });
-                const c = await caches.open(SHELL);
-                c.put('./', fresh.clone());
-                return fresh;
-            } catch (_e) {
-                const cached = await caches.match('./');
-                return cached || Response.error();
+    const isPage = req.mode === 'navigate';
+    const isBuild = /\/assets\/.*\.(js|css)$/.test(url.pathname);
+    if (!isPage && !isBuild) return;
+    event.respondWith((async () => {
+        try {
+            /* no-store: ask the server every time, so a new bundle is picked up at once */
+            const fresh = await fetch(req, { cache: 'no-store' });
+            if (fresh && fresh.ok) {
+                const c = await caches.open(CACHE);
+                c.put(req, fresh.clone());
             }
-        })());
-        return;
-    }
-
-    /* hashed files: keep them, their names change when their content does */
-    if (url.pathname.indexOf('/assets/') !== -1 || /\.(?:js|css|woff2|png|jpg|jpeg|webp|svg)$/.test(url.pathname)) {
-        event.respondWith((async () => {
+            return fresh;
+        } catch (_e) {
             const hit = await caches.match(req);
             if (hit) return hit;
-            const res = await fetch(req);
-            if (res && res.ok) { const c = await caches.open(ASSETS); c.put(req, res.clone()); }
-            return res;
-        })());
-    }
+            throw _e;
+        }
+    })());
+});
+
+self.addEventListener('push', (event) => {
+    let data = {};
+    try { data = event.data ? event.data.json() : {}; } catch (_e) { data = {}; }
+    const title = data.title || 'Future Nurse';
+    const body = data.body || 'Something new on the site.';
+    event.waitUntil(self.registration.showNotification(title, {
+        body,
+        icon: '/futurenurse/demo/favicon.svg',
+        badge: '/futurenurse/demo/favicon.svg',
+        tag: data.tag || 'fn-chat',
+        data: { url: data.url || './#/chat' },
+    }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const target = (event.notification.data && event.notification.data.url) || './#/chat';
+    event.waitUntil((async () => {
+        const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const c of all) {
+            if (c.url.indexOf(self.registration.scope) === 0) {
+                await c.focus();
+                if ('navigate' in c) { try { await c.navigate(target); } catch (_e) { /* older browser */ } }
+                return;
+            }
+        }
+        await self.clients.openWindow(target);
+    })());
 });
