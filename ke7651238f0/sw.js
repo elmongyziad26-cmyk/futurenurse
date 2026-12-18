@@ -9,7 +9,7 @@
    Nothing here touches the API calls to the database: only same-origin GET requests for the
    page and its own files are handled. */
 
-const VERSION = 'fn-v1';
+const VERSION = 'fn-v2';
 const SHELL = VERSION + '-shell';
 const ASSETS = VERSION + '-assets';
 
@@ -31,12 +31,20 @@ self.addEventListener('fetch', (event) => {
     if (req.method !== 'GET') return;
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
+    /* our own cache-busting fetch below: let it go straight to the network */
+    if (url.searchParams.has('_fnv')) return;
 
     /* the page itself: the network first, every time, so a deploy shows up on the next load */
     if (req.mode === 'navigate') {
         event.respondWith((async () => {
             try {
-                const fresh = await fetch(req, { cache: 'no-store' });
+                /* A plain request can still be answered from the host's own edge cache, which
+                   holds the page for ten minutes. A unique query string is a different URL to
+                   that cache, so it is always the newest build. The app reads its route from
+                   the hash, so the parameter changes nothing for it. */
+                const u = new URL(req.url);
+                u.searchParams.set('_fnv', String(Date.now()));
+                const fresh = await fetch(u.toString(), { cache: 'no-store' });
                 const c = await caches.open(SHELL);
                 c.put('./', fresh.clone());
                 return fresh;
