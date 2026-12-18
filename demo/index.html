@@ -18,11 +18,21 @@
 <meta name="twitter:image" content="https://elmongyziad26-cmyk.github.io/futurenurse/og.png" />
 <style>html,body{margin:0;background:#0A0F1C;color:#FFFFFF}</style>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <script type="module" crossorigin src="/futurenurse/demo/assets/index-B4G3dMoK.js"></script>
-  <link rel="stylesheet" crossorigin href="/futurenurse/demo/assets/index-BZ8_dRB2.css">
+<!-- fn-demo-new -->
+  <script type="module" crossorigin src="/futurenurse/demo/assets/index-BGqM9UdR.js"></script>
+  <link rel="stylesheet" crossorigin href="/futurenurse/demo/assets/index-BrrNyb6y.css">
 </head>
 <body>
 <div id="root"></div>
+<script>
+    /* The page is network-first through this worker, so a deploy is visible on the next load
+       instead of up to ten minutes later. */
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () { /* not fatal */ });
+        });
+    }
+</script>
 </body>
 </html>
 
@@ -49,3 +59,19 @@
 <!-- fn-vol2 -->
 
 <!-- fn-inbank -->
+
+<!-- fn-noblue2 -->
+
+<!-- fn-sw1 -->
+
+<!-- fn-swtest2 -->
+
+<!-- fn-sw3 -->
+
+<!-- fn-five -->
+
+<!-- fn-cardfix -->
+
+<!-- fn-cardfix2 -->
+
+<!-- fn-levels -->
