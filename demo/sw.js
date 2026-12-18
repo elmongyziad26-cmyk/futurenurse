@@ -8,7 +8,7 @@
    reloads gets the build that is live now, not the one their browser saw last week. The
    cache is only a fallback for when the phone is offline. */
 
-const VERSION = '20261218005212';
+const VERSION = '20261218005310';
 const CACHE = `fn-${VERSION}`;
 const SHELL = ['./', './index.html'];
 
