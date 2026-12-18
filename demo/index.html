@@ -23,6 +23,15 @@
 </head>
 <body>
 <div id="root"></div>
+<script>
+    /* The page is network-first through this worker, so a deploy is visible on the next load
+       instead of up to ten minutes later. */
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () { /* not fatal */ });
+        });
+    }
+</script>
 </body>
 </html>
 
@@ -51,3 +60,5 @@
 <!-- fn-inbank -->
 
 <!-- fn-noblue2 -->
+
+<!-- fn-sw1 -->
